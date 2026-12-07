@@ -702,7 +702,9 @@ function markEngines(scene, hw, file) {
     }
     roots.set(m, root);
   }
-  const cowlings = pieces.filter(({ box: b }) => {
+  const cowlings = pieces.filter(({ box: b, mesh }) => {
+    // An authored nacelle can also sit on the centreline (the DC-10 tail engine).
+    if (mesh.userData.engineCowling === true) return true;
     const dx = b[1] - b[0], dy = b[3] - b[2], dz = b[5] - b[4];
     const wide = Math.max(dx, dz);
     return Math.abs(b[0] + b[1]) / 2 > 1.3 * hw && Math.min(dx, dz) > 0.3 * d && wide < 1.4 * d && dx / dz > 0.6 && dx / dz < 1.6 &&

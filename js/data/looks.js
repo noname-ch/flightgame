@@ -124,7 +124,7 @@ FG.data.looks = {
   'DC-10-10': { len: 55.5, span: 47.4, dia: 6.0, eng: 'uw2', gear: 2 },
   'B747-200B': { len: 70.6, span: 59.6, dia: 6.5, eng: 'uw4', gear: 2, hump: 0.22 },
   'L-1011': { len: 54.2, span: 47.4, dia: 6.0, eng: 'uw2', gear: 2 },
-  'DC-10-30': { len: 55.5, span: 50.4, dia: 6.0, eng: 'uw2', gear: 2 },
+  'DC-10-30': { len: 55.35, span: 50.4, dia: 6.0, eng: 'uw2', gear: 2 },
   'A300': { len: 54.1, span: 44.8, dia: 5.6, eng: 'uw2', gear: 2 },
   'B747SP': { len: 56.3, span: 59.6, dia: 6.5, eng: 'uw4', gear: 2, hump: 0.25 },
   'IL-86': { len: 59.5, span: 48.1, dia: 6.1, eng: 'uw4', gear: 3 },

@@ -1,6 +1,6 @@
 # 3D aircraft models
 
-The `.glb` files are the aircraft models from
+Most `.glb` files are aircraft models from
 [Flightradar24/fr24-3d-models](https://github.com/Flightradar24/fr24-3d-models), licensed under
 **GPLv2** (see that repository for the authors of each model).
 
@@ -24,6 +24,18 @@ The 787-9 has a dedicated derivative of the Flightradar24 meshes above, under th
 | File | Exterior changes | References |
 |---|---|---|
 | `b789-9.glb` | Based on `b789.glb`. Revised span, raked tips, parked wing curvature, tail height, cabin glazing and four flight-deck panes. The scene extra `wingFlexScale` tunes the existing visual animation. Its amplitude is an artistic estimate. | [Boeing 787 airport planning manual, section 2.2.2](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf), [787 departure photograph](https://getwallpapers.com/wallpaper/full/f/a/3/854294-amazing-boeing-wallpaper-1920x1200-hd-for-mobile.jpg), [ANA cabin window dimensions](https://www.ana.co.jp/eng/aboutana/press/2011/pdf/110622-2.pdf) |
+
+The DC-10 models come from [Dc10](https://sketchfab.com/3d-models/dc10-fcda28a98361469f8a90f40a1b68e325) by
+[manilov.ap](https://sketchfab.com/manilov.ap) on Sketchfab, licensed under
+**[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** (Creative Commons Attribution). `tools/convert_dc10.py`
+(Blender) changed it: turned and scaled like the others, its landing gear taken out (the game builds its own), faces
+turned outwards, parts merged by material with each engine's fan a part of its own, and its United Airlines paint
+taken out of the textures (only windows, intakes and fans stay dark).
+
+| File | Aircraft | Changes |
+|---|---|---|
+| `dc1010.glb` | DC-10-10 | Its own wing (47.7 m span at the DC-10-10's 55.5 m). |
+| `dc1030.glb` | DC-10-30 | Outer wings lengthened along their sweep to the -30's 50.40 m span at 55.35 m ([EASA type certificate](https://www.easa.europa.eu/en/downloads/7242/en)); the centre main gear comes from `js/data/models.js`. |
 
 Six more models come from [FlightGear](https://www.flightgear.org/) aircraft (mirrored at
 [github.com/FGMEMBERS](https://github.com/FGMEMBERS)), also **GPLv2**:

@@ -29,7 +29,7 @@ FG.data.models = {
   'DC-9-50': 'crj900', 'MD-81': 'crj900', 'B717': 'crj900', 'TU-104': 'b752', 'COMET4': 'a346', 'B707-120': 'a346',
   'CV-880': 'a346', 'B720': 'a346', 'DC-8-50': 'a346', 'B707-320B': 'a346', 'DC-8-63': 'a346', 'IL-86': 'a346',
   'A340-300': 'a343', 'B737-200': 'b737', 'B737-300': 'b737', 'B747-100': 'b744', 'B747-200B': 'b744',
-  'B747SP': 'b744', 'DC-10-10': 'b772', 'L-1011': 'b772', 'DC-10-30': 'b772', 'MD-11': 'b772', 'A300': 'a332',
+  'B747SP': 'b744', 'DC-10-10': 'dc1010', 'L-1011': 'b772', 'DC-10-30': 'dc1030', 'MD-11': 'b772', 'A300': 'a332',
   'A310': 'a332', 'B767-200': 'b763', 'TU-144': 'concorde',
 };
 
@@ -44,7 +44,7 @@ FG.data.modelSize = {
   b737: [34.93, 4.0], b738: [39.42, 4.0], b739: [40.62, 4.0], b752: [46.34, 4.0], b763: [55.2, 5.4],
   a332: [58.36, 5.6], a333: [63.05, 5.6], a343: [63.69, 5.64], a346: [77.12, 5.6], a359: [66.8, 6.1], a380: [72.72, 8.4],
   b788: [56.68, 5.9], b789: [65.9, 5.9], 'b789-9': [62.81, 5.9], b772: [64.43, 6.2], b773: [74.38, 6.2], b744: [70.94, 6.5], b748: [76.55, 6.5],
-  ju52: [19.01, 2.2], dc3: [19.68, 2.4], concorde: [61.77, 3.3],
+  dc1010: [55.5, 6.0], dc1030: [55.35, 6.0], ju52: [19.01, 2.2], dc3: [19.68, 2.4], concorde: [61.77, 3.3],
 };
 
 // Where a model's fuselage is lengthened for a longer type (FG.data.looks `plugs`, js/models3d.js reshape), in model
@@ -125,6 +125,10 @@ FG.data.gear = {
   b773: { main: 'wing', track: 0.89, wheels: '3x2', tyre: 1.32, nose: 0.1, tilt: 12 },
   b744: { main: 'wing', track: 0.85, wheels: '2x2', tyre: 1.25, nose: 0.1, body: { track: 0.3, wheels: '2x2', aft: 0.05 }, tilt: 9 },
   b748: { main: 'wing', track: 0.85, wheels: '2x2', tyre: 1.25, nose: 0.1, body: { track: 0.3, wheels: '2x2', aft: 0.05 }, tilt: 9 },
+  // (where the Sketchfab DC-10 had its own gear, models/README.md; the -30 adds the centreline leg)
+  dc1010: { main: 'wing', track: 0.873, wheels: '2x2', tyre: 1.27, noseTyre: 0.98, nose: 0.154, mainAt: 0.543, tilt: -6 },
+  dc1030: { main: 'wing', track: 0.873, wheels: '2x2', tyre: 1.27, noseTyre: 0.98, nose: 0.154, mainAt: 0.543,
+    body: { track: 0, wheels: '1x2', aft: 0.019 }, tilt: -6 },
   dc3: { main: 'nacelle', wheels: '1x1', tyre: 1.15, tail: true, leg: 1.5 },
   concorde: { main: 'wing', track: 1.33, wheels: '2x2', tyre: 1.2, nose: 0.24 },
   // types with other gear than the model they borrow: the later propliners drawn with the DC-3 had a nose wheel

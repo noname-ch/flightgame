@@ -860,18 +860,27 @@ try {
   if (big.err) errors.push(`A350-20000: ${big.err}`);
   else step(`A350-20000: ${big.msg}`);
 
-  step('787-9 exterior dimensions on its landing gear');
+  step('787-9 and DC-10 exterior dimensions on their landing gear');
   const airframeErrors = await evaluate(async () => {
     const { Box3, Vector3 } = await import('three');
     const { loadModel, modelSize } = await import('/js/models3d.js');
     const failures = [];
-    for (const [type, span, length, height] of [['B787-9', 60.12, 62.81, 17.02]]) {
+    // (how far off span, length and height may be, in metres: the 787-9 was built to its drawings; the
+    // DC-10s come from a Sketchfab model whose -10 wing and fin are a few decimetres off: models/README.md)
+    const exact = [0.03, 0.03, 0.03], sketch = [0.4, 0.03, 0.4];
+    for (const [type, span, length, height, fans, tol] of [
+      ['B787-9', 60.12, 62.81, 17.02, 2, exact],
+      ['DC-10-10', 47.35, 55.5, 17.7, 3, sketch], ['DC-10-30', 50.40, 55.35, 17.55, 3, sketch],
+    ]) {
       const model = await loadModel(type);
       const size = modelSize(type);
       const box = new Box3().setFromObject(model, true).getSize(new Vector3());
       const metres = [box.x * size.wide, box.y * size.len, box.z * size.wide];
-      if (metres.some((v, i) => Math.abs(v - [span, length, height][i]) > 0.03)) failures.push(type + ' dimensions ' + metres.join(', '));
-      if (model.userData.props !== 2 || [1, 2, 3, 4].some((k) => !model.userData.surfaces?.[k])) failures.push(type + ' missing fan or control surface');
+      if (metres.some((v, i) => Math.abs(v - [span, length, height][i]) > tol[i])) failures.push(type + ' dimensions ' + metres.join(', '));
+      if (model.userData.props !== fans || [1, 2, 3, 4].some((k) => !model.userData.surfaces?.[k])) failures.push(type + ' missing fan or control surface');
+      const centre = model.userData.oleo?.mains.some(([x]) => Math.abs(x) < 0.01);
+      if (type === 'DC-10-30' && !centre) failures.push(type + ' missing center main gear');
+      if (type === 'DC-10-10' && centre) failures.push(type + ' has the -30\'s center main gear');
       if (type === 'B787-9' && !(model.userData.wingFlexScale > 1)) failures.push(type + ' missing wing flex calibration');
     }
     return failures;
