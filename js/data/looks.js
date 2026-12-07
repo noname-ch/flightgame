@@ -51,7 +51,7 @@ FG.data.looks = {
   'A330-300': { len: 63.7, span: 60.3, dia: 5.6, eng: 'uw2', winglet: true, gear: 2 },
   'A330-900': { len: 63.7, span: 64.0, dia: 5.6, eng: 'uw2', winglet: true, gear: 2, bigFan: true },
   'B787-8': { len: 56.7, span: 60.1, dia: 5.9, eng: 'uw2', gear: 2, bigFan: true },
-  'B787-9': { len: 62.8, span: 60.1, dia: 5.9, eng: 'uw2', gear: 2, bigFan: true },
+  'B787-9': { len: 62.81, span: 60.12, dia: 5.9, eng: 'uw2', gear: 2, bigFan: true },
   'B787-10': { len: 68.3, span: 60.1, dia: 5.9, eng: 'uw2', gear: 2, bigFan: true },
   'A340-600': { len: 75.4, span: 63.5, dia: 5.6, eng: 'uw4', winglet: true, gear: 2 },
   'A350-900': { len: 66.8, span: 64.8, dia: 6.1, eng: 'uw2', winglet: true, gear: 2, bigFan: true },

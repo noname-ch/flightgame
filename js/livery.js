@@ -1055,7 +1055,7 @@ function findSurfaces(meshes, m, file) {
   // beside it: the A350's wing engines reach back behind -0.1 too, and their height is the tailplane's)
   for (const o of meshes) {
     const pos = o.geometry.attributes.position, part = o.geometry.attributes.livPart;
-    if (part) for (let i = 0; i < pos.count; i++) if (part.getX(i) > 0.5 && pos.getY(i) < -0.1 && Math.abs(pos.getX(i)) < 2.5 * hw) { engZ0 = Math.min(engZ0, pos.getZ(i)); engZ1 = Math.max(engZ1, pos.getZ(i)); engY1 = Math.max(engY1, pos.getY(i)); }
+    if (part) for (let i = 0; i < pos.count; i++) if (part.getX(i) > 0.5 && part.getX(i) < 5.5 && pos.getY(i) < -0.1 && Math.abs(pos.getX(i)) < 2.5 * hw) { engZ0 = Math.min(engZ0, pos.getZ(i)); engZ1 = Math.max(engZ1, pos.getZ(i)); engY1 = Math.max(engY1, pos.getY(i)); }
   }
   // (`strips`: also gather the wing's and the fin's vertices; again after the flaps are cut out, only the faces)
   const readFaces = (strips) => {

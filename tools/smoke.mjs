@@ -860,6 +860,24 @@ try {
   if (big.err) errors.push(`A350-20000: ${big.err}`);
   else step(`A350-20000: ${big.msg}`);
 
+  step('787-9 exterior dimensions on its landing gear');
+  const airframeErrors = await evaluate(async () => {
+    const { Box3, Vector3 } = await import('three');
+    const { loadModel, modelSize } = await import('/js/models3d.js');
+    const failures = [];
+    for (const [type, span, length, height] of [['B787-9', 60.12, 62.81, 17.02]]) {
+      const model = await loadModel(type);
+      const size = modelSize(type);
+      const box = new Box3().setFromObject(model, true).getSize(new Vector3());
+      const metres = [box.x * size.wide, box.y * size.len, box.z * size.wide];
+      if (metres.some((v, i) => Math.abs(v - [span, length, height][i]) > 0.03)) failures.push(type + ' dimensions ' + metres.join(', '));
+      if (model.userData.props !== 2 || [1, 2, 3, 4].some((k) => !model.userData.surfaces?.[k])) failures.push(type + ' missing fan or control surface');
+      if (type === 'B787-9' && !(model.userData.wingFlexScale > 1)) failures.push(type + ' missing wing flex calibration');
+    }
+    return failures;
+  });
+  errors.push(...airframeErrors);
+
   step('airport categories: every airport in one of the four, named in the airport panel');
   const cats = await evaluate((home) => {
     const n = {};

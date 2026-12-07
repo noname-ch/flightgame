@@ -19,6 +19,12 @@ serve the project folder locally, open `tools/hangar_shots.html` and save each p
 In the game the models are not shown with their own textures but painted in the airline livery by
 `js/livery.js`; the hangar pictures show that livery too.
 
+The 787-9 has a dedicated derivative of the Flightradar24 meshes above, under the same licence.
+
+| File | Exterior changes | References |
+|---|---|---|
+| `b789-9.glb` | Based on `b789.glb`. Revised span, raked tips, parked wing curvature, tail height, cabin glazing and four flight-deck panes. The scene extra `wingFlexScale` tunes the existing visual animation. Its amplitude is an artistic estimate. | [Boeing 787 airport planning manual, section 2.2.2](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/787_ACAP_Rev_Q.pdf), [787 departure photograph](https://getwallpapers.com/wallpaper/full/f/a/3/854294-amazing-boeing-wallpaper-1920x1200-hd-for-mobile.jpg), [ANA cabin window dimensions](https://www.ana.co.jp/eng/aboutana/press/2011/pdf/110622-2.pdf) |
+
 Six more models come from [FlightGear](https://www.flightgear.org/) aircraft (mirrored at
 [github.com/FGMEMBERS](https://github.com/FGMEMBERS)), also **GPLv2**:
 

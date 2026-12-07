@@ -217,6 +217,7 @@ function planeModel(type, livery = FG.livery(), reg = null) {
     const size = modelSize(type);
     model.scale.set(size.wide, size.len, size.wide);
     g.userData.liv = ownMaterials(model, reg);
+    g.userData.wingFlexScale = scene.userData.wingFlexScale ?? 1;
     g.userData.rev = reverserUniforms(type, scene);
     // On the ground it stands on its wheels: how far they are below its middle (m), and the gear to raise.
     model.updateMatrixWorld(true);
@@ -1357,7 +1358,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
   e.att.pitch += ((pose.pitch || 0) - e.att.pitch) * k;
   const liv = e.obj.userData.liv;
   if (liv && liv.length) {
-    const target = wingFlex(e.type, pose, e.obj.id * 1.7);
+    const target = wingFlex(e.type, pose, e.obj.id * 1.7) * e.obj.userData.wingFlexScale;
     // propellers and fans spin up and down with the engines (looks only); propellers blur into their disc when fast
     const dt = e.lastFrame == null ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
     if (e.pilot && Number.isFinite(e.flex) && Number.isFinite(e.flexV || 0)) {
