@@ -481,7 +481,24 @@ script errors) go with it unless you untick them. Signed in to GitHub (airport e
 the repo; from `./play.sh` it is written into `BUGS.md`; otherwise GitHub's new-issue page opens filled in (you
 need a GitHub account), or Copy puts it on the clipboard.
 
-Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off). M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): which recorded bass, roar and screech the jets play (several of each; on Auto each type gets its own, old jets a turbojet screech), how loud each part is (bass, roar, screech, whine, air, engine start, far away, APU) and the screech's pitch and speed, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
+Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F9 = photo mode. M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): which recorded bass, roar and screech the jets play (several of each; on Auto each type gets its own, old jets a turbojet screech), how loud each part is (bass, roar, screech, whine, air, engine start, far away, APU) and the screech's pitch and speed, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
+
+## Photo mode
+
+F9 (or 📷 Photo under the 3D view, or ⋯ → Photo mode) pauses the game and puts it in front of a camera:
+
+- **Time and light**: sunrise, morning, noon, golden hour, sunset, blue hour or night, or any time and day of the year.
+- **Weather**: fair, broken, high ice, a sea of clouds, overcast, thunderstorm, rain, snow, morning fog, or your own
+  cloud cover, base, thickness, haze, fog, rain and snow. Only the picture changes: the flights keep their own weather.
+- **Camera**: free (drag, scroll, WASD and Q/E, Shift = faster), or round, past or on the wing of the selected plane;
+  lens from wide to telephoto, roll, blurred background (click what should be sharp).
+- **Render quality**: *Game* as it plays, *High* and *Ultra* with real volumes of cloud: the sunlight goes through
+  them, they shade the ground, each other and the haze (light rays), and hills, buildings and planes cast shadows. The
+  picture gets finer for some seconds while the camera rests. It needs a graphics card worth the name (phones start on Game).
+- **Look** (presets and sliders for exposure, contrast, colour, grain …) and **frame** (16:9, square, portrait, cinema …).
+
+Enter takes the picture (screen size, 4K or 6K, JPG or PNG), H hides the panel, Esc goes back to the game, which runs
+on as it was. Code: `js/photo.js` (the mode) and `js/photo3d.js` (the renderer).
 
 ## Extending
 

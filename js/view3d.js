@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { loadModel, modelSize, facing, patchFacing } from './models3d.js';
 import { setGear, setBogies, setOleo } from './gear3d.js';
 import { waterLayer } from './water3d.js';
+import { photoLayer, VOLUME_ZOOM } from './photo3d.js';
 import { inPart, regTexture } from './livery.js';
 // The A350s' 3D flight deck lives with Fly it yourself (github.com/noname-ch/flightgame-fly, src/cockpit3d.js): that
 // page sets FG.cockpit3d. The game itself draws no cockpit.
@@ -40,6 +41,13 @@ const v = {
   gatesDirty: true,    // map moved: rebuild the aprons in view
   clock: { time: -1, at: 0 },
 };
+
+// The photo mode (js/photo.js, its renderer js/photo3d.js): `photoOn` while it is open (the game stands still, the planes
+// are drawn at their real size, nothing animates), `photoHq` while its renderer draws its own sky and clouds.
+const photoOn = () => !!(FG.photo && FG.photo.active);
+const photoHq = (map) => photoOn() && map === v.map && FG.photo.s.quality !== 'game' && map.getZoom() >= VOLUME_ZOOM && !photoRenderer.st.error;
+// (what flashes, flows or turns by the clock: stopped there)
+const animNow = () => (photoOn() ? FG.photo.frozenAt : performance.now());
 
 function loadPrefs() {
   try { return JSON.parse(localStorage.getItem(PREF_KEY)) || {}; } catch (e) { return {}; }
@@ -140,7 +148,7 @@ function attitude(p, st, t) {
     if (st.gusty && agl < 10000) {
       const k = Math.min(1, Math.max(0.15, (st.windKt - 12) / 25)) * (agl < 3000 ? 1 : 0.5);
       const ph = p.id.charCodeAt(p.id.length - 1) * 0.7;
-      const s = performance.now() / 1000;
+      const s = animNow() / 1000;
       bank += k * 4 * (0.6 * Math.sin(s * 1.9 + ph) + 0.4 * Math.sin(s * 4.3 + ph * 2));
       pitch += k * 1.2 * Math.sin(s * 2.7 + ph);
     }
@@ -494,7 +502,7 @@ function wingFlex(type, pose, ph) {
   const lift = air ? 1 : Math.min(1, (st.speedKmh / Math.max(1, vLift)) ** 2);
   let g = 1 / Math.cos(Math.min(60, Math.abs(pose.bank || 0)) * DEG) + 0.03 * ((pose.pitch || 0) - 2.5);
   const agl = (st.altFt || 0) - (st.fieldFt || 0);
-  const s = performance.now() / 1000;
+  const s = animNow() / 1000;
   if (st.windKt > 8) {
     // wind: a little flutter, gusts (js/weather.js) bump the wings up and down
     const k = Math.min(1, (st.windKt - 8) / 30) * (st.gusty && agl < 10000 ? 1 : 0.3);
@@ -1019,6 +1027,8 @@ function refreshData() {
 
 // ---------- style ----------
 const LOD = { zoomLevels: 13, tileRatio: 2 }; // see setLod
+// photo mode: the distance sharp too, and the terrain's tiles (the pictures are painted on these, 22 MB each: `most`)
+const PHOTO_LOD = { high: { zoomLevels: 7, tileRatio: 5, ground: [9.3, 3], most: 28 }, ultra: { zoomLevels: 5, tileRatio: 8, ground: [8, 5], most: 44 } };
 // Tilted towards the horizon, far away tiles are loaded much coarser (and fewer of them) than MapLibre's default
 // (9.3 zoom levels on screen, 3× the tiles of a flat view): the distance shows early as a rough picture, the detail
 // only comes close to the camera.
@@ -1028,7 +1038,48 @@ const LOD = { zoomLevels: 13, tileRatio: 2 }; // see setLod
 // the horizon, and the ground under and ahead of a plane in the air came 3-5 zoom levels too coarse (blurred, and
 // sharpening only once the plane was past). So the tiles are measured from the real ground under the camera:
 // MapLibre's own sum, given the camera's height over the ground and a centre where its view meets the ground.
-function setLod(map, terrain = true) {
+// MapLibre picks the terrain's own tiles by its default rule whatever the source says, with the same mistake: beside a
+// plane in the air one tile 200 km wide took the ground from a few km on, and the pictures on it were blocks.
+// In photo mode they go by the source's rule (the rest is MapLibre's own TerrainTileManager.update, 6.13).
+function fineGround(map) {
+  const tm = map.terrain && map.terrain.tileManager;
+  if (!tm || tm.fgFine || typeof tm.update !== 'function' || !tm._tiles || !Array.isArray(tm._renderableTilesKeys)) return;
+  tm.fgFine = true;
+  const own = tm.update;
+  tm.update = function update(transform, terrain) {
+    const lod = PHOTO_LOD[map.fgLod], some = Object.values(this._tiles)[0];
+    if (!lod || !some || !some.tileID.terrainRttPosMatrix32f) return own.call(this, transform, terrain);
+    const rule = this.getSource().calculateTileZoom;
+    let ids = [];
+    for (let less = 0; less < 6; less++) { // (coarser until they are few enough)
+      ids = map.coveringTiles({
+        tileSize: this.tileSize, minzoom: this.minzoom, maxzoom: this.maxzoom, reparseOverscaled: false, terrain,
+        calculateTileZoom: (zoom, ...a) => rule(zoom, ...a) - less * 0.5,
+      });
+      if (ids.length <= lod.most) break;
+    }
+    this.tileManager.update(transform, terrain);
+    const keys = {};
+    let changed = false;
+    this._renderableTilesKeys = ids.map((id) => id.key);
+    for (const id of ids) {
+      keys[id.key] = true;
+      if (this._tiles[id.key]) continue;
+      id.terrainRttPosMatrix32f = new Float32Array(some.tileID.terrainRttPosMatrix32f);
+      this._tiles[id.key] = new some.constructor(id, this.tileSize);
+      this._lastTilesetChange = performance.now();
+      changed = true;
+    }
+    for (const key of Object.keys(this._tiles)) {
+      if (keys[key]) continue;
+      this._tiles[key].releaseRTT(map.painter);
+      delete this._tiles[key];
+      changed = true;
+    }
+    return changed;
+  };
+}
+function setLod(map, terrain = true, lod = LOD) {
   const lift = { key: null, h: 0 };
   // (how far the centre floats over the ground, in the units of MercatorCoordinate; once per camera move)
   const liftOf = () => {
@@ -1057,9 +1108,10 @@ function setLod(map, terrain = true) {
       };
     }
   };
-  map.setSourceTileLodParams(LOD.zoomLevels, LOD.tileRatio);
+  map.setSourceTileLodParams(lod.zoomLevels, lod.tileRatio);
   // (the plane windows' cameras keep MapLibre's own for the ground's heights: 9.314 and 3 are its defaults)
-  map.setSourceTileLodParams(terrain ? LOD.zoomLevels + 2 : 9.314, terrain ? 1.5 : 3, 'terrain');
+  // (the pictures are painted on the ground's tiles: for a photo these must be as fine)
+  map.setSourceTileLodParams(...(lod.ground || (terrain ? [LOD.zoomLevels + 2, 1.5] : [9.314, 3])), 'terrain');
   map.setSourceTileLodParams(terrain ? LOD.zoomLevels + 2 : 9.314, terrain ? 1.5 : 3, 'hillshade');
   wrap();
 }
@@ -1349,7 +1401,8 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
   const light = v.sp && nightOn() ? G.daylight(pose.lat, pose.lon, 0, v.sp) : 1; // (where the plane is)
   // Ease heading, bank and pitch towards the target, so the plane turns, rolls and pitches
   // smoothly instead of snapping (frame-rate independent).
-  const k = e.att && !e.pilot ? 1 - Math.exp(-Math.min(0.25, (now - e.lastFrame) / 1000) / 0.35) : 1;
+  const still = photoOn() && !e.pilot; // (a photo: everything where it belongs at once, nothing eases or spins on)
+  const k = e.att && !e.pilot && !still ? 1 - Math.exp(-Math.min(0.25, (now - e.lastFrame) / 1000) / 0.35) : 1;
   if (!e.att) e.att = { heading: pose.heading, bank: 0, pitch: 0 };
   // (how far the attitude still has to go: what the control surfaces are doing, see surfaceAngles())
   const toGo = { bank: (pose.bank || 0) - e.att.bank, pitch: (pose.pitch || 0) - e.att.pitch, heading: wrap180(pose.heading - e.att.heading) };
@@ -1360,7 +1413,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
   if (liv && liv.length) {
     const target = wingFlex(e.type, pose, e.obj.id * 1.7) * e.obj.userData.wingFlexScale;
     // propellers and fans spin up and down with the engines (looks only); propellers blur into their disc when fast
-    const dt = e.lastFrame == null ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
+    const dt = e.lastFrame == null || still ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
     if (e.pilot && Number.isFinite(e.flex) && Number.isFinite(e.flexV || 0)) {
       // flown by hand: the wing is a lightly damped spring (about one swing a second), so a sharp pull or a bump
       // makes the tips overshoot and bounce a few times before they settle
@@ -1374,7 +1427,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
     } else { e.flex = !Number.isFinite(e.flex) ? target : e.flex + (target - e.flex) * k; e.flexV = 0; }
     // thrust reversers deploy in about a second and stow again below 60 kt; reversing propellers spin up
     const rev = e.obj.userData.rev;
-    e.rev = (e.rev || 0) + (revTarget(pose) - (e.rev || 0)) * (1 - Math.exp(-dt / 0.4));
+    e.rev = (e.rev || 0) + (revTarget(pose) - (e.rev || 0)) * (still ? 1 : 1 - Math.exp(-dt / 0.4));
     if (e.rev < 0.002) e.rev = 0;
     if (e.obj.userData.reheat) reheatTick(e.obj.userData.reheat, pose, dt, now, light);
     const disc = e.obj.userData.disc;
@@ -1386,7 +1439,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
     // control surfaces move over a few tenths of a second, flaps over a few seconds
     const c = surfaceAngles(pose, toGo);
     if (!e.ctl) e.ctl = c;
-    const kq = 1 - Math.exp(-dt / 0.3), kf = 1 - Math.exp(-dt / 3);
+    const kq = still ? 1 : 1 - Math.exp(-dt / 0.3), kf = still ? 1 : 1 - Math.exp(-dt / 3);
     for (const n of ['ail', 'elev', 'rud']) e.ctl[n] += (c[n] - e.ctl[n]) * kq;
     e.ctl.flap += (c.flap - e.ctl.flap) * kf;
     if (e.obj.userData.nav) e.obj.userData.nav.uFlex.value = e.flex;
@@ -1408,7 +1461,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
     }
   }
   e.lastFrame = now;
-  setNavLights(e, pose, now, light);
+  setNavLights(e, pose, photoOn() ? animNow() : now, light);
   const ud = e.obj.userData;
   // the shock absorbers: how much higher the plane is drawn as it settles onto its legs, and the nose's bounce
   const ol = ud.oleo && ud.gear && ud.mainY != null && !ud.sit ? oleo(e, ud, pose, exag, dtR) : null;
@@ -2100,7 +2153,7 @@ function updateTrackRing() {
   const sel = v.follow && FG.ui && FG.ui.selectedPlane;
   const e = sel && v.planes[sel];
   const c = map.getCanvas();
-  FG.trackRing.place(v.ring, e ? planeScreen(e) : null, c.clientWidth, c.clientHeight);
+  FG.trackRing.place(v.ring, e && !photoOn() ? planeScreen(e) : null, c.clientWidth, c.clientHeight);
 }
 
 // ---------- clouds (js/weather.js puffs) ----------
@@ -2155,7 +2208,7 @@ function cloudPoints() {
 // at most four times a second; the size uniform every frame.
 function updateClouds(layer, map, globe, mpp, centerW, now) {
   const pts = layer.clouds;
-  const on = !!(pts && FG.weather && FG.weather.enabled());
+  const on = !!(pts && FG.weather && (FG.weather.enabled() || (photoOn() && G.photoWx)) && !photoHq(map));
   if (!pts) return;
   pts.visible = on;
   if (!on) { FG.weather.n3d = 0; return; }
@@ -2172,8 +2225,8 @@ function updateClouds(layer, map, globe, mpp, centerW, now) {
   const dLon = Math.min(180, dLat / Math.max(0.2, Math.cos(c.lat * DEG)));
   const t = G.state.time;
   const sp = nightOn() ? G.sunPoint(t) : null;
-  const key = `${c.lat.toFixed(2)},${c.lng.toFixed(2)},${dLat.toFixed(3)},${globe},${t},${!!sp}`;
-  if (key === v.cloudKey || now - (v.cloudAt || 0) < 250) return;
+  const key = `${c.lat.toFixed(2)},${c.lng.toFixed(2)},${dLat.toFixed(3)},${globe},${t},${!!sp},${photoOn() ? FG.photo.version : ''}`;
+  if (key === v.cloudKey || now - (v.cloudAt || 0) < (photoOn() ? 50 : 250)) return;
   v.cloudKey = key;
   v.cloudAt = now;
   const list = FG.weather.puffs({ s: c.lat - dLat, n: c.lat + dLat, w: c.lng - dLon, e: c.lng + dLon }, t, 1800, true);
@@ -2297,14 +2350,21 @@ function daylight3d(map, layer, lat, lon, t, now, weather) {
   }
   layer.sun.target.position.copy(tmp.pos);
   const st = map.fgDay || (map.fgDay = {});
-  if (now - (st.at || 0) < 300) return;
+  if (now - (st.at || 0) < (photoOn() ? 50 : 300)) return;
   st.at = now;
   const w = weather && FG.weather && FG.weather.enabled() && zoom >= 6 ? G.weatherAt(lat, lon, G.state.time) : null;
   const skySun = zoom >= 5 ? sun : DAYLIGHT;
   const sky = skyOf(w, skySun);
+  // (the photo mode's own sky and haze go over the picture: none of MapLibre's under them)
+  const hq = photoHq(map);
+  if (map === v.map) {
+    const fine = hq ? FG.photo.s.quality : 'game';
+    if ((map.fgLod || 'game') !== fine) { map.fgLod = fine; setLod(map, true, PHOTO_LOD[fine] || LOD); fineGround(map); }
+  }
+  if (hq) { sky['fog-ground-blend'] = 1; sky['atmosphere-blend'] = 0; }
   const night = Math.round((1 - L) * 20) / 20;
   const pic = nightOn() ? nightImage(t) : null;
-  const key = JSON.stringify([sky['sky-color'], sky['horizon-color'], sky['fog-color'], sky['fog-ground-blend'], night, Math.round(sun.az / 10), Math.round(sun.elev / 5), pic && pic.key]);
+  const key = JSON.stringify([sky['sky-color'], sky['horizon-color'], sky['fog-color'], sky['fog-ground-blend'], hq, night, Math.round(sun.az / 10), Math.round(sun.elev / 5), pic && pic.key]);
   if (key === st.key) return;
   const was = st.night;
   st.key = key;
@@ -2335,6 +2395,7 @@ function daylight3d(map, layer, lat, lon, t, now, weather) {
     // the buildings lit from the sun, or faintly from above at night
     map.setLight({ anchor: 'map', intensity: 0.12 + 0.38 * L, color: L > 0.3 ? '#ffffff' : '#a9bbe6',
       position: [1.15, L > 0.05 ? sun.az : 210, L > 0.05 ? Math.min(80, Math.max(20, 90 - sun.elev)) : 30] });
+    if (map === v.map && photoOn()) photoRenderer.touch();
   }, 0);
 }
 
@@ -2521,7 +2582,7 @@ function lightsLayer(id, rendererOf) {
           this.world.add(e.pts);
         }
         // how lit: night at the airport (as the runway's own darkness), or fog there
-        if (now - (e.litAt || 0) > 2000) {
+        if (now - (e.litAt || 0) > (photoOn() ? 100 : 2000)) {
           e.litAt = now;
           const a = G.airportByCode[e.code];
           const night = sp ? 1 - G.daylight(a.lat, a.lon, 0, sp) : 0;
@@ -2542,7 +2603,7 @@ function lightsLayer(id, rendererOf) {
         u.uScale.value = (centerW / mpp) * px;
         u.uMinPx.value = 2.6 * px;
         u.uMaxPx.value = 26 * px;
-        u.uTime.value = now / 1000;
+        u.uTime.value = (map === v.map ? animNow() : now) / 1000;
         u.uClipOn.value = globe ? 1 : 0;
         if (globe) u.uClip.value.fromArray(pd.clippingPlane);
       }
@@ -2550,7 +2611,7 @@ function lightsLayer(id, rendererOf) {
       renderer.resetState();
       renderer.render(this.scene, this.camera);
       restoreGl(renderer, map);
-      if (running) map.triggerRepaint(); // (the flashers)
+      if (running && !(map === v.map && photoOn())) map.triggerRepaint(); // (the flashers)
     },
     // the airports to light, and their heights a few at a time
     pick(map) {
@@ -2594,6 +2655,44 @@ const water = waterLayer('fg-water', {
   weatherAt: (lat, lon, t) => G.weatherAt(lat, lon, t),
   heightsAt: (pts) => (FG.flat ? FG.flat.heightsAt(pts, 12) : heightsAt(pts, 12)),
   exag: TERRAIN_EXAG,
+  still: photoOn, now: animNow,
+});
+
+// The photo mode's renderer, over everything (js/photo3d.js).
+const photoRenderer = photoLayer('fg-photo', {
+  renderer: () => planeLayer.renderer,
+  isOn: () => v.on && photoOn(),
+  scene: () => (planeLayer.renderer ? FG.photo.scene() : null),
+  frameAt, tmp, restoreGl,
+  setLonRef: (lon) => { lonRef = lon; },
+  get planes() { return planeLayer; },
+  light: (lat, lon) => lightAt(lat, lon, smoothTime(frameNow())),
+  // (changes when a plane comes into view or its model has loaded)
+  planesKey: () => Object.values(v.planes).map((e) => (e.obj.visible ? `${e.obj.id}.${e.obj.children.length}.${e.obj.userData.liv ? e.obj.userData.liv.length : 0}` : '')).join(),
+  weatherAt: (lat, lon) => G.weatherAt(lat, lon, G.state.time, true),
+  heightsAt: (pts, z) => (FG.flat ? FG.flat.heightsAt(pts, z) : heightsAt(pts, z)),
+  // The plane the sharp shadows are for (and the focus, when it is the selected one): the selected plane if it shows,
+  // else the nearest. { at: its middle in metres round the view centre, radius, above: metres over the ground, selected }
+  focusPlane(C) {
+    const back = C.frame.clone().invert();
+    let best = null;
+    const list = Object.entries(v.planes).map(([id, e]) => [id, e]);
+    if (v.pilotE) list.push(['pilot', v.pilotE]);
+    for (const [id, e] of list) {
+      if (!e.obj.visible || !e.lngLat || e.altM == null) continue;
+      frameAt(e.lngLat[1], e.lngLat[0], e.altM, C.globe);
+      const p = tmp.pos.clone().applyMatrix4(back);
+      const d = Math.hypot(p.x - C.cam[0], p.y - C.cam[1], p.z - C.cam[2]);
+      const selected = FG.ui && (id === FG.ui.selectedPlane || (id === 'pilot' && pilotOn()));
+      const len = e.obj.userData.len * (e.exag || 1);
+      if (!selected && d > 12000) continue;
+      const k = selected ? d * 0.01 : d;
+      if (!best || k < best.k) best = { k, d, at: [p.x, p.y, p.z], len, selected, lngLat: e.lngLat };
+    }
+    if (!best) return null;
+    const ground = v.map.queryTerrainElevation(best.lngLat) || 0;
+    return { at: best.at, selected: best.selected, radius: Math.max(best.len * 0.8, Math.min(500, best.d * 0.45)), above: Math.max(0, best.at[2] - ground) };
+  },
 });
 
 // A plane moving faster than this across the screen (pixels a second) is drawn every frame; slower ones less
@@ -2693,11 +2792,11 @@ const planeLayer = {
       if (st && st.speedKmh) moving = Math.max(moving, (st.speedKmh / 3.6) * (FG.ui ? FG.ui.speed : 0) / mpp);
       const len = e.obj.userData.len;
       // (the selected plane a little bigger where all are drawn enlarged; close up, real size like the others)
-      const exag = p.id === cine ? 1 : Math.max(1, px * mpp / len * (p.id === sel ? 1.35 : 1));
+      const exag = p.id === cine || (photoOn() && FG.photo.s.realSize) ? 1 : Math.max(1, px * mpp / len * (p.id === sel ? 1.35 : 1));
       // Shown height: real cruise height, but always clearly above the ground when zoomed out.
       const altM = drawnAlt(map, p, pose, len, exag, e.obj.userData.lift);
       gearFor(e, pose);
-      if (p.id === sel && !cine) this.drawTrack(p, len, exag, globe, e.obj.userData.lift);
+      if (p.id === sel && !cine && !photoOn()) this.drawTrack(p, len, exag, globe, e.obj.userData.lift);
       placeModel(e, pose, altM, exag, globe, now, n);
       if ((e.spinRate > 0.3 || (st && st.windKt > 8)) && len * exag / mpp > 40) animating = true;
       if (e.flashing && ((this.light ?? 1) < 0.85 || len * exag / mpp > 40)) animating = true; // (beacons and strobes flash)
@@ -2717,7 +2816,7 @@ const planeLayer = {
       if (!alive.has(id)) { this.world.remove(v.planes[id].obj); delete v.planes[id]; }
     }
     this.drawPilot(globe, now, livery);
-    if (this.track && (cine || !(sel && v.planes[sel] && G.plane(sel) && G.plane(sel).status === 'flying'))) this.track.visible = false;
+    if (this.track && (cine || photoOn() || !(sel && v.planes[sel] && G.plane(sel) && G.plane(sel).status === 'flying'))) this.track.visible = false;
     if (updateBlasts(this, map, globe, mpp, centerW, now)) animating = true;
     if (updateDebris(this, globe, now)) animating = true;
     if (updateTrails(this, globe, mpp, centerW, now)) animating = true;
@@ -2728,7 +2827,8 @@ const planeLayer = {
     // coarse depth precision cut holes into the models, so they are drawn over everything. Close in, where they are
     // drawn at their real size, they share it: buildings and hills in front of a plane hide it (they used to show
     // through every terminal).
-    if (zoom < SHARE_DEPTH_ZOOM) this.renderer.clearDepth();
+    // (in the photo mode always: its renderer needs the ground's depth)
+    if (zoom < SHARE_DEPTH_ZOOM && !photoOn()) this.renderer.clearDepth();
     // The flat map's projection is mirrored: tell the double-sided materials (see js/models3d.js).
     facing.value = this.camera.projectionMatrix.determinant() < 0 ? 1 : -1;
     this.renderer.render(this.scene, this.camera);
@@ -2739,6 +2839,7 @@ const planeLayer = {
     // Next frame: right away while a plane in view visibly moves or the camera follows one; planes that
     // crawl across the screen less often; when nothing in view moves (paused), once a second for the
     // planes that come into view.
+    if (photoOn() && !(FG.ui && FG.ui.speed > 0)) return; // (a still picture: the photo renderer asks for the frames it needs)
     if (v.follow || pilotOn() || moving > SMOOTH_PX || (animating && FG.ui && FG.ui.speed > 0)) map.triggerRepaint();
     else repaintIn(moving > 0 ? Math.min(250, 1000 / moving) : 1000);
   },
@@ -3044,6 +3145,7 @@ function hoverText(id) {
 }
 
 function onMove(e) {
+  if (photoOn()) { v.hoverId = null; updateHover(); return; }
   v.hoverId = planeAt(e.point);
   v.map.getCanvas().style.cursor = v.hoverId ? 'pointer' : '';
   updateHover();
@@ -3068,6 +3170,7 @@ function updateHover() {
 
 function onClick(e) {
   if (performance.now() - (v.dragEnd || 0) < 400) return; // (the end of turning the camera round a plane)
+  if (photoOn()) { FG.photo.click(e.point); return; } // (what to focus on)
   // "Build a new airport": the click picks the site, as on the 2D map.
   if (FG.ui.buildMode) { FG.ui.buildAt(e.lngLat.lat, e.lngLat.lng); return; }
   const best = planeAt(e.point);
@@ -3167,7 +3270,7 @@ function chaseTick(map, p, e, pose) {
   const heading = drawn ? e.heading : pose.heading;
   const o = v.orbit;
   if (o.base == null) o.base = drawn ? map.getBearing() : heading;
-  o.base += wrap180(heading - o.base) * (drawn ? 0.06 : 1);
+  o.base += wrap180(heading - o.base) * (drawn && !photoOn() ? 0.06 : 1);
   // How far the drag may tilt the camera: past level and on round under the plane (up to 170°), as long as the
   // camera stays above the ground (it is `dist` metres from the plane, which is `agl` above the ground).
   const st = pose.st || {};
@@ -3495,6 +3598,7 @@ function controls() {
     <button class="flyby" title="Fly-by: the camera waits ahead and watches the plane pass (B)">🎬<span> Fly-by</span></button>
     <button class="wing" title="Wing camera, on the plane's wing; again for the other wing (N)">🪽<span> Wing</span></button>
     <button class="sat" title="Satellite imagery">🛰<span> Satellite</span></button>
+    <button class="photo" title="Photo mode (F9): pause, set the light and weather, take a picture">📷<span> Photo</span></button>
     <button class="fly" title="Fly it yourself (P): opens the flying page with the selected plane">✈<span> Fly</span></button>`;
   // (on the fly page FG.pilot is there and opens its start screen; in the game, FG.flyLink opens that page)
   box.querySelector('.fly').onclick = () => (FG.pilot ? FG.pilot.open() : FG.flyLink && FG.flyLink.open());
@@ -3506,6 +3610,7 @@ function controls() {
   box.querySelector('.flyby').onclick = () => camera('flyby');
   box.querySelector('.wing').onclick = () => camera('wing');
   box.querySelector('.sat').onclick = () => setSatellite(!v.satellite);
+  box.querySelector('.photo').onclick = () => FG.photo && FG.photo.open();
   box.querySelector('.sat').classList.toggle('active', v.satellite);
   return box;
 }
@@ -3555,10 +3660,12 @@ function createMap(fit) {
     map.addLayer(airportLights, 'fg-planes');
     map.addLayer(water, 'fg-lights');
     map.addLayer(cockpitLayer); // (on top of everything: the windows show the world with its labels and lights)
+    map.addLayer(photoRenderer);
     v.ready = true;
     refreshData();
     if (!at) fitNetwork();
   });
+  map.on('sourcedata', (e) => { if (photoOn() && e.tile) photoRenderer.touch(); }); // (more of the ground came in)
   map.on('click', onClick);
   map.on('mousemove', onMove);
   map.on('mouseout', () => { v.hoverId = null; updateHover(); });
@@ -3854,6 +3961,9 @@ v.setOn = (on) => setOn(on);
 v.setSatellite = (on) => setSatellite(on); // Settings → Map style
 v.from2d = () => from2d(); // the 2D map moved while 3D is open (a new game, a loaded save)
 v.lights = airportLights;
+v.photo = photoRenderer; // (js/photo.js)
+v.camera = (mode) => camera(mode);
+v.open3d = (then) => { if (v.on) then(); else confirm3d(() => { setOn(true); then(); }); };
 v.water = water;
 v.pilotCam = (mode) => pilotCam(mode); // (flightgame-fly src/pilot.js)
 v.fov = () => (v.map && v.map.getVerticalFieldOfView ? v.map.getVerticalFieldOfView() : 36.87);

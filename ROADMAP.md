@@ -111,6 +111,8 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 
 Recent milestones, newest first (see `git log` for the rest):
 
+- Photo mode (F9, js/photo.js + js/photo3d.js), browser only: the game paused, own time of day, season and weather,
+  lens, focus, looks, frames, pictures up to 6K; High and Ultra ray-march the clouds, their shadows and the light rays.
 - Play together: multiplayer rooms (js/multiplayer.js, MULTIPLAYER.md). A host opens a room for their game, friends
   join with its code and an airline of their own; all compete for the same passengers and slots, see each other's
   planes and chat, on the host's clock. No server: encrypted messages over public MQTT relays; the desktop game

@@ -221,6 +221,12 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   `scene.userData.oleo` (metres: strokes, bogie, nose arm, main wheel spots) drives view3d's `oleo()`: damped springs
   in real time (`OLEO`), paused with the game, so a touchdown looks the same at any game speed. `tyreSmoke` puts a
   `THREE.Points` puff batch on the plane at touchdown (in the touchdown spot's frame; `smokeTick` ages it).
+- Photo mode (F9): js/photo.js (`FG.photo`: the mode, panel, camera, saving; a classic script) and js/photo3d.js (the High/Ultra
+  renderer, a custom layer added last in view3d.js: takes the finished canvas' colour and depth and draws sky, volume
+  clouds, shadows, haze and grading over it, one sample more per frame while `st.ref` (camera, scene, planes) stays the
+  same). While `photoOn()` nothing in 3D may move by the clock: use `animNow()` instead of `performance.now()` for
+  looks, or the picture never finishes. `G.sunTime` and `G.photoWx` override sun and weather for drawing only and
+  must be null outside. `fineGround`/`PHOTO_LOD` give it sharper ground. The flying page loads photo3d.js but not photo.js.
 - 3D only repaints while something moves. Anything new that animates in 3D must trigger a repaint
   itself.
 - Airport layouts: 116 airports have files in `js/data/layouts`. Every other airport is read from the

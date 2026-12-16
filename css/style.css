@@ -1681,3 +1681,72 @@ body.lite *, body.lite *::before, body.lite *::after {
   text-shadow: none !important;
 }
 body.lite .plane-icon .plane.selected { outline: 2px solid #ffcc00; outline-offset: 2px; border-radius: 50%; }
+
+/* ---------- photo mode (js/photo.js) ---------- */
+/* Only the picture and its panel: the game's own bars, windows and the map's buttons make way. */
+body.photo-mode { padding-bottom: 0; } /* (the phone's section bar) */
+body.photo-mode #topbar, body.photo-mode #strip, body.photo-mode #strip-tip, body.photo-mode #rail, body.photo-mode #sidebar, body.photo-mode #market,
+body.photo-mode #wx-fx, body.photo-mode .fg-win, body.photo-mode #devtools, body.photo-mode #apedit, body.photo-mode #apcheck, body.photo-mode #fps,
+body.photo-mode .view3d-controls, body.photo-mode #view3d .maplibregl-ctrl-top-left, body.photo-mode #view3d .maplibregl-ctrl-bottom-left, body.photo-mode #mp { display: none !important; }
+#photo {
+  --ph-ink: #eef2f6; --ph-dim: #a3b1c0; --ph-line: rgba(255, 255, 255, 0.13); --ph-on: #ffb54a;
+  position: fixed; top: 12px; right: 12px; bottom: 12px; width: 316px; z-index: 1600;
+  display: flex; flex-direction: column;
+  color: var(--ph-ink); background: rgba(13, 18, 25, 0.8);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2); backdrop-filter: blur(18px) saturate(1.2);
+  border: 1px solid var(--ph-line); border-radius: 12px; font-size: 13px;
+}
+#photo[hidden] { display: none; }
+#photo button { font: inherit; color: inherit; cursor: pointer; background: rgba(255, 255, 255, 0.07); border: 1px solid transparent; border-radius: 7px; box-shadow: none; padding: 5px 10px; }
+#photo button:hover { background: rgba(255, 255, 255, 0.14); filter: none; }
+#photo :is(button, summary, input):focus-visible { outline: 2px solid var(--ph-on); outline-offset: 1px; }
+#photo header { display: flex; align-items: center; gap: 6px; padding: 10px 10px 10px 14px; border-bottom: 1px solid var(--ph-line); }
+#photo header b { flex: 1; font-size: 14px; }
+#photo .ph-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+#photo .ph-part { border-bottom: 1px solid var(--ph-line); }
+#photo .ph-part > summary { padding: 10px 14px; font-weight: 600; cursor: pointer; }
+#photo .ph-part > div { padding: 0 14px 12px; }
+#photo .ph-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 8px; }
+#photo .ph-chips button { padding: 4px 9px; }
+#photo .ph-chips button.on { background: var(--ph-on); color: #1c1405; font-weight: 600; }
+#photo .ph-row { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 4px 0; }
+#photo .ph-row span { color: var(--ph-dim); }
+#photo .ph-row output { font-variant-numeric: tabular-nums; }
+#photo .ph-row input { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; height: 18px; accent-color: var(--ph-on); background: none; border: none; box-shadow: none; padding: 0; }
+#photo .ph-note { margin: 4px 0 8px; font-size: 12px; line-height: 1.4; color: var(--ph-dim); }
+#photo .ph-note.warn { color: var(--ph-on); }
+#photo .ph-link { padding: 4px 9px; }
+#photo .ph-check { display: flex; align-items: center; gap: 7px; padding: 4px 0; }
+#photo .ph-check input { accent-color: var(--ph-on); }
+#photo .ph-pair { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 6px; }
+#photo .ph-pair span { color: var(--ph-dim); }
+#photo .ph-pair .ph-chips { margin: 0; }
+#photo footer { padding: 10px 14px 14px; border-top: 1px solid var(--ph-line); }
+#photo .ph-state { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+#photo .ph-state i { display: block; height: 100%; width: 0; background: var(--ph-on); transition: width 0.2s linear; }
+#photo .ph-state.done i { background: var(--pos, #4ade80); }
+#photo .ph-status { margin: 6px 0 8px; min-height: 1.4em; font-size: 12px; color: var(--ph-dim); }
+#photo .ph-shoot { width: 100%; padding: 9px; font-weight: 700; background: var(--ph-on); color: #1c1405; }
+#photo .ph-shoot:hover { background: #ffc673; }
+#photo.busy .ph-body, #photo.busy .ph-shoot { opacity: 0.45; pointer-events: none; }
+#ph-back { position: fixed; right: 12px; bottom: 12px; z-index: 1600; opacity: 0.25; color: #fff; background: rgba(13, 18, 25, 0.7); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 7px; padding: 6px 10px; }
+#ph-back:hover, #ph-back:focus-visible { opacity: 1; }
+#ph-back[hidden] { display: none; }
+#ph-over { display: none; position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+body.photo-mode #ph-over { display: block; }
+#ph-over .ph-frame { position: absolute; }
+#ph-over .ph-frame.cut { box-shadow: 0 0 0 4000px rgba(5, 7, 10, 0.72); }
+#ph-over .ph-frame > i { display: none; position: absolute; background: rgba(255, 255, 255, 0.35); }
+#ph-over .ph-frame.grid > i { display: block; }
+#ph-over .ph-frame > i:nth-child(1) { left: 33.33%; top: 0; bottom: 0; width: 1px; }
+#ph-over .ph-frame > i:nth-child(2) { left: 66.66%; top: 0; bottom: 0; width: 1px; }
+#ph-over .ph-frame > i:nth-child(3) { top: 33.33%; left: 0; right: 0; height: 1px; }
+#ph-over .ph-frame > i:nth-child(4) { top: 66.66%; left: 0; right: 0; height: 1px; }
+.ph-focus { position: absolute; width: 54px; height: 54px; margin: -27px 0 0 -27px; border: 1.5px solid #ffb54a; border-radius: 6px; animation: ph-focus 0.9s ease-out forwards; }
+@keyframes ph-focus { from { transform: scale(1.5); opacity: 0; } 25% { transform: scale(1); opacity: 1; } 75% { opacity: 1; } to { opacity: 0; } }
+.ph-flash { position: absolute; inset: 0; background: #fff; animation: ph-flash 0.45s ease-out forwards; }
+@keyframes ph-flash { from { opacity: 0.8; } to { opacity: 0; } }
+@media (max-width: 640px) {
+  #photo { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52vh; }
+}
+@media (prefers-reduced-motion: reduce) { .ph-flash { animation-duration: 0.01s; } .ph-focus { animation-name: none; } }

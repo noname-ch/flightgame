@@ -2197,7 +2197,7 @@
         <span class="muted" data-preview-status>${FG.sound.previewPhase}</span></div>
       ${FG.soundMix ? '<div class="row"><button data-set="soundMix" title="How loud each part is (bass, roar, screech, air, …), for all planes, a kind or one type">🎚 Sound mixer <span class="muted">F6</span></button></div>' : ''}` : ''}
       <h4>3D view</h4><p class="muted">Made for strong devices: a gaming PC, or a recent laptop or Mac.</p><div class="row"><button data-set="3d">${FG.view3d && FG.view3d.on ? 'Back to 2D' : 'Open 3D view'} <span class="muted">V</span></button></div>
-      <h4 class="keys-help">Keys</h4><div class="muted keys-help">Space pause · ← → speed · V 3D · M sound · F2 developer tools · F3 airport editor · F6 sound mixer · F7 liveries · F8 airport checklist · Esc menu</div></div>`;
+      <h4 class="keys-help">Keys</h4><div class="muted keys-help">Space pause · ← → speed · V 3D · M sound · F2 developer tools · F3 airport editor · F6 sound mixer · F7 liveries · F8 airport checklist · F9 photo mode · Esc menu</div></div>`;
     if (FG.win) FG.win.movable(el.querySelector('.set-card'), '.side-head', 'settings'); // (dragged by its title)
   }
   function onSettings(e) {

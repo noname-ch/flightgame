@@ -1437,6 +1437,52 @@ try {
     if (sat.covered) errors.push(`3D: the 🛰 Satellite button is covered (by ${sat.covered}) while following`);
     if (sat.std.sat || sat.std.layer !== 'none') errors.push(`3D: Settings → Map style → Standard did not switch the 3D satellite off (${JSON.stringify(sat.std)})`);
     if (!sat.back.sat || sat.back.layer !== 'visible' || sat.back.bg === sat.std.bg) errors.push(`3D: Settings → Map style → Satellite did not bring the 3D satellite back (${JSON.stringify(sat.back)})`);
+
+    step('photo mode (F9): the game paused, own time and weather, the High renderer draws, a picture, all as it was afterwards');
+    const ph0 = await evaluate(async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      if (FG.ui.speed === 0) document.getElementById('pause').click();
+      const m = FG.view3d.map, c = m.getCenter();
+      const was = { speed: FG.ui.speed, fov: m.getVerticalFieldOfView(), cover: G.weatherAt(c.lat, c.lng, G.state.time).cover };
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F9', bubbles: true }));
+      await wait(800);
+      const P = FG.photo, out = { was, active: P.active, paused: FG.ui.speed === 0, t: G.state.time };
+      if (!P.active) return out;
+      P.noSave = true;
+      P.set('lens', 35);
+      P.setWeather('broken');
+      P.light('Golden hour');
+      P.s.quality = 'high';
+      P.set('contrast', 0);
+      if (m.getZoom() < 9) m.jumpTo({ zoom: 9 });
+      return out;
+    });
+    if (!ph0.active || !ph0.paused) errors.push(`photo mode: F9 did not open it with the game paused (${JSON.stringify(ph0)})`);
+    else {
+      // (one finished sample is enough: without a graphics card here they are slow)
+      await waitFor(() => FG.view3d.photo.st.error || FG.view3d.photo.st.sample >= 1, 90000, 'the photo renderer\'s first sample');
+      const ph1 = await evaluate(async () => {
+        const P = FG.photo, st = FG.view3d.photo.st, m = FG.view3d.map;
+        const out = { error: st.error, elev: st.lit && st.lit.elev, same: G.state.time };
+        P.s.quality = 'game';
+        P.s.size = 'screen';
+        P.set('contrast', 0);
+        const pic = await P.shoot();
+        out.pic = pic && { w: pic.w, h: pic.h, size: pic.blob.size, name: pic.name };
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        await new Promise((r) => setTimeout(r, 300));
+        P.noSave = false;
+        P.s.quality = 'high';
+        const c = m.getCenter();
+        return { ...out, active: P.active, speed: FG.ui.speed, fov: m.getVerticalFieldOfView(), sunTime: G.sunTime, photoWx: G.photoWx, cover: G.weatherAt(c.lat, c.lng, out.same).cover };
+      });
+      if (ph1.error) errors.push(`photo mode: the High renderer failed: ${ph1.error}`);
+      if (!(Math.abs(ph1.elev - 7) < 2)) errors.push(`photo mode: golden hour has the sun at ${ph1.elev}°`);
+      if (ph1.same !== ph0.t) errors.push('photo mode: the game ran on');
+      if (!ph1.pic || !(ph1.pic.w > 300) || !(ph1.pic.size > 5000)) errors.push(`photo mode: no picture (${JSON.stringify(ph1.pic)})`);
+      if (ph1.active || ph1.speed !== ph0.was.speed || Math.abs(ph1.fov - ph0.was.fov) > 0.01 || ph1.sunTime != null || ph1.photoWx) errors.push(`photo mode: not all as it was after leaving (${JSON.stringify(ph1)}, before ${JSON.stringify(ph0.was)})`);
+      else step(`photo mode: sun at ${ph1.elev.toFixed(1)}°, picture ${ph1.pic && `${ph1.pic.w}×${ph1.pic.h}, ${Math.round(ph1.pic.size / 1024)} kB`}`);
+    }
     await key('v');
     await sleep(1000);
   }

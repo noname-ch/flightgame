@@ -409,7 +409,9 @@
     return out;
   }
   // Where the sun is: its declination and the longitude it is overhead at, for game time t.
+  // (the photo mode, js/photo.js, sets the sun to another time while the game stands still: G.sunTime)
   function sunPoint(t) {
+    if (Game.sunTime != null) t = Game.sunTime;
     const u = utcOf(t);
     const doy = dayOfYear(t) + ((u % DAY) + DAY) % DAY / DAY;
     const g = 2 * Math.PI * (doy - 1) / 365;
@@ -476,7 +478,8 @@
   // (windFrom °, windKt, gustKt), name, icon, live (real weather). `lite`: only cover, rain and storm (the cloud
   // layers draw thousands of these). elevM: the ground's height there (for the temperature).
   function weatherAt(lat, lon, t, lite, elevM = 0) {
-    const w = WX.sample(lat, lon, t, ctxFor(), lite, elevM);
+    let w = WX.sample(lat, lon, t, ctxFor(), lite, elevM);
+    if (Game.photoWx) w = { ...w, ...Game.photoWx }; // (the weather picked in the photo mode, looks only)
     if (lite) return w;
     const pw = placedWind(lat, lon);
     if (pw) {
@@ -2942,7 +2945,7 @@
     CLASSES, CLASS_ROOM, typeClass, standClassAt, maxClass, slotsFit, longestRunway, runwayNeed, attraction,
     flightTrack, flightState, legTrack, brakeDecel, cruiseFt, perf, windFrom, weatherAt, windAt, WX_DRIFT, gateOf, standSpot, apronOf, taxiwaysOf, drawnTaxiways, expansionPreview, terminalPiece,
     fmtMoney, fmtTime, fmtClock, fmtDuration, fmtLegDep, fmtDue,
-    utcOffset, utcOf, localTime, fmtLocal, fmtZone, sunPoint, sunAt, daylight, sunTimes,
+    dayOfYear, utcOffset, utcOf, localTime, fmtLocal, fmtZone, sunPoint, sunAt, daylight, sunTimes,
     aheadOf, curfewOpen, curfewOpensAt, curfewHome, fmtAt,
 
     // opts: { mode, difficulty, airport, aircraft, company, story } from the start screen; all optional.

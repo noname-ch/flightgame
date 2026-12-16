@@ -216,7 +216,7 @@ export function waterLayer(id, o) {
       this.world.position.copy(o.tmp.pos).negate();
       this.camera.projectionMatrix.multiply(this.shift.makeTranslation(o.tmp.pos.x, o.tmp.pos.y, o.tmp.pos.z));
       // the light, sky and wind at the view centre (a few times a second)
-      if (now - (st.skyAt || 0) > 400) {
+      if (now - (st.skyAt || 0) > (o.still && o.still() ? 60 : 400)) {
         st.skyAt = now;
         const t = o.time();
         const sun = o.lightAt(center.lat, center.lng, t);
@@ -233,7 +233,7 @@ export function waterLayer(id, o) {
         shown++;
         const u = e.mesh.material.uniforms;
         u.uCam.value.copy(this.cam).sub(e.origin);
-        u.uTime.value = STILL ? 0 : (now / 1000) % 3600;
+        u.uTime.value = STILL ? 0 : ((o.still && o.still() ? o.now() : now) / 1000) % 3600;
         u.uSun.value.set(sk.sun.elev * DEG, sk.sun.az * DEG);
         u.uSunCol.value.set(sk.sun.elev < 15 ? '#ffc27a' : '#fff6e8');
         u.uLight.value = sk.sun.light;
@@ -249,7 +249,7 @@ export function waterLayer(id, o) {
       renderer.resetState();
       renderer.render(this.scene, this.camera);
       o.restoreGl(renderer, map);
-      if (!STILL) map.triggerRepaint(); // (the waves move)
+      if (!STILL && !(o.still && o.still())) map.triggerRepaint(); // (the waves move; not in the photo mode)
     },
     // The tiles in view with water: masks made at once, the heights asked for a few tiles at a time.
     pick(map, zoom) {
