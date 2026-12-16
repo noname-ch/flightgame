@@ -544,3 +544,23 @@ grey exhaust and its own fan, and propellers are black with yellow tips, `FG.dat
 coloured fin with a mark or a simple logo (crown, crane, harp), the title on the
 forward fuselage, coloured wing tips. The first livery has its hangar pictures in `models/hangar/`; in the
 others `js/shots3d.js` renders them in the browser. `tools/liveries.html` shows all of them on a few types.
+
+## Licence
+
+Flightgame is free software by Eric Strödel and Lian Hirter: you may use, change and share it under the terms of the
+[GNU General Public License](LICENSE), version 2 or (at your option) any later version. It comes without any warranty.
+
+Some parts are by other people and keep their own licences:
+
+| Part | Licence |
+|---|---|
+| Aircraft models from Flightradar24 and FlightGear (`models/`) | GPLv2, see [models/README.md](models/README.md) |
+| Aircraft models from Sketchfab: DC-10, A320neo, A321, A340-300, A350, A380 | CC BY 4.0, see [models/README.md](models/README.md) |
+| Saab 340 and Saab 2000 models from Thingiverse | CC BY-SA, see [models/README.md](models/README.md) |
+| Airport layouts and map data (`js/data/layouts*`) | © OpenStreetMap contributors, ODbL |
+| Cities and time zones (`js/data/cities.js`, `js/data/timezones.js`) | GeoNames, CC BY 4.0 |
+| Live weather | Open-Meteo, CC BY 4.0 |
+| Recordings made with ElevenLabs (`sounds/`) | not under the GPL: ElevenLabs' terms apply |
+| Libraries in `js/vendor/` | their own licences |
+
+Airline and aircraft names and logos belong to their owners. This is a hobby project and has nothing to do with them.
