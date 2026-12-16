@@ -226,7 +226,9 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   clouds, shadows, haze and grading over it, one sample more per frame while `st.ref` (camera, scene, planes) stays the
   same). While `photoOn()` nothing in 3D may move by the clock: use `animNow()` instead of `performance.now()` for
   looks, or the picture never finishes. `G.sunTime` and `G.photoWx` override sun and weather for drawing only and
-  must be null outside. `fineGround`/`PHOTO_LOD` give it sharper ground. The flying page loads photo3d.js but not photo.js.
+  must be null outside. `fineGround`/`PHOTO_LOD` give it sharper ground. The flying page
+  has it too: `FG.pilot.hold(on)` makes its flight wait, `pilotPose()` keeps the pose, and the flight deck, drawn after
+  the photo, gets the same look from `photoRenderer.grade()`.
 - 3D only repaints while something moves. Anything new that animates in 3D must trigger a repaint
   itself.
 - Airport layouts: 116 airports have files in `js/data/layouts`. Every other airport is read from the

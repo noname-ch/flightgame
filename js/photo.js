@@ -180,11 +180,15 @@
       freeCamera();
       m.jumpTo({ elevation: el, zoom: z, pitch: Math.min(pitch, m.getMaxPitch()) });
     } else {
-      if (!FG.ui.selectedPlane && !(FG.pilot && FG.pilot.active)) {
+      if (!FG.ui.selectedPlane && !pilot()) {
         const p = G.state.planes.find((x) => x.status === 'flying') || G.state.planes[0];
         if (p) FG.ui.selectPlane(p.id);
       }
-      v.camera(mode);
+      if (pilot()) {
+        const fov = m.getVerticalFieldOfView();
+        v.pilotCam(mode === 'wing' && v.follow && v.cam === 'wing' ? 'wing2' : mode);
+        if (m.getVerticalFieldOfView() !== fov) own.lens = Math.round(12 / Math.tan(m.getVerticalFieldOfView() * DEG / 2)); // (the cockpit's own wide view)
+      } else v.camera(mode);
       if (mode === 'chase') { own.roll = 0; m.setRoll(0); }
     }
     own.focusAt = null;
@@ -192,6 +196,7 @@
     setTimeout(render, 60);
   }
   const camMode = () => (v3().follow ? v3().cam : 'free');
+  const pilot = () => (FG.pilot && FG.pilot.active ? FG.pilot : null); // (flying it yourself, the flightgame-fly page)
   // The free camera: its centre may float above the ground, and it may look up past the horizon, never from under it.
   function freeCamera() {
     const m = map();
@@ -328,7 +333,7 @@
         <p class="ph-note" data-sun></p><button class="ph-link" data-do="gametime">Back to the game's time</button>`),
       part('weather', 'Weather', `${chips('weather', Object.entries(WEATHER).map(([k, w]) => [k, w[0]]), own.weather)}
         ${['cover', 'base', 'thick', 'density', 'soft', 'cirrus', 'storm', 'haze', 'fog', 'rain', 'snow'].map(slider).join('')}`),
-      part('camera', 'Camera', `${chips('camera', [['free', 'Free', 'Drag moves, right-drag turns, W A S D Q E fly'], ['chase', 'Round the plane', 'Drag turns round it'], ['flyby', 'Fly-by'], ['wing', 'Wing', 'Again for the other wing']], camMode())}
+      part('camera', 'Camera', `${chips('camera', [['free', 'Free', 'Drag moves, right-drag turns, W A S D Q E fly'], ['chase', 'Round the plane', 'Drag turns round it'], ['flyby', 'Fly-by'], ['wing', 'Wing', 'Again for the other wing'], ...(v3().deck() ? [['cockpit', 'Cockpit', 'Drag looks round']] : [])], camMode())}
         ${slider('lens')}${slider('roll')}${slider('aperture')}<p class="ph-note">Click in the picture to focus there.</p>
         ${check('realSize', 'Planes at their real size', s.realSize)}${check('labels', 'Names, rings and routes', s.labels)}`),
       part('look', 'Look', `${chips('look', Object.entries(LOOKS).map(([k, l]) => [k, l[0]]), s.look)}
@@ -484,7 +489,7 @@
         await wait(250);
       }
       // the ground there and the picture finished (at most two minutes)
-      const end = performance.now() + 120000;
+      const end = performance.now() + (ph.noSave ? 10000 : 120000);
       m.triggerRepaint();
       while (ph.active && performance.now() < end && !(m.areTilesLoaded() && (photo().st.error || photo().st.done))) { await wait(120); if (s.quality === 'game') m.triggerRepaint(); }
       if (!ph.active) return null;
@@ -531,7 +536,7 @@
   function open() {
     if (ph.active) return;
     const startScreen = document.getElementById('start-screen');
-    if (startScreen && !startScreen.hidden) return;
+    if ((startScreen && !startScreen.hidden) || document.getElementById('pilot-start')) return;
     if (!v3()) { FG.ui.toast('The 3D view has not loaded yet: photo mode needs it.', 'bad'); return; }
     v3().open3d(() => {
       if (v3().ready) enter();
@@ -543,7 +548,8 @@
     const m = map();
     build();
     ph.frozenAt = performance.now();
-    ph.was = { paused: false, fov: m.getVerticalFieldOfView(), roll: m.getRoll ? m.getRoll() : 0 };
+    if (pilot()) pilot().hold(true); // (before the world stops: the flight waits with it)
+    ph.was = { paused: false, fov0: v3().fov0, fov: m.getVerticalFieldOfView(), roll: m.getRoll ? m.getRoll() : 0 };
     if (FG.ui.speed > 0 && !(FG.mp && FG.mp.guest)) { document.getElementById('pause').click(); ph.was.paused = true; }
     ph.active = true;
     Object.assign(own, { weather: 'game', wx: weatherNow(), minutes: null, season: null, lens: Math.round(12 / Math.tan(ph.was.fov * DEG / 2)), roll: Math.round(ph.was.roll * 2) / 2, aperture: 0, focusAt: null });
@@ -575,6 +581,9 @@
     if (m) {
       m.off('move', keepAbove);
       setLabels(true);
+      const P = pilot();
+      if (P && (!v3().follow || v3().cam !== P.cam)) v3().pilotCam(P.cam);
+      if (P) v3().fov0 = ph.was.fov0;
       m.setVerticalFieldOfView(ph.was.fov);
       if (m.setRoll) m.setRoll(v3().follow ? m.getRoll() : 0);
       if (!v3().follow) { const p = Math.min(80, m.getPitch()); v3().setFollow(false); m.jumpTo({ pitch: p }); }
@@ -584,19 +593,21 @@
       m.triggerRepaint();
     }
     if (ph.was.paused && FG.ui.speed === 0) document.getElementById('pause').click();
+    if (pilot()) pilot().hold(false);
   }
   const toggle = () => (ph.active ? close() : open());
 
-  // While it is open the game's own keys do nothing (Space would let the game run on, V leave the 3D view).
+  // While it is open the game's own keys do nothing (Space would let the game run on, V leave the 3D view, and the
+  // flying page's keys fly the plane: they listen at the window too).
   const FLY = new Set(['w', 'a', 's', 'd', 'q', 'e']);
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'F9' && !e.ctrlKey && !e.altKey && !e.metaKey) { toggle(); e.preventDefault(); e.stopPropagation(); return; }
+    if (e.key === 'F9' && !e.ctrlKey && !e.altKey && !e.metaKey) { toggle(); e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (!ph.active || e.ctrlKey || e.metaKey || e.altKey) return;
     const k = e.key.toLowerCase();
     const slide = e.target.matches && e.target.matches('input[type=range]') && /^(arrow|home|end|page)/.test(k);
-    if (slide || k === 'tab') { e.stopPropagation(); return; }
-    if ((k === 'enter' || k === ' ') && e.target.matches && e.target.matches('button, summary, input')) { e.stopPropagation(); return; }
-    e.stopPropagation();
+    if (slide || k === 'tab') { e.stopImmediatePropagation(); return; }
+    if ((k === 'enter' || k === ' ') && e.target.matches && e.target.matches('button, summary, input')) { e.stopImmediatePropagation(); return; }
+    e.stopImmediatePropagation();
     if (/^f\d+$/.test(k)) { if (k !== 'f11' && k !== 'f12') e.preventDefault(); return; }
     if (k === 'escape') { if (ph.panel.hidden) setUi(true); else close(); }
     if (k === 'h') setUi(ph.panel.hidden);

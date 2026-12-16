@@ -1396,12 +1396,13 @@ function restoreGl(renderer, map) {
 function placeModel(e, pose, altM, exag, globe, now, lineUp) {
   const len = e.obj.userData.len;
   // (real seconds since the last frame; none while the game is paused, so a bounce or smoke waits)
-  const dtR = e.lastFrame == null || (FG.ui && !FG.ui.speed && !e.pilot) ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
+  const dtR = e.lastFrame == null || photoOn() || (FG.ui && !FG.ui.speed && !e.pilot) ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
   const unit = frameAt(pose.lat, pose.lon, altM, globe);
   const light = v.sp && nightOn() ? G.daylight(pose.lat, pose.lon, 0, v.sp) : 1; // (where the plane is)
   // Ease heading, bank and pitch towards the target, so the plane turns, rolls and pitches
   // smoothly instead of snapping (frame-rate independent).
-  const still = photoOn() && !e.pilot; // (a photo: everything where it belongs at once, nothing eases or spins on)
+  // (a photo: nothing eases or spins on, and everything is where it belongs at once; the hand-flown plane as it was)
+  const held = photoOn(), still = held && !e.pilot;
   const k = e.att && !e.pilot && !still ? 1 - Math.exp(-Math.min(0.25, (now - e.lastFrame) / 1000) / 0.35) : 1;
   if (!e.att) e.att = { heading: pose.heading, bank: 0, pitch: 0 };
   // (how far the attitude still has to go: what the control surfaces are doing, see surfaceAngles())
@@ -1413,7 +1414,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
   if (liv && liv.length) {
     const target = wingFlex(e.type, pose, e.obj.id * 1.7) * e.obj.userData.wingFlexScale;
     // propellers and fans spin up and down with the engines (looks only); propellers blur into their disc when fast
-    const dt = e.lastFrame == null || still ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
+    const dt = e.lastFrame == null || held ? 0 : Math.min(0.25, Math.max(0, (now - e.lastFrame) / 1000));
     if (e.pilot && Number.isFinite(e.flex) && Number.isFinite(e.flexV || 0)) {
       // flown by hand: the wing is a lightly damped spring (about one swing a second), so a sharp pull or a bump
       // makes the tips overshoot and bounce a few times before they settle
@@ -1429,7 +1430,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
     const rev = e.obj.userData.rev;
     e.rev = (e.rev || 0) + (revTarget(pose) - (e.rev || 0)) * (still ? 1 : 1 - Math.exp(-dt / 0.4));
     if (e.rev < 0.002) e.rev = 0;
-    if (e.obj.userData.reheat) reheatTick(e.obj.userData.reheat, pose, dt, now, light);
+    if (e.obj.userData.reheat) reheatTick(e.obj.userData.reheat, pose, dt, held ? animNow() : now, light);
     const disc = e.obj.userData.disc;
     const rate = propRate(pose, !!disc) * (rev && rev.prop ? 1 + 0.5 * e.rev : 1);
     e.spinRate = (e.spinRate || 0) + (rate - (e.spinRate || 0)) * (1 - Math.exp(-dt / 1.5));
@@ -2668,7 +2669,7 @@ const photoRenderer = photoLayer('fg-photo', {
   get planes() { return planeLayer; },
   light: (lat, lon) => lightAt(lat, lon, smoothTime(frameNow())),
   // (changes when a plane comes into view or its model has loaded)
-  planesKey: () => Object.values(v.planes).map((e) => (e.obj.visible ? `${e.obj.id}.${e.obj.children.length}.${e.obj.userData.liv ? e.obj.userData.liv.length : 0}` : '')).join(),
+  planesKey: () => [...Object.values(v.planes), ...(v.pilotE ? [v.pilotE] : [])].map((e) => (e.obj.visible ? `${e.obj.id}.${e.obj.children.length}.${e.obj.userData.liv ? e.obj.userData.liv.length : 0}` : '')).join(),
   weatherAt: (lat, lon) => G.weatherAt(lat, lon, G.state.time, true),
   heightsAt: (pts, z) => (FG.flat ? FG.flat.heightsAt(pts, z) : heightsAt(pts, z)),
   // The plane the sharp shadows are for (and the focus, when it is the selected one): the selected plane if it shows,
@@ -2816,10 +2817,11 @@ const planeLayer = {
       if (!alive.has(id)) { this.world.remove(v.planes[id].obj); delete v.planes[id]; }
     }
     this.drawPilot(globe, now, livery);
+    const played = photoOn() ? animNow() : now; // (a photo: smoke, fire and debris hang where they are)
     if (this.track && (cine || photoOn() || !(sel && v.planes[sel] && G.plane(sel) && G.plane(sel).status === 'flying'))) this.track.visible = false;
-    if (updateBlasts(this, map, globe, mpp, centerW, now)) animating = true;
-    if (updateDebris(this, globe, now)) animating = true;
-    if (updateTrails(this, globe, mpp, centerW, now)) animating = true;
+    if (updateBlasts(this, map, globe, mpp, centerW, played)) animating = true;
+    if (updateDebris(this, globe, played)) animating = true;
+    if (updateTrails(this, globe, mpp, centerW, played)) animating = true;
     updateClouds(this, map, globe, mpp, centerW, now);
 
     this.renderer.resetState();
@@ -2858,7 +2860,7 @@ const planeLayer = {
       e = v.pilotE = { obj: planeModel(P.type, liv), type: P.type, livery: FG.liveries.key(liv), world: new THREE.Vector3(), pilot: true };
       this.world.add(e.obj);
     }
-    const pose = P.pose();
+    const pose = pilotPose();
     const altM = pilotAlt(pose, e);
     gearFor(e, pose);
     placeModel(e, pose, altM, 1, globe, now);
@@ -2890,6 +2892,11 @@ const planeLayer = {
   },
 };
 const pilotOn = () => !!(FG.pilot && FG.pilot.active);
+// Where the hand-flown plane is; in the photo mode where it was as that opened (its pose shakes and burns by the clock).
+function pilotPose() {
+  if (!photoOn()) { v.heldPose = null; return FG.pilot.pose(); }
+  return v.heldPose || (v.heldPose = FG.pilot.pose());
+}
 const NO_PARTS = new THREE.Vector4(0, 0, 0, 0); // (w 0: THREE's Vector4() has w = 1, livCut's bit for a rudder broken off)
 
 // ---------- parts broken off the hand-flown plane ----------
@@ -3000,6 +3007,7 @@ const cockpitLayer = {
     r.resetState();
     drawCockpit(r, gl, smoothTime(frameNow()));
     restoreGl(r, v.map);
+    if (photoOn()) photoRenderer.grade(); // (the photo's look on the deck too)
   },
 };
 // Height the hand-flown plane's middle is drawn at: its wheels at its height above sea level (the physics take the
@@ -3374,11 +3382,11 @@ function pilotTick() {
   const at = frameNow();
   const dt = v.pilotAt != null ? Math.min(0.25, Math.max(0, (at - v.pilotAt) / 1000)) : 0;
   v.pilotAt = at;
-  FG.pilot.step(dt);
+  if (!photoOn()) FG.pilot.step(dt); // (a photo: the flight waits)
   const e = v.pilotE;
   if (!v.follow || !e || !pilotOn()) return;
   const map = v.map;
-  const pose = FG.pilot.pose();
+  const pose = pilotPose();
   if (v.cam === 'cockpit') cockpitTick(map, e, pose);
   else if (v.cam === 'wing') wingTick(map, null, e, pose);
   else if (v.cam === 'flyby') flybyTick(map, null, e, pose);
@@ -3394,7 +3402,7 @@ const cockpitShown = () => !v.noPit && pilotOn() && v.follow && v.cam === 'cockp
 v.look = { yaw: 0, pitch: 0 };
 // The sun in the cockpit's frame (x right, y ahead, z up), from the plane's attitude.
 function drawCockpit(renderer, gl, t) {
-  const pose = FG.pilot.pose();
+  const pose = pilotPose();
   const sp = G.sunAt(pose.lat, pose.lon, t);
   const day = G.daylight ? G.daylight(pose.lat, pose.lon, t) : 1;
   const el = sp.elev * DEG, az = sp.az * DEG;
@@ -3659,8 +3667,8 @@ function createMap(fit) {
     map.addLayer(planeLayer, 'fg-airport-labels');
     map.addLayer(airportLights, 'fg-planes');
     map.addLayer(water, 'fg-lights');
+    map.addLayer(photoRenderer); // (over the whole world)
     map.addLayer(cockpitLayer); // (on top of everything: the windows show the world with its labels and lights)
-    map.addLayer(photoRenderer);
     v.ready = true;
     refreshData();
     if (!at) fitNetwork();
@@ -3966,5 +3974,6 @@ v.camera = (mode) => camera(mode);
 v.open3d = (then) => { if (v.on) then(); else confirm3d(() => { setOn(true); then(); }); };
 v.water = water;
 v.pilotCam = (mode) => pilotCam(mode); // (flightgame-fly src/pilot.js)
+v.deck = () => pilotOn() && cockpit3d.has(FG.pilot.type); // (a 3D flight deck to look round in: js/photo.js)
 v.fov = () => (v.map && v.map.getVerticalFieldOfView ? v.map.getVerticalFieldOfView() : 36.87);
 FG.view3d = v; // for debugging

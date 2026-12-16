@@ -464,7 +464,7 @@ const FINAL_FS = `${HEAD}${SCENE}
 uniform sampler2D uTex; uniform sampler2D uGlowTex; uniform float uGlow; uniform float uHdr;
 uniform float uAperture; uniform float uFocus; uniform vec2 uSize;
 uniform float uExp; uniform float uContrast; uniform float uSat; uniform float uWarm; uniform float uTint; uniform float uVig; uniform float uGrain;
-uniform float uFade; uniform vec3 uLow; uniform vec3 uHigh; uniform float uMono; uniform float uRain; uniform float uSnow; uniform vec3 uDrop;
+uniform float uPit; uniform float uFade; uniform vec3 uLow; uniform vec3 uHigh; uniform float uMono; uniform float uRain; uniform float uSnow; uniform vec3 uDrop;
 out vec4 o;
 float coc(vec2 uv) { bool sky; float f = farAt(uv, sky); if (sky) f = 1e7; return clamp(uAperture * (1.0 - uFocus / max(f, 0.1)), -1.0, 1.0) * 0.028 * uSize.y; } // px, < 0 nearer than the focus
 vec3 scene(vec2 uv) {
@@ -509,7 +509,10 @@ float flakes(vec2 uv) {
   return s;
 }
 void main() {
+  // (uPit: only the flight deck, drawn over the finished picture with its own depth)
+  if (uPit > 0.5 && textureLod(uDepth, vUv, 0.0).r >= uZr * 0.9999999) discard;
   vec3 c = scene(vUv);
+  if (uPit > 0.5) c = mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
   if (uGlow > 0.0) { vec3 g = texture(uGlowTex, vUv).rgb; c = mix(c, g, uGlow * 0.16) + g * uGlow * 0.05; }
   if (uRain > 0.0) c += uDrop * drops(vUv) * 0.5;
   if (uSnow > 0.0) c = mix(c, uDrop * 1.15, min(1.0, flakes(vUv)));
@@ -714,36 +717,43 @@ export function photoLayer(id, o) {
     return t;
   }
 
+  // ---- the canvas, colour and depth, copied ----
+  function copyOf(w, h) {
+    // (MapLibre's own depth: the format must be the canvas's, 24 bits with stencil nearly everywhere)
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); // (asked of the canvas)
+    const stencil = gl.getParameter(gl.STENCIL_BITS) > 0;
+    const c = target(w, h, [gl.RGBA8], gl.NEAREST);
+    c.depth = texture2d(w, h, stencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24, gl.NEAREST);
+    c.depthFbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, c.depthFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, c.depth, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.readBuffer(gl.NONE);
+    return c;
+  }
+  function dropCopy(c) { if (c) { gl.deleteTexture(c.depth); gl.deleteFramebuffer(c.depthFbo); drop(c); } }
   // ---- the pictures at the canvas's size ----
   function sized(w, h, hq, pre) {
     const key = `${w}x${h}|${hq ? pre : 0}`;
     if (tex.key === key) return;
     tex.key = key;
-    for (const k of ['grab', 'accum', 'vol', 'post']) { drop(tex[k]); tex[k] = null; }
+    for (const k of ['accum', 'vol', 'post']) { drop(tex[k]); tex[k] = null; }
+    dropCopy(tex.grab); dropCopy(tex.pit); tex.pit = null;
     for (const g of tex.glow || []) drop(g);
-    if (tex.depth) { gl.deleteTexture(tex.depth); gl.deleteFramebuffer(tex.depthFbo); }
-    // MapLibre's own depth, copied: the format must be the canvas's (24 bits with stencil nearly everywhere)
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); // (asked of the canvas)
-    const stencil = gl.getParameter(gl.STENCIL_BITS) > 0;
-    tex.grab = target(w, h, [gl.RGBA8], gl.NEAREST);
-    tex.depth = texture2d(w, h, stencil ? gl.DEPTH24_STENCIL8 : gl.DEPTH_COMPONENT24, gl.NEAREST);
-    tex.depthFbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, tex.depthFbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, stencil ? gl.DEPTH_STENCIL_ATTACHMENT : gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex.depth, 0);
-    gl.drawBuffers([gl.NONE]);
-    gl.readBuffer(gl.NONE);
+    tex.grab = copyOf(w, h);
     tex.accum = target(w, h, [gl.RGBA16F]);
     if (hq) tex.vol = target(Math.ceil(w * pre), Math.ceil(h * pre), [gl.RGBA16F, gl.RGBA16F]);
     tex.glow = [];
     for (let i = 1, gw = w >> 1, gh = h >> 1; i <= 7 && Math.min(gw, gh) > 6; i++, gw >>= 1, gh >>= 1) tex.glow.push(target(gw, gh, [gl.R11F_G11F_B10F]));
     st.dirty = true;
   }
-  function grab(w, h) {
+  function grab(c) {
+    const w = c.w, h = c.h;
     while (gl.getError()) { /* (not ours) */ }
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, tex.grab.fbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, c.fbo);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, tex.depthFbo);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, c.depthFbo);
     gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     const e = gl.getError();
     if (e) throw new Error(`the 3D picture's depth could not be read (WebGL error ${e})`);
@@ -966,7 +976,7 @@ export function photoLayer(id, o) {
     const q = QUALITY[s.quality] || QUALITY.high;
     const top = s.base + s.thick * (1 + 3.2 * (st.storm || 0));
     return {
-      uShape: tex.shape, uFine: tex.fine, uWx: tex.wx, uTLut: tex.lut, uCloudSh: tex.cloudSh && tex.cloudSh.tex[0], uColor: tex.grab.tex[0], uDepth: tex.depth,
+      uShape: tex.shape, uFine: tex.fine, uWx: tex.wx, uTLut: tex.lut, uCloudSh: tex.cloudSh && tex.cloudSh.tex[0], uColor: tex.grab.tex[0], uDepth: tex.grab.depth,
       uHgt: tex.hgt, uPlaneSh: tex.plane, uVolL: tex.vol && tex.vol.tex[0], uVolT: tex.vol && tex.vol.tex[1],
       uOrg: [mod(at[0]), mod(at[1])], uWxAt: wx, uShAt: [0, 0, 1, 0],
       uBase: s.base, uThick: s.thick, uTop: top, uDens: s.density * 0.03, uSoft: s.soft, uCirrus: s.cirrus,
@@ -1023,6 +1033,31 @@ export function photoLayer(id, o) {
     gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
   }
 
+  function bare() { // (the shared context as these passes want it)
+    gl.bindVertexArray(tex.vao);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
+    gl.depthMask(false); gl.colorMask(true, true, true, true); gl.depthRange(0, 1);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+  }
+  const looks = (s) => ({
+    uExp: 2 ** s.exposure, uContrast: s.contrast, uSat: s.saturation, uWarm: s.warmth, uTint: s.tint || 0,
+    uVig: s.vignette, uGrain: s.grain, uFade: s.fade, uLow: s.low, uHigh: s.high, uMono: s.mono,
+  });
+  // The flight deck drawn over the finished picture (view3d.js cockpitLayer) gets the same look.
+  function grade(s) {
+    const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
+    const zr = gl.getParameter(gl.DEPTH_RANGE)[1] || 1;
+    bare();
+    if (tex.pit && (tex.pit.w !== W || tex.pit.h !== H)) { dropCopy(tex.pit); tex.pit = null; }
+    if (!tex.pit) tex.pit = copyOf(W, H);
+    grab(tex.pit);
+    use(program('final', FINAL_FS), { ...looks(s), uPit: 1, uZr: zr, uTex: tex.pit.tex[0], uGlowTex: tex.pit.tex[0], uColor: tex.pit.tex[0], uDepth: tex.pit.depth,
+      uGlow: 0, uHdr: 0, uAperture: 0, uFocus: 1, uRain: 0, uSnow: 0, uDrop: [0, 0, 0], uSeed: 0, uPx: [1 / W, 1 / H], uSize: [W, H],
+      uAB: [1, 1], uCam: [0, 0, 0], uD0: [0, 0, 1], uDx: [1, 0, 0], uDy: [0, 1, 0] });
+    draw(null);
+  }
+
   function frame(map, args, s) {
     const W = gl.drawingBufferWidth, H = gl.drawingBufferHeight;
     const zr = gl.getParameter(gl.DEPTH_RANGE)[1] || 1;
@@ -1037,14 +1072,10 @@ export function photoLayer(id, o) {
     if (moved) { st.ref = ref; st.rest = 0; } else st.rest++;
     if (moved || st.dirty) { st.sample = 0; st.tile = 0; st.progress = 0; }
 
-    gl.bindVertexArray(tex.vao);
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.STENCIL_TEST); gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
-    gl.depthMask(false); gl.colorMask(true, true, true, true); gl.depthRange(0, 1);
-    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-    gl.pixelStorei(gl.UNPACK_ROW_LENGTH, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0);
+    bare();
     sized(W, H, hq, q.pre);
     const fresh = st.sample === 0 && st.tile === 0;
-    if (fresh) grab(W, H);
+    if (fresh) grab(tex.grab);
     st.dirty = false;
     let done = true;
     let lit = null;
@@ -1072,6 +1103,7 @@ export function photoLayer(id, o) {
         draw(tex.vol);
         use(program('comp', COMP_FS), { ...u, uMSteps: 14 });
         draw(tex.accum);
+        st.quick = true;
       }
       const resting = st.rest >= 3;
       if (resting) {
@@ -1102,10 +1134,9 @@ export function photoLayer(id, o) {
     if (s.glow > 0) glow(tex.accum);
     const focus = s.aperture > 0 ? focusOf(s, C) : 1;
     use(program('final', FINAL_FS), {
-      uTex: tex.accum.tex[0], uGlowTex: tex.glow[0] && tex.glow[0].tex[0], uGlow: s.glow, uHdr: hq ? 1 : 0, uDepth: tex.depth, uColor: tex.grab.tex[0],
+      uTex: tex.accum.tex[0], uGlowTex: tex.glow[0] && tex.glow[0].tex[0], uGlow: s.glow, uHdr: hq ? 1 : 0, uDepth: tex.grab.depth, uColor: tex.grab.tex[0],
       uCam: C.cam, uD0: C.d0, uDx: C.dx, uDy: C.dy, uAB: C.ab, uZr: zr, uSeed: 0, uPx: [1 / W, 1 / H], uSize: [W, H],
-      uAperture: s.aperture * s.aperture * 1.6, uFocus: focus, uExp: 2 ** s.exposure, uContrast: s.contrast, uSat: s.saturation, uWarm: s.warmth, uTint: s.tint || 0,
-      uVig: s.vignette, uGrain: s.grain, uFade: s.fade, uLow: s.low, uHigh: s.high, uMono: s.mono, uRain: s.rain, uSnow: s.snow,
+      uAperture: s.aperture * s.aperture * 1.6, uFocus: focus, uPit: 0, ...looks(s), uRain: s.rain, uSnow: s.snow,
       uDrop: lit ? mul(lit.ambTop.map((x, i) => 0.5 * x + 0.5 * lit.ambLow[i]), lit.gain * 1.5) : mul([0.75, 0.8, 0.88], 0.15 + 0.6 * o.light(C.center.lat, C.center.lng).light),
     });
     draw(null);
@@ -1127,7 +1158,7 @@ export function photoLayer(id, o) {
       // (depth can't be read back directly: one pixel of it drawn as a number)
       if (!tex.spot) tex.spot = target(1, 1, [gl.RGBA32F], gl.NEAREST);
       use(program('spot', `${HEAD}${SCENE}uniform vec2 uAt; out vec4 o; void main() { bool sky; float f = 1e9; for (int i = 0; i < 9; i++) f = min(f, (farAt(uAt + vec2(i % 3 - 1, i / 3 - 1) * uPx * 3.0, sky))); farAt(uAt, sky); o = vec4(sky ? 1e6 : f); }`),
-        { uDepth: tex.depth, uAt: [x, 1 - y], uPx: [1 / tex.grab.w, 1 / tex.grab.h], uAB: C.ab, uZr: C.zr, uColor: null, uCam: C.cam, uD0: C.d0, uDx: C.dx, uDy: C.dy, uSeed: 0 });
+        { uDepth: tex.grab.depth, uAt: [x, 1 - y], uPx: [1 / tex.grab.w, 1 / tex.grab.h], uAB: C.ab, uZr: C.zr, uColor: null, uCam: C.cam, uD0: C.d0, uDx: C.dx, uDy: C.dy, uSeed: 0 });
       draw(tex.spot);
       const b = new Float32Array(4);
       gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.FLOAT, b);
@@ -1154,14 +1185,20 @@ export function photoLayer(id, o) {
       }
       o.restoreGl(o.renderer(), st.map);
     },
+    grade() {
+      const s = o.isOn() && o.scene();
+      if (!s || st.error || !st.ready) return;
+      try { grade(s); } catch (e) { console.warn(`photo mode: the flight deck's look: ${e.message || e}`); }
+      o.restoreGl(o.renderer(), st.map);
+    },
     // the scene changed under the picture (tiles came in, a plane's model loaded): start the picture again
     touch() { st.dirty = true; if (st.map && o.isOn()) st.map.triggerRepaint(); },
     // leaving the photo mode: the big pictures go (the noise stays for the next time)
     release() {
       if (!gl) return;
-      for (const k of ['grab', 'accum', 'vol']) { drop(tex[k]); tex[k] = null; }
+      for (const k of ['accum', 'vol']) { drop(tex[k]); tex[k] = null; }
+      dropCopy(tex.grab); dropCopy(tex.pit); tex.grab = tex.pit = null;
       for (const g of tex.glow || []) drop(g);
-      if (tex.depth) { gl.deleteTexture(tex.depth); gl.deleteFramebuffer(tex.depthFbo); tex.depth = null; }
       if (planeRt) { planeRt.depthTexture.dispose(); planeRt.dispose(); planeRt = null; tex.plane = null; }
       tex.glow = [];
       tex.key = st.ref = st.focusKey = null;
