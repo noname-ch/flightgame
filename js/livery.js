@@ -79,6 +79,9 @@ const A350_COCKPIT = {
 const MASK_STYLE = { border: 0.07, round: 0.12 };
 const MASKS = {
   a359: { region: { y: 0.44, z: [-0.05, -0.03] }, front: 0.4, outline: A350_COCKPIT, clear: true },
+  // (the A350-900's own model: its glass and frames are near black in its vertex colours, tools/convert_a359.py; door 1
+  // is ahead of y 0.435, the radome's seam below z -0.054)
+  'a359-9': { region: { y: 0.435, z: [-0.054, -0.034] }, front: 0.4 },
   a20n: { region: { y: 0.405, z: [-0.055, -0.033] }, front: 0.4 },
   a321: { types: ['A321neo', 'A321XLR'], region: { y: 0.42, z: [-0.049, -0.033] }, front: 0.4 },
 };
@@ -448,16 +451,21 @@ function cockpitMask(scene, file) {
 }
 
 // A text; the capital letters fill the height of the picture (more is added below for descenders).
-function textMask(text, style = '700') {
+// `family`: the font (else Arial's), `spacing`: more room between the letters (em).
+function textMask(text, style = '700', family = null, spacing = 0) {
   const H = 128;
   const PAD = 8;
   const px = Math.round((H - 2 * PAD) / 0.716); // cap height = 0.716 em
-  const font = `${style} ${px}px Arial, Helvetica, sans-serif`;
+  const font = `${style} ${px}px ${family ? `${family}, ` : ''}Arial, Helvetica, sans-serif`;
   const below = /[gjpqy]/.test(text) ? Math.round(0.2 * px) : 0;
   const probe = document.createElement('canvas').getContext('2d');
   probe.font = font;
-  return mask(`text|${style}|${text}`, probe.measureText(text).width + 2 * PAD, H + below, (ctx) => {
+  if (spacing) probe.letterSpacing = `${spacing}em`;
+  // (letter spacing also comes after the last letter: not counted)
+  const width = probe.measureText(text).width - (spacing ? spacing * px : 0);
+  return mask(`text|${style}|${family}|${spacing}|${text}`, width + 2 * PAD, H + below, (ctx) => {
     ctx.font = font;
+    if (spacing) ctx.letterSpacing = `${spacing}em`;
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(text, PAD, H - PAD);
   });
@@ -815,6 +823,16 @@ function markEngines(scene, hw, file) {
   }
   scene.userData.revX = revs.map((e) => Math.abs(e.x)).sort((a, b) => a - b);
   scene.userData.revEngines = revs.map((e) => ({ x: e.x, y: (e.box[2] + e.box[3]) / 2, z: e.z, r: e.r, len: e.len, ratio: (e.box[1] - e.box[0]) / (e.box[5] - e.box[4]), n: e.cowls.length }));
+  // (the geometry is searched once and shared by every type and livery drawn from the same file: a second painting
+  // finds nothing new, so it takes what the first found; the A350-1000 after the A350-900ULR had no reversers)
+  if (meshes.length) {
+    const found = { revX: scene.userData.revX, revEngines: scene.userData.revEngines, engines: cowlings.length };
+    for (const m of meshes) m.geometry.userData.livEngines = found;
+  } else {
+    let found = null;
+    scene.traverse((o) => { if (!found && o.isMesh && o.geometry.userData.livEngines) found = o.geometry.userData.livEngines; });
+    if (found) Object.assign(scene.userData, found);
+  }
   const revOf = new Map(revs.flatMap((e) => e.cowls.map((c) => [c.box, e])));
   // (where the fan turns, along y: the middle of the widest piece that turns, the blades; kept with the geometry, which
   // is searched once: fanOf)
@@ -1765,9 +1783,11 @@ export function measure(scene, file, stretch = 1, title = { aspect: 4.3 }, finMa
   const fin = { y: Y(-0.15), z: crown + 0.015 * d, x: 0.3 * hw };
   let finTop = fin.z;
   eachVertex((p) => { if (p.y < fin.y && p.z > fin.z && Math.abs(p.x) < fin.x) finTop = Math.max(finTop, p.z); });
-  fin.z += 0.15 * (finTop - fin.z);
+  fin.z += (finMark.from ?? 0.15) * (finTop - fin.z);
+  // (a tip in a colour of its own, finMark.cap of the coloured height: the colour, and the mark in its middle, end below)
+  const capZ = finMark.cap ? finTop - finMark.cap * (finTop - fin.z) : 99;
   // The mark sits at half the height of the colour, in the middle of the fin's chord there.
-  const height = finTop - fin.z;
+  const height = Math.min(finTop, capZ) - fin.z;
   const crossZ = fin.z + 0.5 * height;
   const tri = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let y0 = Infinity, y1 = -Infinity;
@@ -1811,6 +1831,7 @@ export function measure(scene, file, stretch = 1, title = { aspect: 4.3 }, finMa
     tail: found ? new THREE.Vector2(y1 + (crossZ - fin.z) * slope, slope) : new THREE.Vector2(-99, 0),
     halfWidth: hw,
     finTop: found ? finTop : null,
+    finCap: found ? capZ : 99,
     top,
     width: d,
     span,
@@ -1851,6 +1872,7 @@ varying float vLivRev;     // 1 on a moved part of a reverser (faces between it 
 uniform float livBlur;     // 1: turning too fast to see the blades (js/view3d.js shows the disc instead)
 varying vec3 vLivPos;
 varying vec3 vLivNor;
+varying vec3 vLivUp;       // the aircraft's up (its z) in view space: what its paint reflects (livEnv) is sky above it
 varying float vLivPart;
 varying vec2 vLivFlap;     // on a flap: 1, how far back across its chord (0 at its leading edge, 1 at the trailing edge)
 uniform float livFlex;     // how far the wing tips are bent up (down: below 0), in half spans
@@ -1877,6 +1899,7 @@ varying float vLivOut;     // a broken-off wing part whose tip had broken off be
 // paint stays where it was: vLivPos). The tailplanes bend too, but being short hardly at all.
 const VERT_BODY = `vLivPos = position;
 vLivNor = normal;
+vLivUp = normalize(mat3(modelViewMatrix) * vec3(0.0, 0.0, 1.0));
 vLivPart = livPart;
 if (livHub.z > 0.5) {
   vec2 livR = transformed.xz - livHub.xy;
@@ -2097,6 +2120,40 @@ float livWindow(vec3 p) {
   return 1.0 - smoothstep(-0.5 * fw, 0.5 * fw, sd);
 }
 uniform vec3 livFlapSpan; // the flaps are between these |x|, in two parts split FLAP_BREAK of the way out
+uniform vec3 livFinCap;   // the fin's tip in a colour of its own: above this z (99: none)
+uniform vec3 livFinCapColor;
+uniform vec4 livWingMark; // a mark on the winglets: its middle y, z, half size, kind (0 none, 1 cross)
+uniform vec2 livWingBand; // the winglets' colour only from this z to this one
+uniform vec3 livWingMarkColor;
+// How the paint reflects (FINISH): roughness and metalness of the fuselage (.x, .y) and the wing (.z, .w); of the belly
+// (livFinishB .x, .y), and of paint put over a bare metal fuselage: titles, fins, marks (.z)
+uniform vec4 livFinish;
+uniform vec4 livFinishB;
+uniform vec4 livEye;      // where the camera is, in view space (w 1); w 0: at the origin, three.js's own (eyeFrom)
+varying vec3 vLivUp;
+float livRough = -1.0;    // this spot's roughness and metalness (FRAG_BODY; below 0: the material's own)
+float livMetal = -1.0;
+// The way to the camera. MapLibre's camera is in its projection matrix, three.js's view space is the map's world: the
+// eye is where the projection sends to infinity (livEye), not at the origin.
+vec3 livViewDir() { return livEye.w > 0.5 ? normalize(livEye.xyz + vViewPosition) : normalize(vViewPosition); }
+// What the aircraft's skin reflects (there is no environment map): the sky above its horizon, bright towards the
+// horizon, the ground below, blurred by the roughness; as dark as the light where it is (livLight).
+// How much a surface faces the eye, for the reflections' Fresnel (three's dotNVms): the face's own normal where the
+// smoothed one is more grazing. A thin trailing edge's vertex normals point back, and the sky made rudders white.
+float livNV(vec3 n, vec3 v) {
+  vec3 f = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
+  return saturate(max(dot(n, v), abs(dot(f, v))));
+}
+vec3 livEnv(vec3 n, vec3 v, float rough) {
+  vec3 r = reflect(-v, n);
+  float u = dot(r, vLivUp);
+  float w = 0.03 + 0.45 * rough;
+  vec3 horizon = vec3(0.78, 0.82, 0.88);
+  vec3 sky = mix(horizon, vec3(0.24, 0.38, 0.64), smoothstep(0.02, 0.75, u));
+  vec3 ground = mix(horizon * 0.45, vec3(0.15, 0.145, 0.135), smoothstep(0.0, 0.3, -u));
+  vec3 c = mix(ground, sky, smoothstep(-w, w, u));
+  return mix(c, vec3(0.42, 0.45, 0.5), rough * rough) * livLight;
+}
 `;
 const FRAG_BODY = `
 // (broken-off parts: VERT_BODY)
@@ -2123,9 +2180,17 @@ if (livTornB > 0.0) discard;
   // the fuselage (not a propeller or an engine beside it)
   float fuselage = step(abs(vLivPos.x), 1.15 * livHalfWidth);
   vec3 paint = mix(livWing, livBody, fuselage);
+  // (how it reflects: the fuselage's paint, the wing's; FINISH)
+  livRough = fuselage > 0.5 ? livFinish.x : livFinish.z;
+  livMetal = fuselage > 0.5 ? livFinish.y : livFinish.w;
   float bellyZ = livBellyZ + max(0.0, vLivPos.y - livBellyNose.x) * livBellyNose.y;
-  if (fuselage > 0.5 && vLivPos.y < livBellyAft && vLivPos.z < bellyZ + livLineW) paint = vLivPos.z > bellyZ - livLineW && livLineW > 0.0 ? livLine : livBelly;
-  if (fuselage > 0.5 && livStripe.z > 0.5 && abs(vLivPos.z - livStripe.x) < livStripe.y) paint = livStripeColor;
+  if (fuselage > 0.5 && vLivPos.y < livBellyAft && vLivPos.z < bellyZ + livLineW) {
+    bool line = vLivPos.z > bellyZ - livLineW && livLineW > 0.0;
+    paint = line ? livLine : livBelly;
+    livRough = line ? livFinishB.z : livFinishB.x;
+    livMetal = line ? 0.0 : livFinishB.y;
+  }
+  if (fuselage > 0.5 && livStripe.z > 0.5 && abs(vLivPos.z - livStripe.x) < livStripe.y) { paint = livStripeColor; livRough = livFinishB.z; livMetal = 0.0; }
   if (fuselage > 0.5 && livMaskBox.z > 0.0) {
     // the mask round the cockpit windows: the glass grown by the border seen from the side where the skin faces
     // sideways, seen from the front where it faces forward (a band as wide from either side; sharp edges)
@@ -2141,9 +2206,19 @@ if (livTornB > 0.0) discard;
       float mC = clamp(mA / (fwidth(mA) + 1e-4) + 0.5, 0.0, 1.0);
       paint = mix(paint, livMaskColor, mC);
       own = mix(own, own * 0.06, mC);   // the windows in it really dark (their frames still just show)
+      livRough = mix(livRough, 0.28, mC);   // (black paint, glossy)
+      livMetal = mix(livMetal, 0.0, mC);
     }
   }
-  paint = mix(paint, livWinglet, step(livWingletX, abs(vLivPos.x)) * upright);
+  float wingTip = step(livWingletX, abs(vLivPos.x)) * upright * step(livWingBand.x, vLivPos.z) * step(vLivPos.z, livWingBand.y);
+  paint = mix(paint, livWinglet, wingTip);
+  if (wingTip > 0.5 && livWingMark.w > 0.5) {
+    // a mark on the winglet's outer face (SWISS: the white cross on red)
+    vec2 q = abs(vec2((vLivPos.y - livWingMark.x) * livStretch, vLivPos.z - livWingMark.y)) / livWingMark.z;
+    float wm = step(max(q.x, q.y), 1.0) * step(min(q.x, q.y), 0.3);
+    paint = mix(paint, livWingMarkColor, wm);
+  }
+  if (wingTip > 0.5) { livRough = livFinishB.z; livMetal = 0.0; }
   if (vLivFlap.x > 0.5) {
     // a flap (js/livery.js cutFlaps): in the wing's livery, with a darker seal along its leading edge, darker ends
     // and a split between its inner and outer part
@@ -2156,6 +2231,8 @@ if (livTornB > 0.0) discard;
     // a window pane: glass, over any title (a strip of glass along the cabin: only its windows, livWin)
     own = livGlass;
     detail = 1.0;
+    livRough = 0.05;
+    livMetal = 0.0;
     if (livWin.x > 1.5 && vLivPos.y < livWinY.x + livWinY.z && vLivPos.y > livWinY.y - livWinY.z) detail = livWindow(vLivPos);
   } else if (vLivPart > 5.3) {
     // the inlet's wall inside the cowl and the fan's case round the blade tips: the model's own colours (as the fan),
@@ -2164,27 +2241,38 @@ if (livTornB > 0.0) discard;
     detail = 1.0 - smoothstep(0.08, 0.16, sat);
     if (livInlet.w > 0.5) { paint = livInlet.rgb; detail = 0.0; }
     if (livFanCase.w > 0.5 && vLivPos.y > livFan.x - 0.3 * livFan.z && vLivPos.y < livFan.x + 0.75 * livFan.z) { paint = livFanCase.rgb; detail = 0.0; }
+    livRough = 0.5;   // (the inlet's acoustic lining: dull)
+    livMetal = 0.25;
   } else if (vLivPart > 5.1) {
     // the exhaust cone and the core's nozzle behind the fan: dull grey metal, lighter where the model's is
     paint = vec3(0.17, 0.175, 0.185) + 0.12 * lum;
     detail = 0.0;
+    livRough = 0.5;   // (heat-tinted metal)
+    livMetal = 0.7;
   } else if (vLivPart > 4.5) {
     // inside a jet engine (fan, spinner): the model's own colours, but grey metal where they are the colours of
     // its own livery (the newer engines' fans darker: livFan.y)
     paint = vec3(lum) * livFan.y;
     own *= livFan.y;
     detail = 1.0 - smoothstep(0.08, 0.16, sat);
+    livRough = 0.32;  // (titanium fan blades, the spinner)
+    livMetal = 0.75;
   }
   else if (vLivPart > 0.5) {
     paint = livEngine;
     // a jet engine (js/livery.js markEngines): its inlet lip bare metal, its exhaust grey metal
     float back = vLivPart - 1.01;
-    if (back > -0.005 && back < 0.06) paint = livLip;
-    else if (back > 0.86) paint = livNozzle;
+    // (the cowling's paint as the fuselage's; the lip polished bare metal, the nozzle dull metal)
+    livRough = livFinish.x;
+    livMetal = livFinish.y;
+    if (back > -0.005 && back < 0.06) { paint = livLip; livRough = 0.18; livMetal = 1.0; }
+    else if (back > 0.86) { paint = livNozzle; livRough = 0.45; livMetal = 0.85; }
     // a thrust reverser's opening (between its moved part and the fixed cowl): dark, ribbed by the vanes of a cascade
     if (vLivRev > 0.02 && vLivRev < 0.98) {
       paint = livRevKind < 1.5 ? mix(vec3(0.07, 0.075, 0.08), vec3(0.2, 0.21, 0.22), step(0.6, fract(vLivRev * 7.0))) : vec3(0.09, 0.095, 0.1);
       detail = 0.0;
+      livRough = 0.7;
+      livMetal = 0.3;
     }
   }
   // propellers: the blades in their thin disc, yellow at the tips, and the spinner in front, over the
@@ -2195,13 +2283,17 @@ if (livTornB > 0.0) discard;
     if (abs(ahead) < livPropShape.x && rr > 0.9 * livPropShape.z && rr < livProp.w * 1.03) {
       paint = rr > livProp.w * 0.86 ? livPropTip : livPropColor;
       detail = 0.0;
+      livRough = 0.55;
+      livMetal = 0.0;
     } else if (ahead > -livPropShape.x && vLivPos.y < livPropShape.y + 0.001 &&
         rr < livPropShape.z * clamp((livPropShape.y - vLivPos.y) / max(0.001, livPropShape.y - livProp.z), 0.0, 1.0) + 0.0015) {
       paint = livSpinColor;
       detail = 0.0;
+      livRough = 0.35;
+      livMetal = 0.0;
     }
   }
-  if (fuselage > 0.5 && livTail.y > 0.0 && vLivPos.z <= livFin.y && vLivPos.y < livTail.x + (livFin.y - vLivPos.z) * livTail.y) paint = livFinColor;
+  if (fuselage > 0.5 && livTail.y > 0.0 && vLivPos.z <= livFin.y && vLivPos.y < livTail.x + (livFin.y - vLivPos.z) * livTail.y) { paint = livFinColor; livRough = livFinishB.z; livMetal = 0.0; }
   if (vLivPos.y < livFin.x && vLivPos.z > livFin.y && abs(vLivPos.x) < livFin.z) {
     vec2 p = vec2((vLivPos.y - livCross.x) * livStretch, vLivPos.z - livCross.y) / livCross.z;
     vec2 d = abs(p);
@@ -2237,13 +2329,19 @@ if (livTornB > 0.0) discard;
       mark = max(a, b);
       markColor = b > 0.5 ? livMarkB : livMarkA;
     }
-    paint = mix(paint, mix(livFinColor, markColor, mark), upright);
+    // (a tip in another colour: SWISS's white cap over the red)
+    vec3 finColor = vLivPos.z > livFinCap.x ? livFinCapColor : livFinColor;
+    paint = mix(paint, mix(finColor, markColor, mark * step(vLivPos.z, livFinCap.x)), upright);
+    livRough = mix(livRough, livFinishB.z, upright);
+    livMetal = mix(livMetal, 0.0, upright);
   }
   // the title reads from the nose on the left side and towards the nose on the right side
   vec2 t = vec2((vLivPos.x < 0.0 ? livTitleBox.x - vLivPos.y : vLivPos.y - livTitleBox.x + livTitleBox.y) / livTitleBox.y,
     (vLivPos.z - livTitleBox.z) / livTitleBox.w);
   float ink = texture2D(livTitle, clamp(t, 0.0, 1.0)).a * step(0.0, t.x) * step(t.x, 1.0) * step(0.0, t.y) * step(t.y, 1.0) * fuselage;
   paint = mix(paint, livColor, ink * upright);
+  livRough = mix(livRough, livFinishB.z, ink * upright);
+  livMetal = mix(livMetal, 0.0, ink * upright);
   // the registration on the rear fuselage above the windows, reading the same way as the title
   vec2 rg = vec2((vLivPos.x < 0.0 ? livRegBox.x - vLivPos.y : vLivPos.y - livRegBox.x + livRegBox.y) / livRegBox.y,
     (vLivPos.z - livRegBox.z) / livRegBox.w);
@@ -2270,6 +2368,8 @@ if (livTornB > 0.0) discard;
   if (livWin.x > 0.5 && livWin.x < 1.5 && fuselage > 0.5 && vLivPart < 0.5 && abs(normalize(vLivNor).x) > 0.4) {
     float win = livWindow(vLivPos);
     paint = mix(paint, livGlass, win);
+    livRough = mix(livRough, 0.05, win);
+    livMetal = mix(livMetal, 0.0, win);
     if (abs(vLivPos.z - livWin.y) < 2.0 * livWin.z && vLivPos.y < livWinY.x + livWinY.z && vLivPos.y > livWinY.y - livWinY.z) detail = 0.0;
   }
   // windows painted in the model's own texture (kept as its dark detail on the fuselage's sides): darker, as glass looks
@@ -2278,6 +2378,8 @@ if (livTornB > 0.0) discard;
   // lettering of the model's own livery goes
   if (vLivPos.y > livClean.x && vLivPos.y < livClean.y && vLivPos.z > livClean.z && vLivPos.z < livClean.w) detail = 0.0;
   diffuseColor.rgb = mix(paint, own, detail);
+  // (what stays of the model's own: window glass and dark details, glossy; inside the engines as set above)
+  if (vLivPart < 4.5 || vLivPart > 5.5) { livRough = mix(livRough, 0.08, detail); livMetal = mix(livMetal, 0.0, detail); }
   // along a tear: bare torn metal and soot, the inside of the wing dark
   float livEdge = 1.0 - smoothstep(0.0, 0.03 * livSpan, -max(livTorn, livTornB));
   if (livEdge > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.045, 0.04), vec3(0.42, 0.42, 0.4), step(0.6, fract(vLivPos.z * 300.0 / livSpan + vLivPos.y * 40.0 / livSpan))), livEdge);
@@ -2291,7 +2393,7 @@ const NOISY = { cs100: 1, cs300: 1 };
 // Models whose windows, doors and panel lines in their texture are dark grey rather than black (the A350's are dark
 // petrol grey): what stays of the texture, by brightness and colourfulness (each a smooth step from .. to). Others:
 // only near black, colourless parts.
-const DETAIL = { a359: [0.1, 0.16, 0.1, 0.16], a380: [0.12, 0.2, 0.02, 0.05] };
+const DETAIL = { a359: [0.1, 0.16, 0.1, 0.16], 'a359-9': [0.02, 0.05, 0.02, 0.06], a380: [0.12, 0.2, 0.02, 0.05] };
 
 // Uniforms each material has its own of (in its userData), for the aircraft drawn with it.
 // livLight: how light it is where the aircraft is (1 day … dark at night, js/view3d.js placeModel).
@@ -2352,15 +2454,117 @@ function doorUniforms(file) {
   };
 }
 
+// How a livery's paint reflects (livery.finish; js/data/liveries.js): `gloss` 0 (matt) .. 1 (fresh clear coat) of the
+// fuselage, fin and engines (default 0.8: airliners' paint is glossy), `metal` 0 .. 1 how much of the fuselage is bare
+// metal (polished aluminium, American's old look), `bellyGloss` and `bellyMetal` the same below the belly line,
+// `wingGloss` and `wingMetal` the wings' and tailplanes' (default 0.45: their grey is a satin finish). Titles, fins and
+// marks are always paint at the fuselage's gloss. Roughness from gloss: 1 → 0.12, 0 → 0.62.
+export const FINISH = { gloss: 0.8, metal: 0, wingGloss: 0.45, wingMetal: 0 };
+const roughOf = (gloss) => 0.62 - 0.5 * Math.min(1, Math.max(0, gloss));
+function finishUniforms(livery) {
+  const f = { ...FINISH, ...(livery.finish || {}) };
+  const metal = Math.min(1, Math.max(0, f.metal));
+  // (bare metal is polished: a little rougher than the clear coat, the rest of the way to a mirror)
+  const body = roughOf(metal > 0.5 ? Math.max(f.gloss, 0.7) : f.gloss);
+  const belly = f.bellyMetal ?? metal;
+  return {
+    livFinish: { value: new THREE.Vector4(body, metal, roughOf(f.wingGloss), Math.min(1, Math.max(0, f.wingMetal))) },
+    livFinishB: { value: new THREE.Vector4(roughOf(f.bellyGloss ?? (belly > 0.5 ? Math.max(f.gloss, 0.7) : f.gloss)), Math.min(1, Math.max(0, belly)), roughOf(f.gloss), 0) },
+  };
+}
+
+// Where the camera is, in three.js's view space, for every livery material (livEye: shared). three.js puts the eye at
+// the origin of view space, which is right for its own cameras (w 0: as it was). The 3D view draws through MapLibre's
+// projection with no view matrix, so its eye is where the projection sends points to infinity: eyeFrom(projection)
+// before it draws, eyeFrom(null) after (js/view3d.js).
+export const liveEye = { value: new THREE.Vector4(0, 0, 0, 0) };
+const eyeM = new THREE.Matrix4();
+export function eyeFrom(projection) {
+  if (!projection) { liveEye.value.set(0, 0, 0, 0); return; }
+  const e = new THREE.Vector4(0, 0, 1, 0).applyMatrix4(eyeM.copy(projection).invert());
+  if (Math.abs(e.w) < 1e-30) { liveEye.value.set(0, 0, 0, 0); return; }
+  liveEye.value.set(e.x / e.w, e.y / e.w, e.z / e.w, 1);
+}
+
+// A mark on the winglets (livery.wingletMark, SWISS's white cross on the red): in the middle of their upright part's
+// outer face, a little above half its height; size `size` × the upright part's height (default 0.3), never more than
+// 0.6 of its chord there. Read off the right winglet (beyond |x| = x0): middle y, z, half size, kind.
+function tipFaces(scene, x0) {
+  const pts = [];
+  const n = new THREE.Vector3();
+  scene.traverse((o) => {
+    const g = o.isMesh && o.geometry, pos = g && g.attributes.position, nor = g && g.attributes.normal;
+    if (!pos || !nor) return;
+    for (let i = 0; i < pos.count; i++) {
+      if (pos.getX(i) < x0) continue;
+      n.fromBufferAttribute(nor, i);
+      if (Math.abs(n.z) < 0.7 * n.length()) pts.push([pos.getY(i), pos.getZ(i)]);
+    }
+  });
+  let z0 = Infinity, z1 = -Infinity;
+  for (const p of pts) { if (p[1] < z0) z0 = p[1]; if (p[1] > z1) z1 = p[1]; }
+  return { pts, z0, h: pts.length < 8 ? 0 : z1 - z0 };
+}
+
+// Does the model have winglets (its own, or the sharklets and fences models3d.js adds: scene.userData.wingletX)? A
+// bare wing tip's upright faces are only as high as the wing is thick there (the VFW 614 got red tips in SWISS): up
+// to 0.015 of the length on the models here, the A321's fences 0.020, the A330's winglets 0.023.
+// WINGLETS says it where that fails (the A220-300's and Twin Otter's tips turn up a little: no winglets) and names
+// fences (the A321's own). Gives 'winglets', 'fences' or null.
+const WINGLETS = { cs300: null, dhc6: null, a321: 'fences' };
+function tipsOf(scene, x0, file) {
+  if (scene.userData.wingletX) return scene.userData.fences ? 'fences' : 'winglets';
+  if (file in WINGLETS) return WINGLETS[file];
+  return tipFaces(scene, x0).h > 0.018 ? 'winglets' : null;
+}
+
+// With livery.wingletBand [from, to] the colour is only that band of the upright part's height (SWISS: a red band
+// with the cross between a white root and a white tip, like their fins), the mark in its middle, `size` × the band.
+// Gives { mark: (y, z, half size, 1) or zeros, band: (z from, z to) }.
+function wingletMark(scene, x0, mark, band) {
+  const out = { mark: new THREE.Vector4(0, 0, 0, 0), band: new THREE.Vector2(-99, 99) };
+  const { pts, z0, h } = tipFaces(scene, x0);
+  if (!h) return out;
+  if (band) out.band.set(z0 + band[0] * h, z0 + band[1] * h);
+  if (!mark) return out;
+  const zc = band ? z0 + (band[0] + band[1]) / 2 * h : z0 + 0.58 * h;
+  const tall = band ? (band[1] - band[0]) * h : h;
+  // (the chord there: where the upright faces beyond x0 cross that height; coarse winglets have no vertices near it)
+  const near = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  scene.traverse((o) => {
+    const g = o.isMesh && o.geometry, pos = g && g.attributes.position;
+    if (!pos) return;
+    const idx = g.index, count = idx ? idx.count : pos.count;
+    for (let i = 0; i + 2 < count; i += 3) {
+      const v = [0, 1, 2].map((k) => (idx ? idx.getX(i + k) : i + k));
+      a.fromBufferAttribute(pos, v[0]); b.fromBufferAttribute(pos, v[1]); c.fromBufferAttribute(pos, v[2]);
+      if (a.x < x0 && b.x < x0 && c.x < x0) continue;
+      n.subVectors(b, a).cross(e.subVectors(c, a));
+      if (Math.abs(n.z) >= 0.7 * n.length()) continue;
+      for (const [p, q] of [[a, b], [b, c], [c, a]]) {
+        if ((p.z - zc) * (q.z - zc) > 0 || p.z === q.z) continue;
+        const t = (zc - p.z) / (q.z - p.z);
+        if (p.x + t * (q.x - p.x) >= x0) near.push(p.y + t * (q.y - p.y));
+      }
+    }
+  });
+  if (near.length < 2) return out;
+  const y0 = Math.min(...near), y1 = Math.max(...near);
+  const size = Math.min((mark.size || (band ? 0.7 : 0.3)) * tall, 0.6 * (y1 - y0));
+  out.mark.set((y0 + y1) / 2, zc, size / 2, 1);
+  return out;
+}
+
 // Paints a loaded model in a livery (its materials are changed in place; clones of the model share them).
 // `extra(shader)` can patch the shader further.
 export function paintLivery(scene, file, extra, stretch = 1, livery = FG.livery(), type = null) {
-  const title = textMask(livery.title, livery.titleStyle);
+  const title = textMask(livery.title, livery.titleStyle, livery.titleFont, livery.titleSpacing);
   const mark = livery.mark || {};
-  const finText = mark.kind === 'text' ? textMask(mark.text, mark.style) : mark.kind === 'logo' ? (LOGOS[mark.logo] || LOGOS.star)() : title;
+  const finText = mark.kind === 'text' ? textMask(mark.text, mark.style, mark.font) : mark.kind === 'logo' ? (LOGOS[mark.logo] || LOGOS.star)() : title;
   const m = measure(scene, file, stretch,
     { aspect: title.aspect, at: livery.titleAt, height: livery.titleHeight, length: livery.titleLength },
-    { aspect: finText.aspect, angle: mark.angle, size: mark.size });
+    { aspect: finText.aspect, angle: mark.angle, size: mark.size, cap: livery.finCap ? livery.finCap.height || 0.09 : 0, from: livery.finFrom });
   if (POCKET_WINDOWS[file]) flushWindows(scene, m.halfWidth);
   markEngines(scene, m.halfWidth, file);
   markSurfaces(scene, m, file);
@@ -2411,6 +2615,10 @@ export function paintLivery(scene, file, extra, stretch = 1, livery = FG.livery(
   const cross = m.cross.clone();
   cross.z *= mark.kind === 'text' || mark.kind === 'logo' ? 1 : mark.size || 1;
   const fan = fanOf(scene);
+  const tipX = scene.userData.wingletX || 0.955 * m.span;   // (wing tips are beyond this |x|)
+  const tips = livery.winglet == null ? null : tipsOf(scene, tipX, file);
+  const winglets = tips === 'winglets' || (tips === 'fences' && livery.wingletFences !== false);
+  const tipMark = winglets ? wingletMark(scene, tipX, livery.wingletMark, livery.wingletBand) : { mark: new THREE.Vector4(0, 0, 0, 0), band: new THREE.Vector2(-99, 99) };
   const uniforms = {
     livBody: { value: color(livery.body) },
     livWing: { value: color(wing) },
@@ -2457,8 +2665,15 @@ export function paintLivery(scene, file, extra, stretch = 1, livery = FG.livery(
     livFinAngle: { value: m.finAngle },
     livWinglet: { value: color(livery.winglet == null ? livery.body : livery.winglet) },
     // (sharklets and fences: on them only, js/models3d.js addWingTips)
-    livWingletX: { value: livery.winglet == null ? 99 : scene.userData.wingletX || 0.955 * m.span },
+    livWingletX: { value: winglets ? tipX : 99 },
     livClean: { value: m.clean },
+    livFinCap: { value: new THREE.Vector3(livery.finCap ? m.finCap : 99, 0, 0) },
+    livFinCapColor: { value: color(livery.finCap ? livery.finCap.color ?? livery.body : 0) },
+    livWingMark: { value: tipMark.mark },
+    livWingBand: { value: tipMark.band },
+    livWingMarkColor: { value: color(livery.wingletMark ? livery.wingletMark.color ?? 0xffffff : 0) },
+    ...finishUniforms(livery),
+    livEye: liveEye,
     ...doorUniforms(file),
     livInlet: { value: INLETS[file] != null ? new THREE.Vector4(...color(INLETS[file]).toArray(), 1) : new THREE.Vector4() },
     livFanCase: { value: FANS[type] && FANS[type].ring != null && fan ? new THREE.Vector4(...color(FANS[type].ring).toArray(), 1) : new THREE.Vector4() },
@@ -2498,7 +2713,13 @@ export function paintLivery(scene, file, extra, stretch = 1, livery = FG.livery(
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>\n${FRAG_HEAD}`)
         // (after the vertex colours: the converted models keep their dark parts in them)
-        .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_BODY}`);
+        .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_BODY}`)
+        // (each part's finish, the view from the map's camera, and the sky and ground it reflects: livEnv)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (livRough >= 0.0) roughnessFactor = livRough;')
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (livMetal >= 0.0) metalnessFactor = livMetal;')
+        .replace('#include <lights_fragment_begin>', THREE.ShaderChunk.lights_fragment_begin.replace('normalize( vViewPosition )', 'livViewDir()')
+          .replace('saturate( dot( geometryNormal, geometryViewDir ) )', 'livNV( geometryNormal, geometryViewDir )'))
+        .replace('#include <lights_fragment_maps>', '#include <lights_fragment_maps>\nradiance += livEnv(geometryNormal, geometryViewDir, material.roughness);');
     };
     o.material.customProgramCacheKey = () => 'livery';
     o.material.needsUpdate = true;

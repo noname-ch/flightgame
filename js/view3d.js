@@ -7,7 +7,7 @@ import { loadModel, modelSize, facing, patchFacing } from './models3d.js';
 import { setGear, setBogies, setOleo } from './gear3d.js';
 import { waterLayer } from './water3d.js';
 import { photoLayer, VOLUME_ZOOM } from './photo3d.js';
-import { inPart, regTexture } from './livery.js';
+import { inPart, regTexture, eyeFrom } from './livery.js';
 // The A350s' 3D flight deck lives with Fly it yourself (github.com/noname-ch/flightgame-fly, src/cockpit3d.js): that
 // page sets FG.cockpit3d. The game itself draws no cockpit.
 const cockpit3d = {
@@ -2901,7 +2901,10 @@ const planeLayer = {
     if (zoom < SHARE_DEPTH_ZOOM && !photoOn()) this.renderer.clearDepth();
     // The flat map's projection is mirrored: tell the double-sided materials (see js/models3d.js).
     facing.value = this.camera.projectionMatrix.determinant() < 0 ? 1 : -1;
+    // (where the camera is, for the paint's reflections: js/livery.js livEye)
+    eyeFrom(this.camera.projectionMatrix);
     this.renderer.render(this.scene, this.camera);
+    eyeFrom(null);
     facing.value = 1;
     // three.js and MapLibre share the WebGL context: put the GL state back and make MapLibre
     // re-apply its own, or real GPUs draw an empty map (texture uploads, framebuffer bindings).
@@ -3857,7 +3860,9 @@ function chaseLayer(cam) {
       this.renderer.resetState();
       if (map.getZoom() < SHARE_DEPTH_ZOOM) this.renderer.clearDepth(); // (as in planeLayer)
       facing.value = this.camera.projectionMatrix.determinant() < 0 ? 1 : -1;
+      eyeFrom(this.camera.projectionMatrix);
       this.renderer.render(this.scene, this.camera);
+      eyeFrom(null);
       facing.value = 1;
       restoreGl(this.renderer, map);
     },

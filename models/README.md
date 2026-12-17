@@ -78,7 +78,7 @@ the airline's livery like every model; its own texture gives the windows, doors 
 by CarlosCG31 on Sketchfab, licensed under **CC BY 4.0**, converted the same way (its own gear taken out). Its engine
 cowlings get smooth normals as it loads (`SMOOTH` in `js/models3d.js`).
 
-`a359.glb` (A350-900, and stretched the A350-1000, -2000, -20000) is
+`a359.glb` (the A350-900ULR, and stretched the A350-1000, -2000, -20000) is
 [A350](https://sketchfab.com/3d-models/a350-cdeb75381f434353b0cbe00c9244556e) by manilov.ap, and `a380.glb` (A380-800)
 is [Airbus A380](https://sketchfab.com/3d-models/airbus-a380-98d21f9c8104445f814cef47ef992889) by Brout (davidbroutian),
 both on Sketchfab under **CC BY 4.0**, converted the same way (their own gear taken out; the A380's old
@@ -86,6 +86,13 @@ specular-glossiness material read into a plain one). Their windows and doors are
 `DETAIL` in `js/livery.js` keeps them. The A350's fan is a picture on its cowling, so its fans don't turn. Its cockpit
 glass is a few big faces in a ragged bluish patch of its texture: its black mask is drawn from the old A350 model's
 outline of the glass instead (`A350_COCKPIT` in `js/livery.js`; the two noses are the same shape), the patch painted over.
+
+`a359-9.glb` (A350-900) is [A350-900 Lufthansa](https://sketchfab.com/3d-models/a350-900-lufthansa-09f4a206ec89489b82609b6df630dc85)
+by arya.g.winarto on Sketchfab, licensed under **CC BY 4.0**, converted by `tools/convert_a359.py` (Blender): the
+Lufthansa paint, crane, title and badges taken out (the game paints the livery), every face turned outwards, the fans
+thinned out (about 170 000 triangles to 17 000) and kept as one mesh per engine so they turn, the outer wings lengthened
+along their sweep to the real 64.75 m span, its colours baked into vertex colours (black glass, dark door lines and
+engine insides, as `a20n.glb`). Its cockpit windows are their own faces, so its black mask comes from them (`MASKS`).
 
 `icons/` holds the top view of every aircraft type as a plain shape; the 2D map uses it as the aircraft's icon
 (`planeGlyph` in `js/ui.js`). `tools/hangar_shots.html` makes these too.

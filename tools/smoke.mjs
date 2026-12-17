@@ -1291,13 +1291,13 @@ try {
     if (flex.air.some((f) => !(f > 0.01 && f < 0.1))) errors.push(`3D wing bending: wings in the air not bent up a little: ${flex.air.join(', ')}`);
     if (flex.ground.some((f) => !(f < 0 && f > -0.03))) errors.push(`3D wing bending: parked wings not drooping a little: ${flex.ground.join(', ')}`);
     if (!flex.air.length && !flex.ground.length) warnings.push('3D wing bending: no aircraft model drawn to check');
-    // (the Q400's, ATR's and DC-3's propellers and the A320's, A350's and A330's fans are found and turn: livHub;
+    // (the Q400's, ATR's and DC-3's propellers and the A320's, A350-900's and A330's fans are found and turn: livHub;
     // the A320's and the ATR's ailerons, flaps, elevators and rudder are found: livSurf, js/livery.js)
     const parts = await evaluate(async () => {
       const m = await import('/js/models3d.js');
       const { inPart, PARTS } = await import('/js/livery.js');
       const out = {};
-      for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a333', 'dc3', 'b738']) {
+      for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a359-9', 'a333', 'dc3', 'b738']) {
         const type = Object.keys(FG.data.models).find((t) => FG.data.models[t] === file);
         const s = await m.loadModel(type, undefined, false); // (the full model, also where Chrome draws without a graphics chip)
         // (what turns reaches in to its hub: a ring that doesn't is a cowling, as the 737's inlet lip was)
@@ -1346,14 +1346,14 @@ try {
       }
       return out;
     });
-    // (and the jets' fans: one in each engine, nothing else turning: GitHub issues #8, #9. Not the A350's: its fan is
-    // a picture on the cowling, nothing there can turn)
-    for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a333', 'dc3', 'b738']) {
+    // (and the jets' fans: one in each engine, nothing else turning: GitHub issues #8, #9. Not the old A350 model's (the
+    // A350-1000's): its fan is a picture on the cowling, nothing there can turn; the A350-900's own model has blades)
+    for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359-9', 'a333', 'dc3', 'b738']) {
       if (parts[file].props !== 2) errors.push(`3D propellers and fans: ${file} has ${parts[file].props} found, not 2`);
       if (parts[file].hollow) errors.push(`3D propellers and fans: ${file} turns ${parts[file].hollow} ring(s) that do not reach their hub (a cowling?)`);
     }
     // (every model can lose a wing tip, a wing, its elevators and its rudder: the tip a part of the outer wing)
-    for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a333', 'dc3', 'b738']) {
+    for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a359-9', 'a333', 'dc3', 'b738']) {
       const q = parts[file].pieces;
       if (!(q.tip > 0 && q.wing > q.tip && q.elev > 0 && q.rud > 0)) errors.push(`3D broken-off parts: ${file} ${JSON.stringify(q)}`);
       if (!(q.nose > 0 && q.tail > 0) || q.both || q.surfOff || q.wingInTail) errors.push(`3D fuselage sections (js/livery.js bodyBreaks): ${file} ${JSON.stringify(q)}`);
@@ -1364,7 +1364,7 @@ try {
     }
     // (elevators from beside the tail cone out to the tips, the rudder up the whole fin: the A350 had no elevators,
     // the A320's were a few vertices at the tips and its rudder only the top of the fin)
-    for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a333', 'dc3']) {
+    for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a359-9', 'a333', 'dc3']) {
       const { elevIn, rudShare } = parts[file];
       if (!(elevIn < 0.35)) errors.push(`3D elevators: ${file}'s start ${elevIn} of the way out, not beside the fuselage`);
       if (!(rudShare > 0.8)) errors.push(`3D rudder: ${file}'s covers ${rudShare} of the fin's height`);

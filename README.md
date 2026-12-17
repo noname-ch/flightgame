@@ -562,7 +562,9 @@ France, Emirates, Qatar, Turkish and a dozen more, classic cheatline liveries an
 ones: the fuselage in one or two colours, coloured engines (found as the round pieces beside the fuselage; a jet engine keeps a bare-metal inlet lip, a
 grey exhaust and its own fan, and propellers are black with yellow tips, `FG.data.props`), a
 coloured fin with a mark or a simple logo (crown, crane, harp), the title on the
-forward fuselage, coloured wing tips. The first livery has its hangar pictures in `models/hangar/`; in the
+forward fuselage, coloured winglets (SWISS: a red band with the cross, as on the real ones), and a finish: how glossy
+or bare-metal the body, wings and belly are, which the paint's reflections of sky and ground show (American's polished
+metal, Qatar's grey pearl). SWISS is painted after photographs of the real aircraft. The first livery has its hangar pictures in `models/hangar/`; in the
 others `js/shots3d.js` renders them in the browser. `tools/liveries.html` shows all of them on a few types.
 
 ## Licence
@@ -575,7 +577,7 @@ Some parts are by other people and keep their own licences:
 | Part | Licence |
 |---|---|
 | Aircraft models from Flightradar24 and FlightGear (`models/`) | GPLv2, see [models/README.md](models/README.md) |
-| Aircraft models from Sketchfab: DC-10, A320neo, A321, A340-300, A350, A380 | CC BY 4.0, see [models/README.md](models/README.md) |
+| Aircraft models from Sketchfab: DC-10, A320neo, A321, A340-300, A350, A350-900, A380 | CC BY 4.0, see [models/README.md](models/README.md) |
 | Saab 340 and Saab 2000 models from Thingiverse | CC BY-SA, see [models/README.md](models/README.md) |
 | Airport layouts and map data (`js/data/layouts*`) | © OpenStreetMap contributors, ODbL |
 | Cities and time zones (`js/data/cities.js`, `js/data/timezones.js`) | GeoNames, CC BY 4.0 |

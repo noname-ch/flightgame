@@ -362,6 +362,7 @@ function addWingTips(scene, size, kind) {
   scene.add(mesh);
   // (the wing tips' colour on them only: js/livery.js; on a fence's sides, from just inboard of them)
   scene.userData.wingletX = fence ? tip - 0.15 * ux : tip;
+  scene.userData.fences = fence;
   return scene;
 }
 

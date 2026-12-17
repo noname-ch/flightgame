@@ -222,6 +222,15 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   livery)`, `FG.planeIcons.get(type, livery)`. js/liverywin.js is the window (F7); `models3d.js paintFresh` paints
   the designer's draft without caching. The Rust app reads `FG.data.liveries` from this file when it builds
   (github.com/lianhirter-arch/flightgame-rust, src/view3d.rs): keep it a plain literal.
+  Materials: a livery's `finish` (gloss, metal, wingGloss, wingMetal, bellyGloss, bellyMetal; js/livery.js `FINISH`
+  defaults, `finishUniforms`) sets the shader's `livRough`/`livMetal` per part (body, wing, belly, stripes and titles,
+  lips and nozzles bare metal, glass); they replace `roughnessFactor`/`metalnessFactor`. There is no environment map:
+  `livEnv` adds a blurred sky-over-ground reflection by roughness (that is what makes metal and gloss show). The planes'
+  layers draw with an identity view matrix (MapLibre's matrix is the projection), so three's view direction is wrong
+  there: view3d.js sets the eye with `eyeFrom(projectionMatrix)` before each render and `eyeFrom(null)` after
+  (`livViewDir`). Also `finCap` (a fin tip in another colour), `finFrom` (where the fin colour starts), `wingletMark`
+  (the cross on SWISS sharklets), `titleFont`/`titleSpacing`. The A350-900 has its own model (`a359-9`, real fans and
+  cockpit windows); the other A350s keep `a359`.
 - Landing gear (js/gear3d.js, view3d.js `gearFor`/`oleo`): `setGear` folds it, `setBogies` tilts the bogies, `setOleo`
   slides each leg's piston and wheels (the 'slider' group; the torque link 'link' is posed from its pins, `poseLink`).
   `scene.userData.oleo` (metres: strokes, bogie, nose arm, main wheel spots) drives view3d's `oleo()`: damped springs
