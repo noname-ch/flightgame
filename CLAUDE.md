@@ -104,7 +104,8 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   `attitude` add it), `windFrom`, `windKt`, `gusty`. js/weather.js draws it: `FG.weather.puffs(box, t, max)`, the 2D
   canvas (an `L.Renderer` in the 'clouds' pane, the "Clouds and weather" overlay = `FG.weather.enabled()`), the
   `#wx-fx` CSS overlay and chip; view3d.js draws the same puffs as one `THREE.Points` in planeLayer
-  (`cloudPoints`/`updateClouds`) and greys the sky (`skyOf` through `daylight3d`, map.setSky, no layers). Developer tools → Wind
+  (`cloudPoints`/`updateClouds`: each puff a heap of flattened lumps, in rings out to the horizon when the view is tilted)
+  and greys the sky (`skyOf` through `daylight3d`, map.setSky, no layers). Developer tools → Wind
   places winds by hand: `state.winds` via `G.placeWind/setWind/removeWind/clearWinds`; `placedWind(lat, lon)` blends
   them into weatherAt, windAt and `surfaceFrom` (what pickRunway uses); `G.windRev` keys the route-line tracks.
 - Time and the sun (game.js): the game clock (`G.state.time`) is the time at the home base. Every airport has its own
