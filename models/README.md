@@ -90,9 +90,11 @@ outline of the glass instead (`A350_COCKPIT` in `js/livery.js`; the two noses ar
 `a359-9.glb` (A350-900) is [A350-900 Lufthansa](https://sketchfab.com/3d-models/a350-900-lufthansa-09f4a206ec89489b82609b6df630dc85)
 by arya.g.winarto on Sketchfab, licensed under **CC BY 4.0**, converted by `tools/convert_a359.py` (Blender): the
 Lufthansa paint, crane, title and badges taken out (the game paints the livery), every face turned outwards, the fans
-thinned out (about 170 000 triangles to 17 000) and kept as one mesh per engine so they turn, the outer wings lengthened
+thinned out (about 170 000 triangles to 17 000) and kept as one mesh per engine, `fan_left` and `fan_right`, which turn with
+the `spinners` by those names (`FAN_MESH` in `js/livery.js`), the outer wings lengthened
 along their sweep to the real 64.75 m span, its colours baked into vertex colours (black glass, dark door lines and
-engine insides, as `a20n.glb`). Its cockpit windows are their own faces, so its black mask comes from them (`MASKS`).
+engine insides, as `a20n.glb`). Its black cockpit mask is its own too, the glass and the
+black frames round it, so the game paints none (no `MASKS` entry in `js/livery.js`).
 
 `icons/` holds the top view of every aircraft type as a plain shape; the 2D map uses it as the aircraft's icon
 (`planeGlyph` in `js/ui.js`). `tools/hangar_shots.html` makes these too.

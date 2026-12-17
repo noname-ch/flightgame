@@ -6,7 +6,8 @@
 # livery over everything light (js/livery.js) and keeps the near-black parts (window glass, the cockpit's frames,
 # inside the engines). Lufthansa's paint goes: the title and crane decals, the ring, the Rolls-Royce badges and the
 # dark blue that wraps round the tail are taken out or made white. Each engine's fan blades (about 85 000 triangles
-# each in the file) are thinned out and stay a piece of their own per engine, so they turn.
+# each in the file) are thinned out and stay a mesh of their own per engine, fan_left and fan_right: js/livery.js
+# (spinFans) turns those and the 'spinners' by their names.
 # The model's span is 62.1 m at the real 66.8 m length; the outer wings are lengthened along their own sweep and
 # dihedral (as tools/convert_dc10.py does) to Airbus's 64.75 m (A350-900 airport planning manual).
 import bpy, sys, math, bmesh
@@ -37,18 +38,18 @@ COLOR = {
     'Material.339': FRAME,                # the cockpit glass's frames
     'Door.004': 0.035,                    # door outlines: thin seams, half kept by the shader
     'Material.008': 0.06,                 # the inlet's inner ring
-    'Material.010': 0.02,                 # under the engine (exhaust shadow side)
+    'Material.010': 0.02,                 # spinner and the shaft behind it
     'Editable_Brushed__Aluminium.001': 0.30,   # fan blades
     'Material.012': 0.18,                 # engine core, nozzle
     'Material.013': 0.01,                 # deep inside the engine
-    'Material.015': 0.03,                 # spinner tip
+    'Material.015': 0.03,                 # a band round the inlet, just ahead of the blades
     'Material.016': 0.55,                 # pylon fairing
 }
 PART = {'Material.340': 'fuselage', 'Material.337': 'rear_fuselage', 'Window.005': 'windows', 'Door.004': 'doors', 'Material.339': 'cockpit_frames',
     'Material.343': 'panel', 'Material.156': 'wing', 'Slats.001': 'slats', 'Sharklet.003': 'sharklets', 'Material.335': 'fin',
     'Material.055': 'tailplane', 'Material.007': 'pylons', 'Material.336': 'cowlings', 'Material.011': 'inlet_lips',
-    'Material.012': 'cores', 'Material.013': 'inlets', 'Material.008': 'fan_rings', 'Material.010': 'nacelle_under',
-    'Material.015': 'spinner_tips', 'Material.016': 'pylon_fairings', 'Material.002': 'pylon_parts', 'Material.006': 'pylon_parts2'}
+    'Material.012': 'cores', 'Material.013': 'inlets', 'Material.008': 'fan_rings', 'Material.010': 'spinners',
+    'Material.015': 'inlet_bands', 'Material.016': 'pylon_fairings', 'Material.002': 'pylon_parts', 'Material.006': 'pylon_parts2'}
 # bake every transform into the vertices; the file's axes already are the game's (x right wing, y nose, z up)
 for o in meshes:
     o.data = o.data.copy()

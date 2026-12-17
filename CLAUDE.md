@@ -184,7 +184,7 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
 - Moving parts (looks only), in the livery's vertex shader (js/livery.js `VERT_BODY`): the wings bend by `livFlex` (tip
   rise in half spans); vertices with the attribute `livHub` (x, z of a hub, 1; `markEngines`: propellers are thin pieces
   in front of the engines, grouped, turning round the middle of their vertices; a jet's fan is `spinFans`: the widest
-  round ring of flat parts inside each engine's cowlings) turn by `livSpin`; `livSurf` (kind 1 aileron, 2 flap, 3 elevator,
+  round ring of flat parts inside each engine's cowlings, or the meshes named in `FAN_MESH`) turn by `livSpin`; `livSurf` (kind 1 aileron, 2 flap, 3 elevator,
   4 rudder, hinge y, z; `markSurfaces`: wing and tailplane read in strips across the span from flat faces, split at the
   empty gap between them, hinge lines interpolated over strips without vertices; the tailplane (at the height of most
   flat area behind the gap) and the fin again as straight edges from their faces, `edgeLines`, and their faces cut

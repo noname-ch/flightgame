@@ -79,9 +79,8 @@ const A350_COCKPIT = {
 const MASK_STYLE = { border: 0.07, round: 0.12 };
 const MASKS = {
   a359: { region: { y: 0.44, z: [-0.05, -0.03] }, front: 0.4, outline: A350_COCKPIT, clear: true },
-  // (the A350-900's own model: its glass and frames are near black in its vertex colours, tools/convert_a359.py; door 1
-  // is ahead of y 0.435, the radome's seam below z -0.054)
-  'a359-9': { region: { y: 0.435, z: [-0.054, -0.034] }, front: 0.4 },
+  // (not the A350-900's own model, a359-9: its glass and the black frames round it are the mask, modelled as on the real
+  // jet and near black in its vertex colours, tools/convert_a359.py, so they show through every livery)
   a20n: { region: { y: 0.405, z: [-0.055, -0.033] }, front: 0.4 },
   a321: { types: ['A321neo', 'A321XLR'], region: { y: 0.42, z: [-0.049, -0.033] }, front: 0.4 },
 };
@@ -595,6 +594,10 @@ export const LOGOS = {
 // behind it turned; small parts beside the axis turned round their own middles and poked out of the A350's
 // nacelle; discs in the noses of the A330 and 747 turned too: GitHub issues #8, #9.) A ring that does not reach in
 // to its middle is part of the cowling (the 737's inlet lip, as wide as its flattened nacelle, turned as its fan).
+// A model whose fans are meshes of their own says so by their names (FAN_MESH: the A350-900's, tools/convert_a359.py):
+// all of their pieces in an engine turn and nothing else does. (Its blades are twisted too deep to pass for flat: three
+// of them turned, with a band of the inlet's wall.)
+const FAN_MESH = /^(fan_left|fan_right|spinners)$/;
 function spinFans(pieces, cowlings, engine, roots, spin) {
   const over = (a, b) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3] && a[4] < b[5] && b[4] < a[5];
   // (vertices of each piece, found when first asked for)
@@ -626,6 +629,8 @@ function spinFans(pieces, cowlings, engine, roots, spin) {
   }
   for (const e of engines) {
     const dia = Math.min(e.box[1] - e.box[0], e.box[5] - e.box[4]);
+    const named = pieces.filter(({ mesh, box: b }) => FAN_MESH.test(mesh.name) && [0, 2, 4].every((k) => (b[k] + b[k + 1]) / 2 > e.box[k] && (b[k] + b[k + 1]) / 2 < e.box[k + 1]));
+    if (named.length) { spin(named, boxOf(named)); fans++; continue; }
     // (flat pieces: the blades; where there are none, as on a model whose fan is a picture on a cone, a deeper one, even
     // one round enough to pass for a cowling if it lies wholly inside a bigger cowling of the engine)
     const nested = (p) => e.cowls.some((c) => c !== p && c.box[0] <= p.box[0] && c.box[1] >= p.box[1] && c.box[4] <= p.box[4] && c.box[5] >= p.box[5]);
@@ -638,6 +643,12 @@ function spinFans(pieces, cowlings, engine, roots, spin) {
     if (best) { spin(best.parts, best.box); fans++; }
   }
   return fans;
+
+  function boxOf(parts) {
+    const box = [Infinity, -Infinity, Infinity, -Infinity, Infinity, -Infinity];
+    for (const { box: b } of parts) for (let k = 0; k < 6; k += 2) { box[k] = Math.min(box[k], b[k]); box[k + 1] = Math.max(box[k + 1], b[k + 1]); }
+    return box;
+  }
 
   function fanRing(inner, dia) {
     let best = null;

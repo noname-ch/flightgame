@@ -1352,6 +1352,20 @@ try {
       if (parts[file].props !== 2) errors.push(`3D propellers and fans: ${file} has ${parts[file].props} found, not 2`);
       if (parts[file].hollow) errors.push(`3D propellers and fans: ${file} turns ${parts[file].hollow} ring(s) that do not reach their hub (a cowling?)`);
     }
+    // (all of the A350-900's blades turn with the spinner, and nothing round them: three of 22 did, with a band of the inlet)
+    const a359 = await evaluate(async () => {
+      const turns = {};
+      (await (await import('/js/models3d.js')).loadModel('A350-900', undefined, false)).traverse((o) => {
+        const h = o.isMesh && o.geometry.attributes.livHub;
+        if (h) { let n = 0; for (let i = 0; i < h.count; i++) n += h.getZ(i) > 0.5; turns[o.name] = n / h.count; }
+      });
+      return turns;
+    });
+    for (const [name, share] of Object.entries(a359)) {
+      const want = /^(fan_left|fan_right|spinners)$/.test(name) ? 1 : 0;
+      if (share !== want) errors.push(`3D A350-900 fans: ${share} of ${name} turns, not ${want}`);
+    }
+    if (!('fan_left' in a359 && 'fan_right' in a359 && 'spinners' in a359)) errors.push(`3D A350-900 fans: no fan meshes of their own in ${Object.keys(a359).join(', ')}`);
     // (every model can lose a wing tip, a wing, its elevators and its rudder: the tip a part of the outer wing)
     for (const file of ['q400', 'atr42', 'a320', 'a20n', 'a359', 'a359-9', 'a333', 'dc3', 'b738']) {
       const q = parts[file].pieces;
