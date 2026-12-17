@@ -18,6 +18,10 @@
 //   the next 24 hours, and a 1.5° patch where the player looks) and hands it over with setLive(); it is read for the
 //   real time now (game time ahead of now looks into the forecast). Clouds keep the made-up texture inside a cell.
 //   Until it has arrived, or offline, it is 'sim'.
+//
+// In both, the weather is local, as in real life: cloud fields, rain and fog come in patches of some 20 to 100 km
+// (the mesoscale noise in base()), and showers and thunderstorms are single cells (cellIn): one big cloud with small
+// ones round it, the next one 20 to 100 km away or more, each living some two hours and drifting with the texture.
 (function () {
   const DEG = Math.PI / 180;
   const DAY = 1440;
@@ -26,6 +30,8 @@
   const WX_MORPH = 2160;   // minutes for the texture to change shape
   const SLOT = 360;        // weather systems may form once per region every 6 game hours
   const BUCKET = 10;       // their positions are worked out every 10 game minutes
+  const CELL = 0.55;       // degrees of latitude: the squares that may each have a shower or thunderstorm (about 60 km)
+  const CELL_LIFE = 150;   // minutes one lives
 
   // ---------- noise ----------
   function hash(x, y, z, s) {
@@ -276,7 +282,9 @@
   // Returns { cover, rain, storm } with lite, else also snow, fog, tempC, dewC, qnh, visKm, baseFt, windFrom, windKt,
   // gustKt, u, v (surface wind, kt), cold (0-1, behind a front), name, icon, live (true when real).
   const PW = { u: 0, v: 0 };
-  function sample(lat, lon, t, ctx, lite, elevM = 0) {
+  // The weather before its showers and storms: cover, rain, and how likely a cell is here (pot; `gate`: whether one may
+  // be near at all), the share of the rain that comes as single showers (cs), and what sample() goes on with.
+  function base(lat, lon, t, ctx) {
     const doyI = ctx.doy(t);
     const doy = doyI + (((t % DAY) + DAY) % DAY) / DAY;
     const utc = ctx.utc(t);
@@ -286,6 +294,10 @@
     // texture: an anomaly with a spread of about 1 (0 on average)
     const n = 0.62 * noise(x / 9, lat / 7, z, 1) + 0.38 * noise(x / 2.6, lat / 2.2, z * 1.7, 2);
     let an = (n - 0.5) / 0.132;
+    // the mesoscale: patches of some 70 and 25 km, so it isn't the same for hundreds of km
+    // (turned, so that the two noises' squares don't line up)
+    const xa = 0.8 * x + 0.75 * lat, ya = lat - 0.45 * x, xb = 0.9 * x - 0.55 * lat, yb = 0.85 * lat + 0.45 * x;
+    const me = (0.6 * noise(xa / 0.9, ya / 0.8, z * 3, 12) + 0.4 * noise(xb / 0.32, yb / 0.28, z * 8, 13) - 0.5) / 0.132;
     const lv = FG.wxModel.mode === 'live' && ctx.nowMs ? liveAt(lat, lon, ctx.nowMs + (t - ctx.now) * 60000) : null;
     const sys = lv ? null : systems(t, ctx); // (first: it uses climate()'s scratch object too)
     const c = climate(lat, lon, doy);
@@ -354,29 +366,132 @@
     const land = smooth(4, 9, c.dtr);
     const conv = smooth(20, 28, tNow0) * smooth(1.5, 7, lv ? 4 : c.p) * (0.35 + 0.65 * land);
     const aft = land * Math.max(0, Math.cos(TAU * (hour - 16) / 24)) ** 2 + (1 - land) * 0.4;
-    const a = an + 1.6 * wetSys + 0.6 * conv * (aft - 0.3) * land;
+    const wide = an + 1.6 * wetSys + 0.6 * conv * (aft - 0.3) * land;
+    const a = wide - 0.2 * an + 0.6 * me;
     let cover = smooth(-1.25, 1.25, a + 1.25 * zAbove(1 - cc));
     const zr = zAbove(rf);
     let rain = smooth(zr, zr + 1.1, a + 0.9 * rainSys);
     if (lv && lv.mm < 0.05) rain *= 0.15;
-    let storm = false;
-    if (rain > 0.2 && Math.abs(lat) < 62) {
-      const ns = noise(x / 1.1, lat / 1.1, z * 3, 3);
-      if (lv) storm = lv.code >= 95 ? ns > 0.35 : false;
-      else storm = ns > 0.95 - 1.6 * conv * aft - 0.45 * stormSys * smooth(8, 20, c.t);
+    // (inside a wide rain area or closed cloud too: heavier and lighter patches, dry breaks, holes)
+    rain *= 0.12 + 0.88 * smooth(-1.3, 0.7, me);
+    cover *= 1 - 0.5 * smooth(0.7, 2.2, -me);
+    // showers and thunderstorms: warm land in the afternoon, the fronts and cyclones (by the wide weather only, so
+    // that a cell isn't cut off where a patch ends)
+    const heat = 1.6 * conv * aft, inst = heat + 0.45 * stormSys * smooth(8, 20, c.t);
+    const wet = wide + 0.9 * rainSys - zr;
+    let pot, gate, cs;
+    if (Math.abs(lat) > 64) { pot = 0; gate = false; cs = 0; }
+    else if (lv) {
+      pot = lv.code >= 95 ? 0.8 : lv.code >= 80 && lv.code <= 82 ? 0.45 : 0;
+      gate = lv.mm > 0.01 || lv.code >= 80;
+      cs = lv.code >= 95 || (lv.code >= 80 && lv.code <= 82) ? 0.8 : 0;
+    } else {
+      pot = smooth(0.1, 0.65, inst) * smooth(-0.3, 0.6, wet);
+      gate = inst > 0.03 && wet > -1.3;
+      cs = smooth(0.1, 0.5, heat) * smooth(-0.6, 0.3, wet);
     }
-    let stormKm = 0;
+    let ev = 0;
     for (const st of ctx.storms || []) {
       const dy = (lat - st.lat) * 111;
       const dx = wrapLon(lon - st.lon) * 111 * Math.cos(lat * DEG);
       const d = Math.hypot(dx, dy);
-      if (d >= st.km) continue;
-      const k = 1 - d / st.km;
-      cover = Math.max(cover, Math.min(1, 0.4 + 1.2 * k));
-      rain = Math.max(rain, Math.min(1, 1.4 * k));
-      if (k > 0.2) { storm = true; stormKm = Math.max(stormKm, k); }
+      if (d < st.km + 60) gate = true;
+      if (d < st.km) ev = Math.max(ev, 1 - d / st.km);
+    }
+    if (ev) {
+      // (a storm event: thundery all over, cloudier and wetter towards its middle)
+      pot = Math.max(pot, 0.95 * smooth(0, 0.25, ev)); cs = Math.max(cs, 0.8);
+      cover = Math.max(cover, Math.min(0.9, 0.35 + 0.7 * ev)); rain = Math.max(rain, 0.5 * ev);
+    }
+    // (copies: the cells near by ask for the climate and the live weather elsewhere)
+    return { cover, rain, me, pot, gate, cs, ev, c: { ...c }, cc, lv: lv && { ...lv }, hour, doy, x, z, su, sv, tSys, pSys, cold, stormSys };
+  }
+
+  // ---------- showers and thunderstorms ----------
+  // The one in square (i, j) at game time t, or null: { lat, lon, r (km, its tower), s (0.3 a shower … 1 a big
+  // thunderstorm, from STORMY on with lightning), k (0 … 1 … 0, growing and dying away), top (m) }. The square moves with
+  // the texture; what is kept between calls is the cell as it was made.
+  const STORMY = 0.55;
+  const cellCache = new Map();
+  const lonStep = (j) => CELL / Math.max(0.3, Math.cos((j + 0.5) * CELL * DEG));
+  function cellIn(i, j, t, ctx) {
+    const h0 = hash(i, j, 0, 41);
+    const k = Math.floor(t / CELL_LIFE + h0);
+    const key = `${i},${j},${k}`;
+    let o = cellCache.get(key);
+    if (o === undefined) {
+      o = null;
+      const p = hash(i, j, k, 42);
+      if (p < 0.8) {
+        const lat = (j + 0.2 + 0.6 * hash(i, j, k, 43)) * CELL, x = (i + 0.2 + 0.6 * hash(i, j, k, 44)) * lonStep(j);
+        const tm = (k - h0 + 0.4) * CELL_LIFE;
+        const w = base(lat, wrapLon(x + WX_DRIFT * tm), tm, ctx);
+        if (p < 0.8 * w.pot) {
+          const h = hash(i, j, k, 45);
+          const s = clamp(0.3 + 0.75 * w.pot * h ** 0.6, 0.3, 1);
+          o = { lat, x, s, r: 4 + 9 * s * s * (0.5 + 0.5 * hash(i, j, k, 46)), top: (5000 + 4500 * s + (s >= STORMY ? 1500 : 0)) * (1.12 - 0.2 * smooth(18, 50, Math.abs(lat))) };
+        }
+      }
+      if (cellCache.size > 20000) cellCache.clear();
+      cellCache.set(key, o);
+    }
+    if (!o) return null;
+    const g = t / CELL_LIFE + h0 - k;
+    return { lat: o.lat, lon: wrapLon(o.x + WX_DRIFT * t), r: o.r, s: o.s, k: smooth(0, 0.3, g) * (1 - smooth(0.8, 1, g)), top: o.top };
+  }
+  // What a cell makes of the weather d km from its middle: the tower, solid and raining; small clouds round it.
+  function under(o, d) {
+    if (d > 3 * o.r) return null;
+    const core = o.k * (1 - smooth(0.75 * o.r, 1.2 * o.r, d));
+    return { cover: Math.max(Math.min(1, 1.3 * core), 0.45 * o.k * (1 - smooth(1.4 * o.r, 3 * o.r, d))), rain: core * (0.35 + 0.65 * o.s), storm: o.s >= STORMY && core > 0.35 };
+  }
+  let cellKey = '';
+  function cellsFor(ctx) { // (made again when the weather they grow from is another)
+    const key = `${ctx.key || ''}|${FG.wxModel.mode}|${FG.wxModel.liveRev || 0}|${(ctx.storms || []).map((e) => `${e.lat},${e.lon},${e.km}`).join()}`;
+    if (key !== cellKey) { cellKey = key; cellCache.clear(); }
+  }
+  // All of them in a box { s, n, w, e } (degrees), none if it is too wide to see single ones.
+  function cells(box, t, ctx) {
+    cellsFor(ctx);
+    const out = [];
+    const j0 = Math.floor(Math.max(-64, box.s) / CELL), j1 = Math.floor(Math.min(64, box.n) / CELL);
+    if ((j1 - j0 + 1) * ((box.e - box.w) / CELL + 1) > 2400) return out;
+    for (let j = j0; j <= j1; j++) {
+      const st = lonStep(j);
+      for (let i = Math.floor((box.w - WX_DRIFT * t) / st); i <= Math.floor((box.e - WX_DRIFT * t) / st); i++) {
+        const c = cellIn(i, j, t, ctx);
+        if (c && c.k > 0.03) out.push(c);
+      }
+    }
+    return out;
+  }
+
+  function sample(lat, lon, t, ctx, lite, elevM = 0) {
+    cellsFor(ctx);
+    const B = base(lat, lon, t, ctx);
+    let { cover, rain } = B;
+    let storm = false;
+    // where the rain comes as showers it is broken cloud and mostly dry between them
+    const gap = B.cs * (0.4 + 0.6 * B.pot);
+    cover += (Math.min(cover, (0.22 + 0.36 * cover) * (0.45 + 1.1 * smooth(-1.5, 1.5, B.me))) - cover) * gap;
+    rain *= 1 - 0.92 * gap;
+    if (B.gate) {
+      const j0 = Math.floor(lat / CELL);
+      for (let j = j0 - 1; j <= j0 + 1; j++) {
+        const i0 = Math.floor(B.x / lonStep(j));
+        for (let i = i0 - 1; i <= i0 + 1; i++) {
+          const o = cellIn(i, j, t, ctx);
+          if (!o || o.k <= 0.03) continue;
+          const d = Math.hypot((lat - o.lat) * 111, wrapLon(lon - o.lon) * 111 * Math.cos(lat * DEG));
+          const w = under(o, d);
+          if (!w) continue;
+          cover = Math.max(cover, w.cover); rain = Math.max(rain, w.rain); storm = storm || w.storm;
+        }
+      }
     }
     if (lite) return { cover, rain, storm };
+    const { c, cc, lv, hour, doy, x, z, su, sv, tSys, pSys, cold, stormSys } = B;
+    const stormKm = B.ev > 0.2 ? B.ev : 0;
 
     // temperature: the climate's (or the real one) for the time of day, the fronts, the height of the ground
     let tempC, dewC, qnh, u, v, gustKt, visKm;
@@ -414,7 +529,7 @@
     } else if (gustKt < windKt + 8) gustKt = 0;
     const snow = rain > 0.15 && tempC <= 1;
     // fog on calm, humid mornings (radiation and sea fog); real fog codes when live
-    const nf = noise(x / 1.5, lat / 1.5, z * 2, 8);
+    const nf = clamp(0.5 + 1.3 * (0.5 * noise(x / 1.5, lat / 1.5, z * 2, 8) + 0.5 * noise(x / 0.35, lat / 0.3, z * 4, 14) - 0.5), 0, 1); // (in patches)
     let fog;
     if (lv) fog = (lv.code === 45 || lv.code === 48 || lv.vis < 1200) && rain < 0.15 && nf < 0.75;
     else {
@@ -481,7 +596,7 @@
   }
 
   FG.wxModel = {
-    mode: 'sim', WX_DRIFT, WX_MORPH, hash, noise, smooth, climate, systems, sample, aloft, prevailing,
+    mode: 'sim', WX_DRIFT, WX_MORPH, STORMY, hash, noise, smooth, climate, systems, cells, under, sample, aloft, prevailing,
     // live: { world, patch } grids (see above); null takes it off
     setLive(which, grid) { live[which] = grid; FG.wxModel.liveRev = (FG.wxModel.liveRev || 0) + 1; },
     get live() { return live; },

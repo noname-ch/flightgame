@@ -97,6 +97,11 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   per 10 min) and a texture noise drifting east by `G.WX_DRIFT`; or live (`FG.wxModel.mode = 'live'`, grids from
   Open-Meteo fetched by js/weather.js `liveTick`, `setLive`). The Rust app's src/weather.rs is the same model number
   for number: change both together and compare a few samples (its test `weather::tests::samples` prints them).
+  Local weather: `base()` is the wide weather with a mesoscale noise (~70 and ~25 km: patches of cloud, rain and fog);
+  single showers and storms are cells on a 0.55° grid (`FG.wxModel.cells(box, t, ctx)` → {lat, lon, r km, s strength,
+  k grown 0…1, top}, living 150 min; `s >= STORMY` is a thunderstorm), `under()` the weather below one; `sample` joins
+  both. `G.stormCells(box, t)` gives them to the drawing (2D lumps, view3d `putTower`, photo3d `towers()`): puffs never
+  make towers themselves. A weather picked in the photo mode varies too (`FG.photo`'s `at(lat, lon)`, its own cells).
   game.js wraps it: `weatherAt(lat, lon, t, lite, elevM)` (storm events with `weather: 'storm'` or a "Storm …"
   label, placed winds), `G.windAt(lat, lon, t, altFt)`, `G.airportWeather(code)`; `windFrom(lat, lon, day)` is the
   day's runway wind (the model's surface wind averaged over four times of the day, kept per day; `G.liveArrived()`

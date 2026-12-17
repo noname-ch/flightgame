@@ -23,7 +23,8 @@
   // Cloud puffs over a box { s, w, n, e } at game time t: one per cell where the weather has cloud there,
   // the cells sized so there are at most `max` of them (bigger, fewer puffs zoomed out). They drift with the
   // weather. Each { lat, lon, r (m), alt (m), shade (0 white … 1 dark), a (0 … 1), storm, v (look 0-2), rot }.
-  // `towers`: thunderstorms get two more puffs above (3D).
+  // `towers` (3D): without the showers and thunderstorms themselves, which the 3D view builds from G.stormCells; on
+  // the 2D map each is a big dark puff with its anvil.
   // `keep(lat, lon)`: only where it says so.
   function puffs(box, t, max, towers, keep) {
     const out = [];
@@ -54,9 +55,17 @@
         const shade = Math.min(1, wx.rain * 0.8 + (wx.storm ? 0.3 : 0));
         const p = { lat, lon, r, alt: 1100 + 1900 * k, shade, a: 0.45 + 0.55 * wx.cover, storm: wx.storm, v: Math.floor(h1 * 3) % 3, rot: k * 6.283 };
         out.push(p);
-        if (towers && wx.storm) {
-          out.push({ ...p, alt: 4200 + 800 * k, r: r * 0.8, shade: shade * 0.8 });
-          out.push({ ...p, alt: 7500 + 1200 * k, r: r * 0.65, shade: shade * 0.5, rot: p.rot + 2 });
+      }
+    }
+    if (!towers) {
+      for (const c of G.stormCells({ s, n, w: box.w, e: box.w + span }, t)) {
+        const lon = c.lon + 360 * Math.round((box.w + span / 2 - c.lon) / 360);
+        const p = { lat: c.lat, lon, r: c.r * 1700 * (0.5 + 0.5 * c.k), alt: 2000, shade: 0.35 + 0.65 * c.s, a: Math.min(1, 1.4 * c.k), storm: c.s >= FG.wxModel.STORMY, v: 1, rot: 0 };
+        if (p.storm) out.push({ ...p, lon: lon + c.r * 0.9 / (111 * Math.cos(c.lat * Math.PI / 180)), r: c.r * 3000 * c.k, a: 0.6 * c.k, shade: 0.1, v: 2 });
+        out.push(p);
+        for (let i = 0; i < 6; i++) { // (solid: lumps on lumps)
+          const b = i * 1.047 + c.lat * 9, q = p.r * 0.5 / 111320;
+          out.push({ ...p, lat: p.lat + q * Math.sin(b), lon: p.lon + q * Math.cos(b) / Math.cos(c.lat * Math.PI / 180), r: p.r * 0.7, shade: p.shade * (0.75 + 0.25 * (i % 2)), v: i % 3, rot: b });
         }
       }
     }

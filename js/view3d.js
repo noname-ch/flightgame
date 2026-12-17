@@ -2248,7 +2248,42 @@ function updateClouds(layer, map, globe, mpp, centerW, now) {
   const at = g.attributes;
   const P = at.position.array, S = at.size.array, H = at.shade.array, A = at.alpha.array, R = at.rot.array, Lt = at.lit.array, F = at.asp.array;
   const kmE = (lon) => (((lon - c.lng + 540) % 360) - 180) * 111.32 * cosLat, kmN = (lat) => (lat - c.lat) * 111.32;
+  // the showers and thunderstorms, each one solid tower
+  const dC = Math.min(end, 260) / 111.32;
+  const towers = halfKm > 900 ? [] : G.stormCells({ s: c.lat - dC, n: c.lat + dC, w: c.lng - dC / cosLat, e: c.lng + dC / cosLat }, t);
   let n = 0;
+  const put = (lat, lon, alt, size, half, shade, a, rot, lit) => { // one lump: its middle's height, half its width and height (m)
+    if (n >= CLOUD_MAX) return;
+    const gd = Math.hypot(kmE(lon) - camE, kmN(lat) - camN), dz = camUp - alt / 1000, d3 = Math.max(0.1, Math.hypot(gd, dz));
+    frameAt(lat, lon, alt * TERRAIN_EXAG, globe);
+    P[n * 3] = tmp.pos.x; P[n * 3 + 1] = tmp.pos.y; P[n * 3 + 2] = tmp.pos.z;
+    S[n] = size * 2.4; // (the blob fills about 85% of its sprite)
+    F[n] = Math.min(1, Math.hypot((half / size) * gd / d3, dz / d3)); // (an ellipsoid's outline from there)
+    H[n] = shade; A[n] = a; R[n] = rot; Lt[n] = lit;
+    n++;
+  };
+  // A shower or thunderstorm: rings of lumps on each other, dark at the base, and the anvil drawn out to the east.
+  const putTower = (o, under) => {
+    const lit = sp ? G.daylight(o.lat, o.lon, 0, sp) : 1, r = o.r * 1000 * (0.55 + 0.45 * o.k), base = 900;
+    const top = base + (o.top - base) * (0.25 + 0.75 * o.k), storm = o.s >= FG.wxModel.STORMY, a = Math.min(1, o.k * 2) * under;
+    const at2 = (e, no, alt, size, half, shade, rot) => put(o.lat + no / 111320, o.lon + e / (111320 * cosLat), alt, size, half, shade, a, rot, lit);
+    const body = storm ? 0.86 : 1, levels = Math.max(3, Math.round((top - base) * body / (r * 0.42)));
+    for (let l = 0; l < levels; l++) {
+      const h = (l + 0.4) / levels, w = r * (l ? 0.95 - 0.3 * h : 1) * (storm || h < 0.6 ? 1 : 0.8), alt = base + (top - base) * body * h;
+      const shade = Math.max(0.02, (0.75 * o.s + 0.1) * (1 - h * 2.2)), half = Math.max((top - base) * body / levels * 0.95, w * 0.35);
+      at2(0, 0, alt, w * 0.85, half, shade, l * 1.3);
+      for (let i = 0; i < 6; i++) {
+        const b = i * 1.047 + l * 0.61 + o.lat, j = 0.5 + 0.5 * Math.sin(i * 12.9 + l * 7.7 + o.lon * 31);
+        at2(Math.cos(b) * w * 0.62, Math.sin(b) * w * 0.62, alt + half * 0.5 * (j - 0.5), w * (0.4 + 0.2 * j), half * (0.75 + 0.35 * j), shade, b + j);
+      }
+    }
+    if (!storm || o.k < 0.45) return;
+    const spread = r * (0.75 + 0.75 * o.k), deep = (top - base) * 0.17;
+    for (let i = 18; i >= 0; i--) { // (thinner and higher towards its edge)
+      const b = i * 2.4, f = Math.sqrt(i / 18), q = f * spread, j = Math.sin(i * 7.3 + o.lat * 40);
+      at2(Math.cos(b) * q * 1.2 + spread * 0.4 * f, Math.sin(b) * q, top - deep * (0.95 - 0.3 * f + 0.12 * j), spread * (0.5 - 0.14 * f), deep * (1 - 0.45 * f), 0.03 + 0.06 * (1 - f), b);
+    }
+  };
   // (the far ones first: they are drawn in this order)
   for (let ring = rings.length - 1; ring >= 0; ring--) {
     const r1 = rings[ring], r0 = ring ? rings[ring - 1] : 0;
@@ -2259,15 +2294,16 @@ function updateClouds(layer, map, globe, mpp, centerW, now) {
       return !ring || (x - camE) * Math.sin(bearing) + (y - camN) * Math.cos(bearing) > 0; // (not those behind)
     };
     const list = FG.weather.puffs({ s: c.lat - dLat, n: c.lat + dLat, w: c.lng - dLon, e: c.lng + dLon }, t, ring ? 1300 : rings.length > 1 ? 900 : 1800, true, keep);
+    for (const o of towers) { const d = Math.hypot(kmE(o.lon), kmN(o.lat)); if (d >= r0 && d < r1) list.push({ lat: o.lat, lon: o.lon, cell: o }); }
     if (pitch > 0.7) list.sort((a, b) => Math.hypot(kmE(b.lon) - camE, kmN(b.lat) - camN) - Math.hypot(kmE(a.lon) - camE, kmN(a.lat) - camN));
     const lumps = halfKm > 900 ? 1 : list.length < 350 ? 8 : list.length < 800 ? 5 : 3;
     for (const p of list) {
       const x = kmE(p.lon), y = kmN(p.lat);
-      const gd = Math.hypot(x - camE, y - camN), dz = camUp - p.alt / 1000, d3 = Math.max(0.1, Math.hypot(gd, dz));
-      const under = dz > 0 && !ring ? thin : 1;
+      if (p.cell) { putTower(p.cell, camUp > 3 && !ring ? Math.max(0.5, thin) : 1); continue; }
+      const under = camUp * 1000 > p.alt && !ring ? thin : 1;
       const edge = rings.length > 1 ? Math.min(1, Math.max(0, (end - Math.hypot(x, y)) / (end * 0.2))) : 1;
       const lit = sp ? G.daylight(p.lat, p.lon, 0, sp) : 1;
-      for (let i = 0; i < lumps && n < CLOUD_MAX; i++, n++) {
+      for (let i = 0; i < lumps; i++) {
         // a few wide lumps at the bottom, smaller ones heaped on them
         const h1 = (Math.sin(p.rot * 91.7 + i * 12.9898) * 43758.5453) % 1, h2 = (Math.sin(p.rot * 47.3 + i * 78.233) * 24634.6345) % 1; // (-1 … 1)
         const low = i < Math.ceil(lumps * 0.6), one = lumps === 1;
@@ -2275,14 +2311,8 @@ function updateClouds(layer, map, globe, mpp, centerW, now) {
         const off = one ? 0 : p.r * (low ? 0.6 : 0.3), ang = i * 2.4 + p.rot;
         const high = Math.min(size, one ? 2500 : low ? 850 : 800); // (half its height, m: however wide, clouds are only so deep)
         const de = Math.cos(ang) * off * (0.6 + 0.4 * h1), dn = Math.sin(ang) * off * (0.6 + 0.4 * h1);
-        frameAt(p.lat + dn / 111320, p.lon + de / (111320 * cosLat), (p.alt + high * (low ? 0.55 : 1.45)) * TERRAIN_EXAG, globe);
-        P[n * 3] = tmp.pos.x; P[n * 3 + 1] = tmp.pos.y; P[n * 3 + 2] = tmp.pos.z;
-        S[n] = size * 2.4; // (the blob fills about 85% of its sprite)
-        F[n] = Math.min(1, Math.hypot((high / size) * gd / d3, dz / d3)); // (an ellipsoid's outline from there)
-        H[n] = Math.min(1, p.shade + (low && !one ? 0.1 : 0));
-        A[n] = Math.min(1, p.a * 0.85) * under * edge;
-        R[n] = p.rot + i * 1.7;
-        Lt[n] = lit;
+        put(p.lat + dn / 111320, p.lon + de / (111320 * cosLat), p.alt + high * (low ? 0.55 : 1.45), size, high,
+          Math.min(1, p.shade + (low && !one ? 0.1 : 0)), Math.min(1, p.a * 0.85) * under * edge, p.rot + i * 1.7, lit);
       }
     }
   }
@@ -2708,6 +2738,7 @@ const photoRenderer = photoLayer('fg-photo', {
   // (changes when a plane comes into view or its model has loaded)
   planesKey: () => [...Object.values(v.planes), ...(v.pilotE ? [v.pilotE] : [])].map((e) => (e.obj.visible ? `${e.obj.id}.${e.obj.children.length}.${e.obj.userData.liv ? e.obj.userData.liv.length : 0}` : '')).join(),
   weatherAt: (lat, lon) => G.weatherAt(lat, lon, G.state.time, true),
+  cells: (box) => G.stormCells(box, G.state.time),
   heightsAt: (pts, z) => (FG.flat ? FG.flat.heightsAt(pts, z) : heightsAt(pts, z)),
   // The plane the sharp shadows are for (and the focus, when it is the selected one): the selected plane if it shows,
   // else the nearest. { at: its middle in metres round the view centre, radius, above: metres over the ground, selected }

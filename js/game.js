@@ -479,7 +479,7 @@
   // layers draw thousands of these). elevM: the ground's height there (for the temperature).
   function weatherAt(lat, lon, t, lite, elevM = 0) {
     let w = WX.sample(lat, lon, t, ctxFor(), lite, elevM);
-    if (Game.photoWx) w = { ...w, ...Game.photoWx }; // (the weather picked in the photo mode, looks only)
+    if (Game.photoWx) w = { ...w, ...(Game.photoWx.at ? Game.photoWx.at(lat, lon) : Game.photoWx) }; // (the weather picked in the photo mode, looks only)
     if (lite) return w;
     const pw = placedWind(lat, lon);
     if (pw) {
@@ -490,6 +490,12 @@
       w.u = w.windKt * Math.sin(r); w.v = w.windKt * Math.cos(r);
     }
     return w;
+  }
+  // The showers and thunderstorms in a box { s, n, w, e } at game time t, each one big cloud (js/wxmodel.js cellIn):
+  // [{ lat, lon, r (km), s (strength, from WX.STORMY on with lightning), k (how grown, 0-1), top (m) }].
+  function stormCells(box, t) {
+    if (Game.photoWx) return Game.photoWx.cells || [];
+    return WX.cells(box, t, ctxFor());
   }
   // Wind at a height (ft above sea level): the surface wind near the ground, turning to the winds aloft and getting
   // stronger with height; the jet streams only blow up high (from FL150, all of it by FL330): with all of it from
@@ -2943,7 +2949,7 @@
     priceNew, fitsAirport, fitsReason, crewFor, factoryOf, onSale, dateOf,
     airportSize, baseSize, airportCategory, airportRunways, runwayLength, runwayTaxiways, runwayCover, roundLine,
     CLASSES, CLASS_ROOM, typeClass, standClassAt, maxClass, slotsFit, longestRunway, runwayNeed, attraction,
-    flightTrack, flightState, legTrack, brakeDecel, cruiseFt, perf, windFrom, weatherAt, windAt, WX_DRIFT, gateOf, standSpot, apronOf, taxiwaysOf, drawnTaxiways, expansionPreview, terminalPiece,
+    flightTrack, flightState, legTrack, brakeDecel, cruiseFt, perf, windFrom, weatherAt, stormCells, windAt, WX_DRIFT, gateOf, standSpot, apronOf, taxiwaysOf, drawnTaxiways, expansionPreview, terminalPiece,
     fmtMoney, fmtTime, fmtClock, fmtDuration, fmtLegDep, fmtDue,
     dayOfYear, utcOffset, utcOf, localTime, fmtLocal, fmtZone, sunPoint, sunAt, daylight, sunTimes,
     aheadOf, curfewOpen, curfewOpensAt, curfewHome, fmtAt,

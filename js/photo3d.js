@@ -26,7 +26,8 @@ export const QUALITY = {
 export const VOLUME_ZOOM = 7; // (further out the game's own clouds and globe)
 const NOISE_M = 7000;         // the cloud noise repeats after this many metres (its slow variation after 8 times that)
 const SHADOW_N = 1024;
-const WX_N = 48;
+const WX_N = 80;
+const CELLS = 10;             // the showers and thunderstorms drawn (the nearest)
 const HEIGHT_N = 160;
 
 // ---------- shaders ----------
@@ -82,6 +83,9 @@ uniform sampler3D uShape; uniform sampler3D uFine; uniform sampler2D uWx; unifor
 uniform vec2 uOrg;            // the view centre in metres from the anchor, modulo the noise's period
 uniform vec4 uWxAt;           // weather map: centre (local), half its size
 uniform vec4 uShAt;           // cloud shadow map: the same, at the clouds' base height
+uniform vec4 uCell[${CELLS}]; uniform vec4 uCellB[${CELLS}]; uniform int uCells; // showers and storms: where (local), radius, how grown; top, strength
+uniform float uCloudFar;      // how far clouds are drawn
+uniform float uFloor;         // where the clouds and the rain under the cells begin
 uniform float uBase; uniform float uThick; uniform float uTop; uniform float uDens; uniform float uSoft; uniform float uCirrus;
 uniform vec3 uL;              // towards the light (the sun, the moon at night)
 uniform vec4 uGap;            // the clouds part round a camera in them: where, how far (m; 0: not)
@@ -93,27 +97,51 @@ vec4 wxAt(vec2 xy) { return textureLod(uWx, (xy - uWxAt.xy) / uWxAt.z * 0.5 + 0.
 // Each cloud is a heap of its own: e says how far into one a place is, 0 at its edge … 1 in the middle of a big one,
 // and need() how far in it has to be at a height to be cloud still. So every cloud ends in a dome of its own height
 // (none is cut off by the layer's top), and cover is the part of the sky that really is covered.
-float need(float h, float storm) {
-  float heap = 1.35 * pow(h, 1.6), layer = 1.35 * pow(h, 5.0);
-  // (a storm: towers out of the biggest heaps, spreading under the tropopause)
-  float tower = 0.72 * smoothstep(0.0, 0.3, h) - 0.4 * smoothstep(0.68, 0.86, h) + 1.1 * smoothstep(0.88, 1.0, h);
-  return mix(mix(heap, layer, uSoft), tower, storm);
+float need(float h) { return mix(1.35 * pow(h, 1.6), 1.35 * pow(h, 5.0), uSoft); } // (heaps … a layer)
+// The showers and thunderstorms: each one solid tower, a thunderstorm's spreading into an anvil, drawn out downwind
+// (east), under the tropopause. How far into one a place is, as e; under it rain, the curtain falling from it.
+float towers(vec3 p, float alt, out float rain) {
+  float s = -9.0; rain = 0.0;
+  for (int i = 0; i < uCells; i++) {
+    vec4 c = uCell[i]; vec2 d = p.xy - c.xy;
+    float far = c.z * 4.5;
+    if (dot(d, d) > far * far) continue;
+    float k = c.w, big = uCellB[i].y, top = uBase + (uCellB[i].x - uBase) * (0.25 + 0.75 * k);
+    float h = (alt - uBase) / (top - uBase);
+    if (h >= 1.0) continue;
+    if (h <= 0.0) {
+      rain = max(rain, k * big * (1.0 - smoothstep(0.35, 0.85, length(d) / c.z)));
+      continue;
+    }
+    float anvil = smoothstep(0.5, 0.75, big) * smoothstep(0.5, 0.9, k) * pow(smoothstep(0.5, 0.93, h), 1.6);
+    d.x -= c.z * 1.2 * anvil;
+    float R = c.z * (0.55 + 0.45 * k) * (mix(1.0, 0.74, smoothstep(0.0, 0.5, h)) * mix(sqrt(max(0.0, 1.0 - pow(h, 4.0))), 1.0, anvil) + 1.5 * anvil);
+    // (never quite round)
+    R *= 1.0 + (textureLod(uShape, vec3((p.xy + uOrg) / 28000.0, 0.55 + 0.1 * h), 0.0).g - 0.47) * (0.9 + 1.5 * anvil);
+    s = max(s, min(1.0, (R - length(d)) / (c.z * 0.42)) - 1.5 * smoothstep(0.9, 1.0, h) - 0.4 * (1.0 - smoothstep(0.0, 0.03, h)));
+  }
+  return s;
 }
-float cloudD(vec3 p, float alt, int fine) { // fine: 0 the shapes only, 1 and 2 with their edges worn away
+float cloudD(vec3 p, float alt, int fine) { // fine: 0 the shapes only (to look for them), -1 as seen from far, 1 and 2 with their edges worn away
   vec4 w = wxAt(p.xy);
-  float h = (alt - uBase) / (uThick * (1.0 + 3.2 * w.b));
-  if (h <= 0.0 || h >= 1.0 || w.r < 0.02) return 0.0;
-  // where the heaps are: three sizes of noise, each turned (by whole numbers, so they still repeat with uOrg) so that
-  // no rows show; then spread evenly over 0 … 1
-  vec2 q = (p.xy + uOrg) / ${(NOISE_M * 8).toFixed(1)};
-  float big = textureLod(uShape, vec3(q, 0.37), 0.0).g, mid = textureLod(uShape, vec3(4.0 * q.x + 3.0 * q.y, 4.0 * q.y - 3.0 * q.x, 0.13), 0.0).g;
-  float small = textureLod(uShape, vec3(8.0 * q.x - 5.0 * q.y, 8.0 * q.y + 5.0 * q.x, 0.71), 0.0).g;
-  float u = 1.0 / (1.0 + exp(-16.0 * (big * 0.35 + mid * 0.75 + small * 0.3 - 0.67)));
-  float e = min(1.0, (u - 1.0 + w.r) / mix(0.42, 0.9, w.r));
-  e = max(e, 0.75 * smoothstep(0.86, 0.98, w.r)); // (a closed sky has no holes)
-  h -= 0.09 * small; // (the bases not all at one height)
-  if (h <= 0.0) return 0.0;
-  float s = e - need(h, w.b) - 0.4 * (1.0 - smoothstep(0.0, 0.08, h));
+  float h = (alt - uBase) / uThick, curtain, s = towers(p, alt, curtain);
+  if (h <= 0.0) {
+    if (curtain <= 0.0) return 0.0;
+    vec2 f = (p.xy + uOrg) / 875.0; // (streaks, falling a little aslant)
+    return curtain * 0.00045 * smoothstep(0.25, 0.75, textureLod(uFine, vec3(f.x * 0.5 + alt / 9000.0, f.y * 0.5, 0.4), 0.0).r);
+  }
+  if (h < 1.0 && w.r >= 0.02) {
+    // where the heaps are: three sizes of noise, each turned (by whole numbers, so they still repeat with uOrg) so that
+    // no rows show; then spread evenly over 0 … 1
+    vec2 q = (p.xy + uOrg) / ${(NOISE_M * 8).toFixed(1)};
+    float big = textureLod(uShape, vec3(q, 0.37), 0.0).g, mid = textureLod(uShape, vec3(4.0 * q.x + 3.0 * q.y, 4.0 * q.y - 3.0 * q.x, 0.13), 0.0).g;
+    float small = textureLod(uShape, vec3(8.0 * q.x - 5.0 * q.y, 8.0 * q.y + 5.0 * q.x, 0.71), 0.0).g;
+    float u = 1.0 / (1.0 + exp(-16.0 * (big * 0.35 + mid * 0.75 + small * 0.3 - 0.67)));
+    float e = min(1.0, (u - 1.0 + w.r) / mix(0.42, 0.9, w.r));
+    e = max(e, 0.75 * smoothstep(0.86, 0.98, w.r)); // (a closed sky has no holes)
+    float hb = h - 0.09 * small; // (the bases not all at one height)
+    if (hb > 0.0) s = max(s, e - need(hb) - 0.4 * (1.0 - smoothstep(0.0, 0.08, hb)));
+  }
   if (uGap.w > 1.0) s -= 1.6 * (1.0 - smoothstep(0.3, 1.0, distance(p, uGap.xyz) / uGap.w));
   if (s < -0.35) return 0.0;
   vec3 v = vec3(p.xy + uOrg, alt) / ${NOISE_M.toFixed(1)};
@@ -127,8 +155,8 @@ float cloudD(vec3 p, float alt, int fine) { // fine: 0 the shapes only, 1 and 2 
     f = sat((f - 0.24) / 0.46);
     f = mix(f, 1.0 - f, sat(1.0 - h * 8.0)); // (billows, wisps under the base)
     s -= (1.0 - f) * 0.2;
-  }
-  return sat(s / 0.14) * uDens * mix(0.55, 1.4, h) * (1.0 + 0.8 * w.g);
+  } else if (fine < 0) s -= 0.1; // (far away: what the detail takes off on average)
+  return sat(s / 0.14) * uDens * mix(0.55, 1.4, min(1.0, h)) * (1.0 + 0.8 * w.g);
 }
 // High ice clouds: one thin sheet, drawn out by the wind up there.
 float cirrusD(vec2 xy, float px) { // px: metres a pixel covers there
@@ -241,11 +269,11 @@ void volume(vec3 ro, vec3 rd, float tmax, bool sky, out vec3 L, out vec3 T) {
   float cosL = dot(rd, uL);
   // ---- clouds ----
   float t0 = 0.0, t1 = -1.0;
-  vec2 lo = cross2(a, b, c0 - uBase), hi = cross2(a, b, c0 - uTop);
-  if (c0 < uBase) { t0 = lo.y; t1 = hi.y; }
+  vec2 lo = cross2(a, b, c0 - uFloor), hi = cross2(a, b, c0 - uTop);
+  if (c0 < uFloor) { t0 = lo.y; t1 = hi.y; }
   else if (c0 < uTop) { t1 = hi.y; if (b < 0.0 && lo.x > 0.0) t1 = min(t1 > 0.0 ? t1 : 1e9, lo.x); }
   else if (b < 0.0 && hi.x > 0.0) { t0 = hi.x; t1 = lo.x > 0.0 ? lo.x : hi.y; }
-  t1 = min(t1, min(tmax, 170000.0));
+  t1 = min(t1, min(tmax, uCloudFar));
   vec3 C = vec3(0.0); float Tc = 1.0, tw = 0.0, w = 0.0;
   if (t0 >= 0.0 && t1 > t0) {
     // Steps growing with the distance. Through clear air they are long and only look for the clouds' shapes; where one
@@ -264,7 +292,7 @@ void volume(vec3 ro, vec3 rd, float tmax, bool sky, out vec3 L, out vec3 T) {
         inside = 7;
         continue;
       }
-      float d = cloudD(p, alt, t < 14000.0 ? 2 : t < 70000.0 ? 1 : 0) * (1.0 - smoothstep(120000.0, 170000.0, t));
+      float d = cloudD(p, alt, t < 14000.0 ? 2 : t * (0.8 + 0.4 * rnd(3.0)) < 70000.0 ? 1 : -1) * (1.0 - smoothstep(uCloudFar * 0.7, uCloudFar, t));
       float at = t;
       t += ds;
       if (d <= 1e-5) { inside--; continue; }
@@ -812,20 +840,18 @@ export function photoLayer(id, o) {
     if (key !== st.wxKey) {
       st.wxKey = key;
       const d = new Uint8Array(WX_N * WX_N * 4);
-      let top = 0;
       for (let j = 0, i = 0; j < WX_N; j++) {
         for (let k = 0; k < WX_N; k++, i += 4) {
-          let w = s.uniform;
-          if (!w) {
-            const [la, lo] = fromAnchor(r.x + ((k + 0.5) / WX_N * 2 - 1) * r.R, r.y + ((j + 0.5) / WX_N * 2 - 1) * r.R);
-            w = o.weatherAt(Math.max(-85, Math.min(85, la)), ((lo + 540) % 360) - 180);
-          }
-          const storm = w.storm === true ? 1 : w.storm || 0;
-          d[i] = Math.round(255 * Math.min(1, w.cover)); d[i + 1] = Math.round(255 * Math.min(1, w.rain || 0)); d[i + 2] = Math.round(255 * storm); d[i + 3] = 255;
-          top = Math.max(top, storm);
+          const [la, lo] = fromAnchor(r.x + ((k + 0.5) / WX_N * 2 - 1) * r.R, r.y + ((j + 0.5) / WX_N * 2 - 1) * r.R);
+          const w = o.weatherAt(Math.max(-85, Math.min(85, la)), ((lo + 540) % 360) - 180);
+          d[i] = Math.round(255 * Math.min(1, w.cover)); d[i + 1] = Math.round(255 * Math.min(1, w.rain || 0)); d[i + 2] = w.storm ? 255 : 0; d[i + 3] = 255;
         }
       }
-      st.storm = top;
+      // the showers and storms near by, the nearest ones
+      const [la0, lo0] = fromAnchor(at[0], at[1]), dLa = 1.9, dLo = 1.9 / Math.max(0.3, Math.cos(la0 * DEG));
+      st.cells = o.cells({ s: la0 - dLa, n: la0 + dLa, w: lo0 - dLo, e: lo0 + dLo }).map((c) => ({
+        x: ((((c.lon - st.anchor.lon) + 540) % 360) - 180) * 111320 * st.anchor.cos, y: (c.lat - st.anchor.lat) * 111320, r: c.r * 1000, k: c.k, top: c.top, s: c.s,
+      })).sort((a, b) => Math.hypot(a.x - at[0], a.y - at[1]) - Math.hypot(b.x - at[0], b.y - at[1])).slice(0, CELLS);
       if (!tex.wx) tex.wx = texture2d(WX_N, WX_N, gl.RGBA8, gl.LINEAR);
       gl.bindTexture(gl.TEXTURE_2D, tex.wx);
       gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, WX_N, WX_N, gl.RGBA, gl.UNSIGNED_BYTE, d);
@@ -982,12 +1008,16 @@ export function photoLayer(id, o) {
     const per = NOISE_M * 8;
     const mod = (x) => ((x % per) + per) % per;
     const q = QUALITY[s.quality] || QUALITY.high;
-    const top = s.base + s.thick * (1 + 3.2 * (st.storm || 0));
+    const cl = st.cells || [];
+    const top = cl.reduce((a, c) => Math.max(a, c.top), s.base + s.thick);
+    const cA = new Float32Array(CELLS * 4), cB = new Float32Array(CELLS * 4);
+    cl.forEach((c, i) => { cA.set([c.x - at[0], c.y - at[1], c.r, c.k], i * 4); cB.set([c.top, c.s, 0, 0], i * 4); });
     const gap = 1500 * (1 - Math.min(1, Math.max(s.base - st.camH, st.camH - top, 0) / 300));
     return {
       uShape: tex.shape, uFine: tex.fine, uWx: tex.wx, uTLut: tex.lut, uCloudSh: tex.cloudSh && tex.cloudSh.tex[0], uColor: tex.grab.tex[0], uDepth: tex.grab.depth,
       uHgt: tex.hgt, uPlaneSh: tex.plane, uVolL: tex.vol && tex.vol.tex[0], uVolT: tex.vol && tex.vol.tex[1],
       uOrg: [mod(at[0]), mod(at[1])], uWxAt: wx, uShAt: [0, 0, 1, 0],
+      'uCell[0]': cA, 'uCellB[0]': cB, uCells: cl.length, uCloudFar: Math.max(170000, st.camH * 2.8), uFloor: cl.length ? Math.min(s.base, -50) : s.base,
       uBase: s.base, uThick: s.thick, uTop: top, uDens: s.density * 0.03, uSoft: s.soft, uCirrus: s.cirrus, uGap: [...C.cam, gap],
       uL: lit.dir, uLz: Math.max(0.07, lit.dir[2]),
       uCam: C.cam, uD0: C.d0, uDx: C.dx, uDy: C.dy, uAB: C.ab, uZr: C.zr, uVP: C.vp, uPx: [1 / W, 1 / H], uSeed: 0,

@@ -81,6 +81,9 @@ storms in the newspaper show up as real storms. It is the whole world's weather 
   basins and seasons, move west, turn north-east and die over land or cold water. Winds follow the trades, the
   westerlies and the monsoon and turn round the lows; the jet streams blow up high (further south and stronger in
   winter). The same for everyone at the same game time.
+  The weather is **local**: cloud, rain and fog come in patches some 20–100 km across with clearer air between, and
+  a shower or thunderstorm is one solid tower (5–15 km across, small clouds round it, rain under it) that grows,
+  drifts and dies within a few hours; the next one stands tens of km away. A storm in the newspaper is several of them.
 - **📡 Live**: the real weather now from [Open-Meteo](https://open-meteo.com/) (clouds, rain, snow, thunderstorms,
   fog, temperature, wind, gusts, pressure and the winds at FL100 and FL340), a coarse grid of the world and a finer
   patch where you look. Game time ahead of now looks into the forecast.

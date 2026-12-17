@@ -24,7 +24,7 @@
     high: ['High ice', { cirrus: 0.8 }],
     sea: ['Sea of clouds', { cover: 0.94, base: 500, thick: 480, soft: 0.8 }],
     overcast: ['Overcast', { cover: 0.97, base: 1100, thick: 900, soft: 1, haze: 1.6 }],
-    storm: ['Thunderstorm', { cover: 0.82, base: 1200, thick: 2300, density: 1.4, storm: 0.8, rain: 0.35, haze: 2 }],
+    storm: ['Thunderstorm', { cover: 0.42, base: 1200, thick: 1500, density: 1.2, cirrus: 0.25, storm: 0.8, haze: 1.6 }],
     rain: ['Rain', { cover: 0.95, base: 1300, thick: 1800, soft: 0.6, rain: 0.7, haze: 3.5 }],
     snow: ['Snow', { cover: 0.96, base: 1300, thick: 1500, soft: 0.8, snow: 0.6, haze: 3 }],
     fog: ['Morning fog', { fog: 0.5, haze: 1.6, cirrus: 0.2 }],
@@ -77,7 +77,7 @@
     const own2 = own.weather !== 'game';
     const live = FG.ui.speed > 0 || (FG.mp && FG.mp.guest) ? G.state.time : '';
     const o = {
-      quality: s.quality, uniform: own2 ? { cover: w.cover, rain: Math.max(w.rain, w.snow * 0.5), storm: w.storm } : null, wxKey: own2 ? `own${ph.version}` : `game${live}`,
+      quality: s.quality, wxKey: own2 ? `own${ph.version}` : `game${live}`,
       cover: w.cover, base: Math.max(w.base, 150) + (own2 ? ground * 0.6 : ground * 0.4), thick: w.thick, density: w.density, soft: w.soft, cirrus: w.cirrus,
       haze: w.haze, fog: w.fog, fogZ: ground, rays: s.rays, shade: s.shade, rain: w.rain, snow: w.snow,
       glow: s.glow, aperture: own.aperture, focusAt: own.focusAt,
@@ -96,7 +96,7 @@
     if (again) {
       ph.version++;
       const sp = own.weather !== 'game' ? own.wx : null;
-      G.photoWx = sp ? { cover: sp.cover, rain: Math.max(sp.rain, sp.snow), storm: sp.storm > 0.3, fog: sp.fog > 0.3, snow: sp.snow > 0.05 } : null;
+      G.photoWx = sp ? { at: around(sp), cells: cellsOf(sp.storm) } : null;
       G.sunTime = sunTime();
       // (the map's own sky, lights and night follow a few times a second: some more frames for them)
       clearTimeout(ph.after);
@@ -152,6 +152,38 @@
   }
 
   // ---------- weather ----------
+  // The weather picked, as it is round the place where it was: so here, and as in real life other weather some 20 to
+  // 100 km away (more and less cloud, the rain in patches), and the storms single big clouds.
+  function around(w) {
+    const M = FG.wxModel, h = own.home || (own.home = { ...homeNow() }), sd = own.seed || 0;
+    const cells = cellsOf(w.storm), cos = Math.cos(h.lat * Math.PI / 180);
+    const amp = w.cover > 0.02 ? 0.42 - 0.14 * w.soft : 0, wet = Math.max(w.rain, w.snow);
+    return (lat, lon) => {
+      const x = (((lon - h.lon + 540) % 360) - 180) * 111.32 * cos, y = (lat - h.lat) * 111.32;
+      const far = M.smooth(6, 45, Math.hypot(x, y));
+      const me = (0.6 * M.noise((0.8 * x + 0.6 * y) / 62, (0.8 * y - 0.6 * x) / 62, sd + 0.5, 21) + 0.4 * M.noise((0.9 * x - 0.4 * y) / 24, (0.9 * y + 0.4 * x) / 24, sd + 0.5, 22) - 0.5) / 0.132;
+      let cover = Math.min(1, Math.max(0, w.cover + amp * me * far));
+      let rain = wet * (1 + far * (1.3 * M.smooth(-0.9, 0.9, me) - 1)), storm = false;
+      for (const o of cells) {
+        const u = M.under(o, Math.hypot((lat - o.lat) * 111, (((lon - o.lon + 540) % 360) - 180) * 111 * cos));
+        if (u) { cover = Math.max(cover, u.cover); rain = Math.max(rain, u.rain); storm = storm || u.storm; }
+      }
+      return { cover, rain: Math.min(1, rain), storm, fog: w.fog > 0.3 && me > -0.8 * far - 4 * (1 - far), snow: w.snow > 0.05 };
+    };
+  }
+  const homeNow = () => { const m = map(), c = m.getCenter(); return { lat: c.lat, lon: c.lng, dir: m.getBearing() }; };
+  // The storms picked: a big one ahead of the camera, the more the slider says the more others further away.
+  function cellsOf(storm) {
+    if (!(storm > 0.02)) return [];
+    const h = own.home || (own.home = homeNow()), hash = FG.wxModel.hash, sd = own.seed || 0;
+    const out = [];
+    for (let i = 0; i <= Math.round(storm * 6); i++) {
+      const r1 = hash(i, sd, 1, 51), r2 = hash(i, sd, 2, 51), s = i ? Math.max(0.35, storm * (0.5 + 0.55 * r1)) : 0.6 + 0.4 * storm;
+      const a = (h.dir + (i ? (i % 2 ? 1 : -1) * (24 + 32 * ((i - 1) >> 1)) + 12 * (r2 - 0.5) : 8 * (r2 - 0.5))) * Math.PI / 180, d = i ? 55 + 60 * r1 : 30;
+      out.push({ lat: h.lat + d * Math.cos(a) / 111.32, lon: h.lon + d * Math.sin(a) / (111.32 * Math.cos(h.lat * Math.PI / 180)), r: 4 + 8 * s * s, s, k: 1, top: 6000 + 6500 * s });
+    }
+    return out;
+  }
   function weatherNow() { // the game's own weather here, as the sliders show it
     const c = map().getCenter();
     const keep = G.photoWx;
@@ -159,7 +191,7 @@
     const w = G.weatherAt(c.lat, c.lng, G.state.time);
     G.photoWx = keep;
     const vis = w.visKm != null ? w.visKm : 30;
-    return { ...CLEAR, cover: w.cover, base: Math.round(Math.max(400, Math.min(2600, (w.baseFt || 4000) * 0.3048)) / 50) * 50, thick: w.storm ? 2200 : Math.round((700 + 1100 * w.cover + 600 * w.rain) / 50) * 50,
+    return { ...CLEAR, cover: w.cover, base: Math.round(Math.max(400, Math.min(2600, (w.baseFt || 4000) * 0.3048)) / 50) * 50, thick: w.storm ? 1500 : Math.round((700 + 1100 * w.cover + 600 * w.rain) / 50) * 50,
       soft: w.rain > 0.2 && !w.storm ? 0.6 : w.cover > 0.85 ? 0.7 : 0, cirrus: 0.2, storm: w.storm ? 0.8 : 0, haze: Math.min(6, Math.max(1, 14 / Math.max(2, vis))), fog: w.fog ? 0.5 : 0,
       rain: w.snow ? 0 : w.rain > 0.15 ? w.rain * 0.8 : 0, snow: w.snow ? Math.max(0.3, w.rain) * 0.8 : 0 };
   }
@@ -170,14 +202,16 @@
     if (!(w.cover > 0.05) || !Number.isFinite(h)) return w;
     if (w.base <= 500) {
       if (h > 350) { w.base = Math.max(200, Math.min(w.base, h - 150 - w.thick)); w.thick = Math.max(150, Math.min(w.thick, h - 150 - w.base)); }
-    } else if (h > w.base - 250 && h < w.base + w.thick * (1 + 3.2 * w.storm) + 100) {
+    } else if (h > w.base - 250 && h < w.base + w.thick + 100) {
       if (h < 2600) w.base = Math.ceil((h + 250) / 50) * 50;
-      else w.thick = Math.max(300, (h - 200 - w.base) / (1 + 3.2 * w.storm));
+      else w.thick = Math.max(300, h - 200 - w.base);
     }
     return w;
   }
   function setWeather(kind) {
     own.weather = kind;
+    own.home = homeNow(); // (round here; picked again, the surroundings are others)
+    own.seed = (own.seed || 0) + 1;
     own.wx = kind === 'game' ? weatherNow() : fit({ ...CLEAR, ...WEATHER[kind][1] });
     changed(true);
     render();
