@@ -24,7 +24,8 @@
   // the cells sized so there are at most `max` of them (bigger, fewer puffs zoomed out). They drift with the
   // weather. Each { lat, lon, r (m), alt (m), shade (0 white … 1 dark), a (0 … 1), storm, v (look 0-2), rot }.
   // `towers`: thunderstorms get two more puffs above (3D).
-  function puffs(box, t, max, towers) {
+  // `keep(lat, lon)`: only where it says so.
+  function puffs(box, t, max, towers, keep) {
     const out = [];
     if (!G.state) return out;
     const n = Math.min(85, box.n);
@@ -45,6 +46,7 @@
         const lat = (yi + h1) * size;
         if (lat > 85 || lat < -85) continue;
         const lon = (xi + hash(xi, yi, lv, 12)) * size + drift;
+        if (keep && !keep(lat, lon)) continue;
         const wx = G.weatherAt(lat, ((lon + 540) % 360) - 180, t, true);
         if (hash(xi, yi, lv, 13) > wx.cover * 1.1 - 0.06) continue;
         const k = hash(xi, yi, lv, 14);

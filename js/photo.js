@@ -22,9 +22,9 @@
     fair: ['Fair', { cover: 0.36, base: 1400, thick: 1100, cirrus: 0.2 }],
     broken: ['Broken', { cover: 0.58, base: 1300, thick: 1700, cirrus: 0.25 }],
     high: ['High ice', { cirrus: 0.8 }],
-    sea: ['Sea of clouds', { cover: 0.88, base: 500, thick: 480, soft: 0.8 }],
+    sea: ['Sea of clouds', { cover: 0.94, base: 500, thick: 480, soft: 0.8 }],
     overcast: ['Overcast', { cover: 0.97, base: 1100, thick: 900, soft: 1, haze: 1.6 }],
-    storm: ['Thunderstorm', { cover: 0.68, base: 1200, thick: 2300, density: 1.4, storm: 0.8, rain: 0.35, haze: 2 }],
+    storm: ['Thunderstorm', { cover: 0.82, base: 1200, thick: 2300, density: 1.4, storm: 0.8, rain: 0.35, haze: 2 }],
     rain: ['Rain', { cover: 0.95, base: 1300, thick: 1800, soft: 0.6, rain: 0.7, haze: 3.5 }],
     snow: ['Snow', { cover: 0.96, base: 1300, thick: 1500, soft: 0.8, snow: 0.6, haze: 3 }],
     fog: ['Morning fog', { fog: 0.5, haze: 1.6, cirrus: 0.2 }],
@@ -163,9 +163,22 @@
       soft: w.rain > 0.2 && !w.storm ? 0.6 : w.cover > 0.85 ? 0.7 : 0, cirrus: 0.2, storm: w.storm ? 0.8 : 0, haze: Math.min(6, Math.max(1, 14 / Math.max(2, vis))), fog: w.fog ? 0.5 : 0,
       rain: w.snow ? 0 : w.rain > 0.15 ? w.rain * 0.8 : 0, snow: w.snow ? Math.max(0.3, w.rain) * 0.8 : 0 };
   }
+  // A weather's low clouds moved so that the camera isn't in them: over a sea of clouds, else under them while it is
+  // low enough (over them otherwise).
+  function fit(w) {
+    const h = photo() && photo().st.camH - (ph.ground || 0) * 0.6; // (over where scene() puts the base from)
+    if (!(w.cover > 0.05) || !Number.isFinite(h)) return w;
+    if (w.base <= 500) {
+      if (h > 350) { w.base = Math.max(200, Math.min(w.base, h - 150 - w.thick)); w.thick = Math.max(150, Math.min(w.thick, h - 150 - w.base)); }
+    } else if (h > w.base - 250 && h < w.base + w.thick * (1 + 3.2 * w.storm) + 100) {
+      if (h < 2600) w.base = Math.ceil((h + 250) / 50) * 50;
+      else w.thick = Math.max(300, (h - 200 - w.base) / (1 + 3.2 * w.storm));
+    }
+    return w;
+  }
   function setWeather(kind) {
     own.weather = kind;
-    own.wx = kind === 'game' ? weatherNow() : { ...CLEAR, ...WEATHER[kind][1] };
+    own.wx = kind === 'game' ? weatherNow() : fit({ ...CLEAR, ...WEATHER[kind][1] });
     changed(true);
     render();
   }

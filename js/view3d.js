@@ -2161,11 +2161,13 @@ function updateTrackRing() {
 // One batch of sprites in the planes' layer: one draw call however many clouds there are. Each puff is a point
 // with its size in metres; the vertex shader turns that into pixels from how far it is (clip w) compared with the
 // view centre, so they shrink with distance. Puffs the camera is right in fade out (and save the GPU the fill).
-const CLOUD_MAX = 2600;
+// Each cloud is a heap of lumps, flattened as seen from where the camera is (`asp`: height to width); round the view
+// there are rings of ever bigger clouds out to the horizon, so the sky is full when one looks along it.
+const CLOUD_MAX = 7000;
 const CLOUD_VS = `
 uniform float uScale; uniform vec4 uClip; uniform float uClipOn; uniform float uMaxPx; uniform float uAlpha;
-attribute float size; attribute float shade; attribute float alpha; attribute float rot; attribute float lit;
-varying float vShade; varying float vAlpha; varying float vRot; varying float vLit;
+attribute float size; attribute float shade; attribute float alpha; attribute float rot; attribute float lit; attribute float asp;
+varying float vAsp; varying float vShade; varying float vAlpha; varying float vRot; varying float vLit;
 void main() {
   vec4 c = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
   gl_Position = c;
@@ -2173,19 +2175,22 @@ void main() {
   float a = alpha * uAlpha * clamp((uMaxPx - px) / (uMaxPx * 0.5), 0.0, 1.0);
   if (uClipOn > 0.5 && dot(uClip.xyz, position) + uClip.w < -0.002) a = 0.0; // behind the globe
   gl_PointSize = a > 0.0 ? px : 0.0;
-  vShade = shade; vAlpha = a; vRot = rot; vLit = lit;
+  vShade = shade; vAlpha = a; vRot = rot; vLit = lit; vAsp = asp;
 }`;
 const CLOUD_FS = `
 uniform sampler2D uTex;
-varying float vLit;
+varying float vLit; varying float vAsp;
 varying float vShade; varying float vAlpha; varying float vRot;
 void main() {
   vec2 q = gl_PointCoord - 0.5;
+  float up = clamp(0.5 - q.y / vAsp, 0.0, 1.0);
+  q.y /= vAsp;
+  if (dot(q, q) > 0.25) discard;
   float cs = cos(vRot), sn = sin(vRot);
   vec4 t = texture2D(uTex, vec2(cs * q.x - sn * q.y, sn * q.x + cs * q.y) + 0.5);
-  float a = t.a * vAlpha;
+  float a = smoothstep(0.1, 0.8, t.a) * vAlpha; // (firmer edges than the sprite's: heaps, not smoke)
   if (a < 0.01) discard;
-  vec3 col = mix(vec3(1.0), vec3(0.36, 0.4, 0.46), vShade) * (0.8 + 0.25 * (1.0 - gl_PointCoord.y)); // lit from above
+  vec3 col = mix(vec3(1.0), vec3(0.36, 0.4, 0.46), vShade) * (0.74 + 0.32 * up); // lit from above
   col *= mix(vec3(0.07, 0.09, 0.15), vec3(1.0), vLit); // (dark where it is night)
   gl_FragColor = vec4(col, a);
 }`;
@@ -2193,7 +2198,7 @@ function cloudPoints() {
   const g = new THREE.BufferGeometry();
   const attr = (n) => new THREE.BufferAttribute(new Float32Array(CLOUD_MAX * n), n).setUsage(THREE.DynamicDrawUsage);
   g.setAttribute('position', attr(3));
-  for (const a of ['size', 'shade', 'alpha', 'rot', 'lit']) g.setAttribute(a, attr(1));
+  for (const a of ['size', 'shade', 'alpha', 'rot', 'lit', 'asp']) g.setAttribute(a, attr(1));
   g.setDrawRange(0, 0);
   const tex = new THREE.CanvasTexture(FG.weather.sprite());
   const m = new THREE.ShaderMaterial({
@@ -2218,38 +2223,70 @@ function updateClouds(layer, map, globe, mpp, centerW, now) {
   u.uClipOn.value = v.clip ? 1 : 0;
   if (v.clip) u.uClip.value.set(v.clip[0], v.clip[1], v.clip[2], v.clip[3]);
   u.uMaxPx.value = 700 * (window.devicePixelRatio || 1);
-  // close to an airport the clouds thin out, so it stays in view
-  u.uAlpha.value = Math.max(0.3, Math.min(1, 1 - (map.getZoom() - 9) * 0.25));
+  u.uAlpha.value = 1;
   const c = map.getCenter();
+  const cosLat = Math.max(0.2, Math.cos(c.lat * DEG));
   const halfKm = Math.min(9000, (map.getCanvas().clientWidth * mpp / 1000) * 1.6);
-  const dLat = Math.min(85, halfKm / 111.32);
-  const dLon = Math.min(180, dLat / Math.max(0.2, Math.cos(c.lat * DEG)));
+  // where the camera is: km east and north of the view centre, and up
+  const pitch = map.getPitch() * DEG, bearing = map.getBearing() * DEG;
+  const distKm = ((map.transform && map.transform.cameraToCenterDistance) || map.getCanvas().clientHeight * 1.5) * mpp / 1000;
+  const camE = -Math.sin(bearing) * Math.sin(pitch) * distKm, camN = -Math.cos(bearing) * Math.sin(pitch) * distKm, camUp = Math.cos(pitch) * distKm;
   const t = G.state.time;
   const sp = nightOn() ? G.sunPoint(t) : null;
-  const key = `${c.lat.toFixed(2)},${c.lng.toFixed(2)},${dLat.toFixed(3)},${globe},${t},${!!sp},${photoOn() ? FG.photo.version : ''}`;
+  const key = `${c.lat.toFixed(2)},${c.lng.toFixed(2)},${halfKm.toPrecision(3)},${Math.round(pitch * 12)},${Math.round(bearing * 12)},${globe},${t},${!!sp},${photoOn() ? FG.photo.version : ''}`;
   if (key === v.cloudKey || now - (v.cloudAt || 0) < (photoOn() ? 50 : 250)) return;
   v.cloudKey = key;
   v.cloudAt = now;
-  const list = FG.weather.puffs({ s: c.lat - dLat, n: c.lat + dLat, w: c.lng - dLon, e: c.lng + dLon }, t, 1800, true);
+  // the rings: the view's own clouds, and looking along the sky more and more of them out to where it ends
+  const rings = [Math.max(9, halfKm)];
+  const far = pitch > 0.7 ? Math.min(420, 130 + 113 * Math.sqrt(Math.max(0, camUp))) : 0;
+  while (rings[rings.length - 1] < far * 0.8 && rings.length < 4) rings.push(Math.min(far, Math.max(60, rings[rings.length - 1] * 3)));
+  const end = rings[rings.length - 1];
+  // close to an airport the clouds between the camera and the ground thin out, so it stays in view
+  const thin = Math.max(0.3, Math.min(1, 1 - (map.getZoom() - 9) * 0.25));
   const g = pts.geometry;
-  const P = g.attributes.position.array;
-  const S = g.attributes.size.array;
-  const H = g.attributes.shade.array;
-  const A = g.attributes.alpha.array;
-  const R = g.attributes.rot.array;
-  const Lt = g.attributes.lit.array;
-  const n = Math.min(CLOUD_MAX, list.length);
-  for (let i = 0; i < n; i++) {
-    const p = list[i];
-    frameAt(p.lat, p.lon, p.alt * TERRAIN_EXAG, globe);
-    P[i * 3] = tmp.pos.x; P[i * 3 + 1] = tmp.pos.y; P[i * 3 + 2] = tmp.pos.z;
-    S[i] = p.r * 2.4; // (the blob fills about 85% of its sprite)
-    H[i] = p.shade;
-    A[i] = Math.min(1, p.a * 0.75);
-    R[i] = p.rot;
-    Lt[i] = sp ? G.daylight(p.lat, p.lon, 0, sp) : 1;
+  const at = g.attributes;
+  const P = at.position.array, S = at.size.array, H = at.shade.array, A = at.alpha.array, R = at.rot.array, Lt = at.lit.array, F = at.asp.array;
+  const kmE = (lon) => (((lon - c.lng + 540) % 360) - 180) * 111.32 * cosLat, kmN = (lat) => (lat - c.lat) * 111.32;
+  let n = 0;
+  // (the far ones first: they are drawn in this order)
+  for (let ring = rings.length - 1; ring >= 0; ring--) {
+    const r1 = rings[ring], r0 = ring ? rings[ring - 1] : 0;
+    const dLat = Math.min(85, r1 / 111.32), dLon = Math.min(180, dLat / cosLat);
+    const keep = rings.length < 2 ? null : (lat, lon) => {
+      const x = kmE(lon), y = kmN(lat), d = Math.hypot(x, y);
+      if (d < r0 || d > r1) return false;
+      return !ring || (x - camE) * Math.sin(bearing) + (y - camN) * Math.cos(bearing) > 0; // (not those behind)
+    };
+    const list = FG.weather.puffs({ s: c.lat - dLat, n: c.lat + dLat, w: c.lng - dLon, e: c.lng + dLon }, t, ring ? 1300 : rings.length > 1 ? 900 : 1800, true, keep);
+    if (pitch > 0.7) list.sort((a, b) => Math.hypot(kmE(b.lon) - camE, kmN(b.lat) - camN) - Math.hypot(kmE(a.lon) - camE, kmN(a.lat) - camN));
+    const lumps = halfKm > 900 ? 1 : list.length < 350 ? 8 : list.length < 800 ? 5 : 3;
+    for (const p of list) {
+      const x = kmE(p.lon), y = kmN(p.lat);
+      const gd = Math.hypot(x - camE, y - camN), dz = camUp - p.alt / 1000, d3 = Math.max(0.1, Math.hypot(gd, dz));
+      const under = dz > 0 && !ring ? thin : 1;
+      const edge = rings.length > 1 ? Math.min(1, Math.max(0, (end - Math.hypot(x, y)) / (end * 0.2))) : 1;
+      const lit = sp ? G.daylight(p.lat, p.lon, 0, sp) : 1;
+      for (let i = 0; i < lumps && n < CLOUD_MAX; i++, n++) {
+        // a few wide lumps at the bottom, smaller ones heaped on them
+        const h1 = (Math.sin(p.rot * 91.7 + i * 12.9898) * 43758.5453) % 1, h2 = (Math.sin(p.rot * 47.3 + i * 78.233) * 24634.6345) % 1; // (-1 … 1)
+        const low = i < Math.ceil(lumps * 0.6), one = lumps === 1;
+        const size = one ? p.r : p.r * (low ? 0.62 + 0.14 * h2 : 0.4 + 0.1 * h2);
+        const off = one ? 0 : p.r * (low ? 0.6 : 0.3), ang = i * 2.4 + p.rot;
+        const high = Math.min(size, one ? 2500 : low ? 850 : 800); // (half its height, m: however wide, clouds are only so deep)
+        const de = Math.cos(ang) * off * (0.6 + 0.4 * h1), dn = Math.sin(ang) * off * (0.6 + 0.4 * h1);
+        frameAt(p.lat + dn / 111320, p.lon + de / (111320 * cosLat), (p.alt + high * (low ? 0.55 : 1.45)) * TERRAIN_EXAG, globe);
+        P[n * 3] = tmp.pos.x; P[n * 3 + 1] = tmp.pos.y; P[n * 3 + 2] = tmp.pos.z;
+        S[n] = size * 2.4; // (the blob fills about 85% of its sprite)
+        F[n] = Math.min(1, Math.hypot((high / size) * gd / d3, dz / d3)); // (an ellipsoid's outline from there)
+        H[n] = Math.min(1, p.shade + (low && !one ? 0.1 : 0));
+        A[n] = Math.min(1, p.a * 0.85) * under * edge;
+        R[n] = p.rot + i * 1.7;
+        Lt[n] = lit;
+      }
+    }
   }
-  for (const a of ['position', 'size', 'shade', 'alpha', 'rot', 'lit']) g.attributes[a].needsUpdate = true;
+  for (const a of ['position', 'size', 'shade', 'alpha', 'rot', 'lit', 'asp']) g.attributes[a].needsUpdate = true;
   g.setDrawRange(0, n);
   FG.weather.n3d = n;
 }

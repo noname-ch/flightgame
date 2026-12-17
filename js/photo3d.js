@@ -84,43 +84,51 @@ uniform vec4 uWxAt;           // weather map: centre (local), half its size
 uniform vec4 uShAt;           // cloud shadow map: the same, at the clouds' base height
 uniform float uBase; uniform float uThick; uniform float uTop; uniform float uDens; uniform float uSoft; uniform float uCirrus;
 uniform vec3 uL;              // towards the light (the sun, the moon at night)
+uniform vec4 uGap;            // the clouds part round a camera in them: where, how far (m; 0: not)
 uniform float uLz;            // its height, never quite flat (for the shadows)
 const float K = ${CURVE.toExponential(8)};
 const float CIRRUS_M = 9200.0;
 float altOf(vec3 p) { return p.z + dot(p.xy, p.xy) * K; }
 vec4 wxAt(vec2 xy) { return textureLod(uWx, (xy - uWxAt.xy) / uWxAt.z * 0.5 + 0.5, 0.0); } // cover, rain, storm, -
+// Each cloud is a heap of its own: e says how far into one a place is, 0 at its edge … 1 in the middle of a big one,
+// and need() how far in it has to be at a height to be cloud still. So every cloud ends in a dome of its own height
+// (none is cut off by the layer's top), and cover is the part of the sky that really is covered.
+float need(float h, float storm) {
+  float heap = 1.35 * pow(h, 1.6), layer = 1.35 * pow(h, 5.0);
+  // (a storm: towers out of the biggest heaps, spreading under the tropopause)
+  float tower = 0.72 * smoothstep(0.0, 0.3, h) - 0.4 * smoothstep(0.68, 0.86, h) + 1.1 * smoothstep(0.88, 1.0, h);
+  return mix(mix(heap, layer, uSoft), tower, storm);
+}
 float cloudD(vec3 p, float alt, int fine) { // fine: 0 the shapes only, 1 and 2 with their edges worn away
   vec4 w = wxAt(p.xy);
   float h = (alt - uBase) / (uThick * (1.0 + 3.2 * w.b));
-  if (h <= 0.0 || h >= 1.0 || w.r < 0.01) return 0.0;
-  vec3 q = vec3(p.xy + uOrg, alt) / ${NOISE_M.toFixed(1)};
-  // (slowly varying: some parts of the sky fuller than others, and no pattern seen from high up)
-  float slow = textureLod(uShape, vec3(q.xy * 0.125, 0.37), 0.0).g;
-  float c = sat(w.r + (slow - 0.475) * 1.5 * (1.0 - w.r) * smoothstep(0.0, 0.25, w.r));
-  // (and bent by as slow a noise, or the noise's repeats lie in rows)
-  vec2 bend = vec2(textureLod(uShape, vec3(q.xy * 0.125 + 0.17, 0.13), 3.5).g, textureLod(uShape, vec3(q.yx * 0.125 + 0.31, 0.79), 3.5).g) - 0.475;
-  vec4 n = textureLod(uShape, vec3(q.xy + bend * 2.2, q.z), 0.0);
-  float body = remap(n.r, (n.g * 0.5 + n.b * 0.35 + n.a * 0.15) - 1.0, 1.0, 0.0, 1.0);
-  body = sat((body - 0.66) / 0.29); // (what the noise really spans)
-  // how full it must be here to be cloud: less and less of it further up (heaped tops), a layer cloud (uSoft) the
-  // same all through, a storm right up to its spreading top
-  float heap = 1.0 - smoothstep(0.12, 1.0, h), layer = 1.0 - smoothstep(0.6, 1.0, h);
-  float storm = 1.0 - smoothstep(0.9, 1.0, h) - 0.3 * smoothstep(0.1, 0.4, h) * (1.0 - smoothstep(0.6, 0.85, h));
-  float g = mix(mix(heap, layer, uSoft), storm, w.b);
-  float th = 1.0 - pow(c, 1.25) * 0.97;
-  th += (1.0 - th) * (1.0 - g) * mix(0.95, 0.75, c);
-  float d = (body - th) / max(0.12, 1.0 - th) * smoothstep(0.0, 0.07, h);
-  if (d <= 0.0) return 0.0;
-  d = sat(d * 1.25);
+  if (h <= 0.0 || h >= 1.0 || w.r < 0.02) return 0.0;
+  // where the heaps are: three sizes of noise, each turned (by whole numbers, so they still repeat with uOrg) so that
+  // no rows show; then spread evenly over 0 … 1
+  vec2 q = (p.xy + uOrg) / ${(NOISE_M * 8).toFixed(1)};
+  float big = textureLod(uShape, vec3(q, 0.37), 0.0).g, mid = textureLod(uShape, vec3(4.0 * q.x + 3.0 * q.y, 4.0 * q.y - 3.0 * q.x, 0.13), 0.0).g;
+  float small = textureLod(uShape, vec3(8.0 * q.x - 5.0 * q.y, 8.0 * q.y + 5.0 * q.x, 0.71), 0.0).g;
+  float u = 1.0 / (1.0 + exp(-16.0 * (big * 0.35 + mid * 0.75 + small * 0.3 - 0.67)));
+  float e = min(1.0, (u - 1.0 + w.r) / mix(0.42, 0.9, w.r));
+  e = max(e, 0.75 * smoothstep(0.86, 0.98, w.r)); // (a closed sky has no holes)
+  h -= 0.09 * small; // (the bases not all at one height)
+  if (h <= 0.0) return 0.0;
+  float s = e - need(h, w.b) - 0.4 * (1.0 - smoothstep(0.0, 0.08, h));
+  if (uGap.w > 1.0) s -= 1.6 * (1.0 - smoothstep(0.3, 1.0, distance(p, uGap.xyz) / uGap.w));
+  if (s < -0.35) return 0.0;
+  vec3 v = vec3(p.xy + uOrg, alt) / ${NOISE_M.toFixed(1)};
+  vec4 n = textureLod(uShape, v, 0.0);
+  s += (n.g * 0.45 + n.b * 0.35 + n.a * 0.2 - 0.46) * mix(1.15, 0.6, uSoft * smoothstep(0.86, 0.98, w.r)); // (billows, bulging out)
+  if (s <= 0.0) return 0.0;
   if (fine > 0) {
-    vec3 e = textureLod(uFine, q * 8.0, 0.0).rgb;
-    float f = e.r * 0.65 + e.g * 0.35;
-    if (fine > 1) f = f * 0.72 + textureLod(uFine, q * 29.0 + 0.37, 0.0).g * 0.28;
+    vec3 t = textureLod(uFine, v * 8.0, 0.0).rgb;
+    float f = t.r * 0.65 + t.g * 0.35;
+    if (fine > 1) f = f * 0.7 + textureLod(uFine, v * 29.0 + 0.37, 0.0).g * 0.3;
     f = sat((f - 0.24) / 0.46);
     f = mix(f, 1.0 - f, sat(1.0 - h * 8.0)); // (billows, wisps under the base)
-    d = sat((d - (1.0 - f) * 0.62 * (1.0 - d * 0.5)) * 1.3);
+    s -= (1.0 - f) * 0.2;
   }
-  return d * uDens * mix(0.5, 1.5, h) * (1.0 + 0.8 * w.g);
+  return sat(s / 0.14) * uDens * mix(0.55, 1.4, h) * (1.0 + 0.8 * w.g);
 }
 // High ice clouds: one thin sheet, drawn out by the wind up there.
 float cirrusD(vec2 xy, float px) { // px: metres a pixel covers there
@@ -266,9 +274,9 @@ void volume(vec3 ro, vec3 rd, float tmax, bool sky, out vec3 L, out vec3 T) {
       vec3 sun = uLCol * lightT(alt, dot(up, uL)) * (1.0 - 0.3 * cirrusD(p.xy, 2000.0));
       // light scattered many times over, as three ever softer copies (Wrenninge)
       float S = ph0 * exp(-tau) + 0.55 * ph1 * exp(-tau * 0.3) + 0.36 * ph2 * exp(-tau * 0.08);
-      S *= mix(1.0, 1.0 - exp(-tau * 2.0 - d * 60.0), 0.35 * sat(0.6 - cosL)); // (dark creases seen with the light behind)
+      S *= mix(1.0, 1.0 - exp(-tau * 2.0 - d * 60.0), 0.6 * sat(0.75 - cosL)); // (dark creases seen with the light behind)
       float h = sat((alt - uBase) / uThick);
-      vec3 amb = mix(uAmbLow * 0.75, uAmbTop, 0.25 + 0.75 * h) * mix(0.5, 1.0, exp(-d * 45.0));
+      vec3 amb = mix(uAmbLow * 0.75, uAmbTop, 0.25 + 0.75 * h) * mix(0.35, 1.0, exp(-d * 45.0)) * mix(0.55, 1.0, exp(-tau * 0.12));
       float dT = exp(-d * ds);
       vec3 s = sun * S * uCloudGain + amb;
       C += Tc * (1.0 - dT) * s;
@@ -975,15 +983,16 @@ export function photoLayer(id, o) {
     const mod = (x) => ((x % per) + per) % per;
     const q = QUALITY[s.quality] || QUALITY.high;
     const top = s.base + s.thick * (1 + 3.2 * (st.storm || 0));
+    const gap = 1500 * (1 - Math.min(1, Math.max(s.base - st.camH, st.camH - top, 0) / 300));
     return {
       uShape: tex.shape, uFine: tex.fine, uWx: tex.wx, uTLut: tex.lut, uCloudSh: tex.cloudSh && tex.cloudSh.tex[0], uColor: tex.grab.tex[0], uDepth: tex.grab.depth,
       uHgt: tex.hgt, uPlaneSh: tex.plane, uVolL: tex.vol && tex.vol.tex[0], uVolT: tex.vol && tex.vol.tex[1],
       uOrg: [mod(at[0]), mod(at[1])], uWxAt: wx, uShAt: [0, 0, 1, 0],
-      uBase: s.base, uThick: s.thick, uTop: top, uDens: s.density * 0.03, uSoft: s.soft, uCirrus: s.cirrus,
+      uBase: s.base, uThick: s.thick, uTop: top, uDens: s.density * 0.03, uSoft: s.soft, uCirrus: s.cirrus, uGap: [...C.cam, gap],
       uL: lit.dir, uLz: Math.max(0.07, lit.dir[2]),
       uCam: C.cam, uD0: C.d0, uDx: C.dx, uDy: C.dy, uAB: C.ab, uZr: C.zr, uVP: C.vp, uPx: [1 / W, 1 / H], uSeed: 0,
       uLCol: lit.lCol, uSunDir: lit.sun, uSunCol: lit.sunCol, uMoonDir: lit.moon, uMoonCol: lit.moonCol,
-      uAmbTop: lit.ambTop, uAmbLow: lit.ambLow, uNight: lit.night, uSkyGain: lit.skyGain, uGain: lit.gain, uCloudGain: 4.3,
+      uAmbTop: lit.ambTop, uAmbLow: lit.ambLow, uNight: lit.night, uSkyGain: lit.skyGain, uGain: lit.gain, uCloudGain: 3.7,
       uHaze: s.haze, uFog: s.fog * s.fog * 0.009, uFogZ: s.fogZ, uFogH: 90 + 160 * s.fog, uRays: s.rays, uStars: lit.stars,
       uSteps: q.steps, uLSteps: q.light, uASteps: q.air, uMSteps: 22,
       uHgtAt: hg || [0, 0, 1, 0], uHgtOn: hg && lit.dir[2] > 0 ? 1 : 0, uHgtMax: st.hMax || 0,
@@ -1003,7 +1012,7 @@ export function photoLayer(id, o) {
         gl.bindFramebuffer(gl.FRAMEBUFFER, tex.cloudSh.fbo);
         gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
       }
-      use(program('shadow', SHADOW_FS), u);
+      use(program('shadow', SHADOW_FS), { ...u, uGap: [0, 0, 0, 0] });
       draw(tex.cloudSh);
       gl.bindTexture(gl.TEXTURE_2D, tex.cloudSh.tex[0]);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -1063,6 +1072,7 @@ export function photoLayer(id, o) {
     const zr = gl.getParameter(gl.DEPTH_RANGE)[1] || 1;
     const C = camera(map, args);
     C.zr = zr;
+    st.camH = C.cam[2] + (C.cam[0] ** 2 + C.cam[1] ** 2) * CURVE;
     const hq = s.quality !== 'game' && C.cam[2] > -400 && map.getZoom() >= VOLUME_ZOOM;
     const q = QUALITY[s.quality] || QUALITY.high;
     st.hdr = hq;
@@ -1131,12 +1141,13 @@ export function photoLayer(id, o) {
       done = st.sample >= q.samples;
     }
     // ---- on the screen ----
+    const wet = st.camH > s.base + s.thick * 0.6 ? 0 : 1; // (over the clouds it doesn't rain)
     if (s.glow > 0) glow(tex.accum);
     const focus = s.aperture > 0 ? focusOf(s, C) : 1;
     use(program('final', FINAL_FS), {
       uTex: tex.accum.tex[0], uGlowTex: tex.glow[0] && tex.glow[0].tex[0], uGlow: s.glow, uHdr: hq ? 1 : 0, uDepth: tex.grab.depth, uColor: tex.grab.tex[0],
       uCam: C.cam, uD0: C.d0, uDx: C.dx, uDy: C.dy, uAB: C.ab, uZr: zr, uSeed: 0, uPx: [1 / W, 1 / H], uSize: [W, H],
-      uAperture: s.aperture * s.aperture * 1.6, uFocus: focus, uPit: 0, ...looks(s), uRain: s.rain, uSnow: s.snow,
+      uAperture: s.aperture * s.aperture * 1.6, uFocus: focus, uPit: 0, ...looks(s), uRain: s.rain * wet, uSnow: s.snow * wet,
       uDrop: lit ? mul(lit.ambTop.map((x, i) => 0.5 * x + 0.5 * lit.ambLow[i]), lit.gain * 1.5) : mul([0.75, 0.8, 0.88], 0.15 + 0.6 * o.light(C.center.lat, C.center.lng).light),
     });
     draw(null);
