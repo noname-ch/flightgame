@@ -21,9 +21,10 @@ bpy.ops.import_scene.gltf(filepath=src, loglevel=50)
 meshes = [o for o in bpy.data.objects if o.type == 'MESH']
 mat = lambda o: o.data.materials[0].name if o.data.materials else ''
 
-# Lufthansa's own paint, as separate decals and shells over the skin (the small orange panel by the first door fills a
-# hole in the skin: it stays, white)
-DROP = {'Lufthansa_Logo_2018.svg', 'Material.211', 'lufthansa-4-logo-black-and-white', 'images', 'Material.337'}
+# Lufthansa's own paint, as separate decals over the skin (the small orange panel by the first door fills a hole in
+# the skin: it stays, white). The dark blue round the tail (Material.337) is not a decal but the rear fuselage's own
+# skin, from behind the last door to the tail cone: it stays, white (taken out, the tail hung behind an open fuselage).
+DROP = {'Lufthansa_Logo_2018.svg', 'Material.211', 'lufthansa-4-logo-black-and-white', 'images'}
 for o in [o for o in meshes if mat(o) in DROP]:
     print('removing', o.name, mat(o))
     bpy.data.objects.remove(o, do_unlink=True)
@@ -43,7 +44,7 @@ COLOR = {
     'Material.015': 0.03,                 # spinner tip
     'Material.016': 0.55,                 # pylon fairing
 }
-PART = {'Material.340': 'fuselage', 'Window.005': 'windows', 'Door.004': 'doors', 'Material.339': 'cockpit_frames',
+PART = {'Material.340': 'fuselage', 'Material.337': 'rear_fuselage', 'Window.005': 'windows', 'Door.004': 'doors', 'Material.339': 'cockpit_frames',
     'Material.343': 'panel', 'Material.156': 'wing', 'Slats.001': 'slats', 'Sharklet.003': 'sharklets', 'Material.335': 'fin',
     'Material.055': 'tailplane', 'Material.007': 'pylons', 'Material.336': 'cowlings', 'Material.011': 'inlet_lips',
     'Material.012': 'cores', 'Material.013': 'inlets', 'Material.008': 'fan_rings', 'Material.010': 'nacelle_under',
