@@ -62,7 +62,7 @@ FG.data.plugs = {
 // (js/models3d.js growEngines).
 // A light model drawn instead of a heavy one where the picture is small (the 2D map's icons: js/icons3d.js) and on
 // phones, tablets and browsers without a graphics chip (js/models3d.js loadModel, weakDevice).
-FG.data.liteModels = { a20n: 'a320', 'a359-9': 'a359' };
+FG.data.liteModels = { a20n: 'a320' };
 
 FG.data.engineBox = {
   a320: { x: [0.135, 0.195], y: [0.06, 0.205], z: [-0.155, -0.09], at: [0.1645, 0.068, -0.092] },
