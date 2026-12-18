@@ -8,3 +8,7 @@ The most important rule: before every push, run the smoke test from the repo roo
 
 It needs Node 22+ and Chrome or Chromium, and takes about 2 minutes. Push only when it ends with
 `✓ smoke test passed`. If it fails, fix the errors it lists first. See "The smoke test" in CLAUDE.md.
+
+Hello Here is Eric.
+Please when you do the smoke test dont let my graphics card explode.
+thanks.
