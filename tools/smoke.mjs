@@ -861,7 +861,7 @@ try {
   if (big.err) errors.push(`A350-20000: ${big.err}`);
   else step(`A350-20000: ${big.msg}`);
 
-  step('787-9 and DC-10 exterior dimensions on their landing gear');
+  step('787-9, DC-10 and F-15 exterior dimensions on their landing gear');
   const airframeErrors = await evaluate(async () => {
     const { Box3, Vector3 } = await import('three');
     const { loadModel, modelSize } = await import('/js/models3d.js');
@@ -872,13 +872,15 @@ try {
     for (const [type, span, length, height, fans, tol] of [
       ['B787-9', 60.12, 62.81, 17.02, 2, exact],
       ['DC-10-10', 47.35, 55.5, 17.7, 3, sketch], ['DC-10-30', 50.40, 55.35, 17.55, 3, sketch],
+      ['F-15C', 13.05, 19.43, 5.63, 0, sketch],
     ]) {
       const model = await loadModel(type);
       const size = modelSize(type);
       const box = new Box3().setFromObject(model, true).getSize(new Vector3());
       const metres = [box.x * size.wide, box.y * size.len, box.z * size.wide];
       if (metres.some((v, i) => Math.abs(v - [span, length, height][i]) > tol[i])) failures.push(type + ' dimensions ' + metres.join(', '));
-      if (model.userData.props !== fans || [1, 2, 3, 4].some((k) => !model.userData.surfaces?.[k])) failures.push(type + ' missing fan or control surface');
+      // (the F-15 has no flaps the search finds, and its stabilators and rudders are named: FG.data.ownSurfaces)
+      if (model.userData.props !== fans || (type === 'F-15C' ? [1, 3, 4] : [1, 2, 3, 4]).some((k) => !model.userData.surfaces?.[k])) failures.push(type + ' missing fan or control surface');
       const centre = model.userData.oleo?.mains.some(([x]) => Math.abs(x) < 0.01);
       if (type === 'DC-10-30' && !centre) failures.push(type + ' missing center main gear');
       if (type === 'DC-10-10' && centre) failures.push(type + ' has the -30\'s center main gear');

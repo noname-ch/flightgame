@@ -1046,6 +1046,8 @@ function cutSleeves(meshes) {
 const STRIPS = 32;
 const SURF_CHORD = { 1: 0.27, 3: 0.32, 4: 0.32 }; // share of the chord that moves (wing, tailplane, fin)
 function markSurfaces(scene, m, file) {
+  const own = FG.data.ownSurfaces && FG.data.ownSurfaces[file];
+  if (own) ownSurfaces(scene, own);
   const meshes = [];
   scene.traverse((o) => { if (o.isMesh && o.geometry.attributes.position && !o.geometry.userData.livSurfaced) meshes.push(o); });
   if (meshes.length) findSurfaces(meshes, m, file);
@@ -1060,6 +1062,49 @@ function markSurfaces(scene, m, file) {
     if (o.isMesh && o.geometry.userData.livBreak && !scene.userData.breaks) scene.userData.breaks = o.geometry.userData.livBreak;
     if (o.isMesh) seen.add(o.geometry);
   });
+}
+// Control surfaces named in the model (FG.data.ownSurfaces), where findSurfaces' airliner tail would not fit (the
+// F-15's twin fins and all-moving tailplanes): `stabilators` (meshes that turn whole as elevators, about a pivot
+// `pivot` of the root chord behind its leading edge) and `fins` (each with a rudder: behind `rudder.chord` of the
+// fin's chord, from `rudder.from` to `rudder.to` of its height, cut out of it, turning about its own hinge: a rudder's
+// livSurf.z is the hinge's x, 0 on a fin on the centreline).
+function ownSurfaces(scene, own) {
+  const named = (names) => { const out = []; scene.traverse((o) => { if (o.isMesh && names.includes(o.name) && !o.geometry.userData.livSurfaced) out.push(o); }); return out; };
+  const mark = (o, at) => {
+    const pos = o.geometry.attributes.position, a = new Float32Array(pos.count * 4);
+    const c = o.geometry.userData.livSurfaces = { 1: 0, 2: 0, 3: 0, 4: 0 };
+    for (let i = 0; i < pos.count; i++) {
+      const h = at(pos.getX(i), pos.getY(i), pos.getZ(i));
+      if (!h) continue;
+      a.set(h, i * 4);
+      c[h[0]]++;
+    }
+    o.geometry.setAttribute('livSurf', new THREE.BufferAttribute(a, 4));
+    o.geometry.userData.livSurfaced = true;
+  };
+  for (const o of named(own.stabilators || [])) {
+    const pos = o.geometry.attributes.position;
+    const xs = [], zs = [];
+    for (let i = 0; i < pos.count; i++) { xs.push(Math.abs(pos.getX(i))); zs.push(pos.getZ(i)); }
+    const x0 = Math.min(...xs), x1 = Math.max(...xs);
+    let le = -Infinity, te = Infinity;
+    for (let i = 0; i < pos.count; i++) if (xs[i] < x0 + 0.15 * (x1 - x0)) { le = Math.max(le, pos.getY(i)); te = Math.min(te, pos.getY(i)); }
+    const hy = le - (own.pivot ?? 0.45) * (le - te), hz = zs.sort((a, b) => a - b)[zs.length >> 1];
+    mark(o, () => [3, hy, hz, 0]);
+  }
+  const r = own.rudder || { from: 0, to: 0.6, chord: 0.3 };
+  for (const o of named(own.fins || [])) {
+    o.geometry.computeBoundingBox();
+    const b = o.geometry.boundingBox, hx = (b.min.x + b.max.x) / 2;
+    const fin = edgeLines([o], () => true, (p) => p[2], b.min.z, b.max.z, 0.05, 0.95);
+    if (!fin) continue;
+    const z0 = b.min.z + r.from * (b.max.z - b.min.z), z1 = b.min.z + r.to * (b.max.z - b.min.z);
+    const hinge = (z) => fin.te(z) + r.chord * (fin.le(z) - fin.te(z));
+    cutAlong([o], () => true, (p) => p[1] - hinge(p[2]));
+    cutAlong([o], () => true, (p) => p[2] - z1);
+    if (r.from > 0) cutAlong([o], () => true, (p) => p[2] - z0);
+    mark(o, (x, y, z) => (z > z0 - 1e-6 && z < z1 + 1e-6 && y < hinge(z) + 1e-6 ? [4, hinge(z), hx, 0] : null));
+  }
 }
 function findSurfaces(meshes, m, file) {
   const hw = m.halfWidth, span = m.span;
@@ -1982,9 +2027,10 @@ if (livSurf.x > 0.5) {
     vNormal = normalize(normalMatrix * livN);
     #endif
   } else {
-    vec2 livR = vec2(transformed.y - livSurf.y, transformed.x);
+    // (about a vertical hinge at x = livSurf.z: 0 on a fin on the centreline, either fin's own on twin fins)
+    vec2 livR = vec2(transformed.y - livSurf.y, transformed.x - livSurf.z);
     vec2 livQ = vec2(livC * livR.x - livS * livR.y, livS * livR.x + livC * livR.y);
-    transformed.xy = vec2(livQ.y, livSurf.y + livQ.x);
+    transformed.xy = vec2(livSurf.z + livQ.y, livSurf.y + livQ.x);
   }
 }
 {
@@ -2131,6 +2177,7 @@ float livWindow(vec3 p) {
   return 1.0 - smoothstep(-0.5 * fw, 0.5 * fw, sd);
 }
 uniform vec3 livFlapSpan; // the flaps are between these |x|, in two parts split FLAP_BREAK of the way out
+uniform vec3 livOwn;      // x 1: the model's own paint (FG.data.ownPaint), y its roughness, z its metalness
 uniform vec3 livFinCap;   // the fin's tip in a colour of its own: above this z (99: none)
 uniform vec3 livFinCapColor;
 uniform vec4 livWingMark; // a mark on the winglets: its middle y, z, half size, kind (0 none, 1 cross)
@@ -2175,6 +2222,7 @@ float livTornB = max(vLivBody + livTearB(vLivPos), vLivBodyK - livTearB(vLivPos)
 if (livTornB > 0.0) discard;
 {
   vec3 own = diffuseColor.rgb;
+  vec3 ownPaint = own;   // (the model's texture as it is: FG.data.ownPaint)
   float lum = dot(own, vec3(0.2126, 0.7152, 0.0722));
   float sat = max(own.r, max(own.g, own.b)) - min(own.r, min(own.g, own.b));
   // dark, colourless parts of the model's own texture stay: windows, tyres, engine intakes
@@ -2391,6 +2439,8 @@ if (livTornB > 0.0) discard;
   diffuseColor.rgb = mix(paint, own, detail);
   // (what stays of the model's own: window glass and dark details, glossy; inside the engines as set above)
   if (vLivPart < 4.5 || vLivPart > 5.5) { livRough = mix(livRough, 0.08, detail); livMetal = mix(livMetal, 0.0, detail); }
+  // a model in its own paint (a fighter's camouflage and markings): its texture, matte, instead of all the livery above
+  if (livOwn.x > 0.5) { diffuseColor.rgb = ownPaint; livRough = livOwn.y; livMetal = livOwn.z; }
   // along a tear: bare torn metal and soot, the inside of the wing dark
   float livEdge = 1.0 - smoothstep(0.0, 0.03 * livSpan, -max(livTorn, livTornB));
   if (livEdge > 0.0) diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(0.05, 0.045, 0.04), vec3(0.42, 0.42, 0.4), step(0.6, fract(vLivPos.z * 300.0 / livSpan + vLivPos.y * 40.0 / livSpan))), livEdge);
@@ -2580,6 +2630,7 @@ export function paintLivery(scene, file, extra, stretch = 1, livery = FG.livery(
   markEngines(scene, m.halfWidth, file);
   markSurfaces(scene, m, file);
   const prop = FG.data.props && FG.data.props[file];   // its propellers, if it has any
+  const own = FG.data.ownPaint && FG.data.ownPaint[file];   // drawn in its own paint, not the livery's
   const belly = livery.belly;
   const color = (c) => new THREE.Color(c);
   const glass = DARK_GLASS[file];
@@ -2699,6 +2750,7 @@ export function paintLivery(scene, file, extra, stretch = 1, livery = FG.livery(
     livBreak: { value: new THREE.Vector4(...(scene.userData.breaks || [9, -9, 0, 0]).slice(0, 4)) },
     livBreak2: { value: new THREE.Vector2(...(scene.userData.breaks || [0, 0, 0, 0, 9, -9]).slice(4, 6)) },
     livSpan: { value: m.span },
+    livOwn: { value: own ? new THREE.Vector3(1, own.rough ?? 0.6, own.metal ?? 0) : new THREE.Vector3() },
     livFlapSpan: { value: new THREE.Vector3(1.25 * m.halfWidth, FLAP_END * m.span, 1.25 * m.halfWidth + FLAP_BREAK * (FLAP_END * m.span - 1.25 * m.halfWidth)) },
   };
   // (kept for the Rust app's model export, tools/export_models.mjs in lianhirter-arch/flightgame-rust: the uniforms the models are painted with)

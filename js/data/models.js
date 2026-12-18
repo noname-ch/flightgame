@@ -18,6 +18,8 @@ FG.data.models = {
   'JU52': 'ju52', 'DC-3': 'dc3', 'CONCORDE': 'concorde',
   // flown by hand only (Fly it yourself, flightgame-fly), not an airline type: the Global 7500 is drawn as its Bombardier relative
   'GLOBAL7500': 'crj700',
+  // ... and a fighter in its own US Air Force paint (FG.data.ownPaint)
+  'F-15C': 'f15',
   // story-mode types: none has its own model yet, each borrows a relative's
   'DC-4': 'dc3', 'CV-340': 'dc3', 'DC-6B': 'dc3', 'L-1049G': 'dc3', 'DC-7C': 'dc3', 'VC-700': 'saab2000',
   'BRIT-310': 'saab2000', 'L-188': 'saab2000', 'IL-18': 'saab2000', 'TU-114': 'saab2000', 'HS748': 'saab340',
@@ -45,6 +47,7 @@ FG.data.modelSize = {
   a332: [58.36, 5.6], a333: [63.05, 5.6], a343: [63.69, 5.64], a346: [77.12, 5.6], a359: [66.8, 6.1], 'a359-9': [66.8, 6.09], a380: [72.72, 8.4],
   b788: [56.68, 5.9], b789: [65.9, 5.9], 'b789-9': [62.81, 5.9], b772: [64.43, 6.2], b773: [74.38, 6.2], b744: [70.94, 6.5], b748: [76.55, 6.5],
   dc1010: [55.5, 6.0], dc1030: [55.35, 6.0], ju52: [19.01, 2.2], dc3: [19.68, 2.4], concorde: [61.77, 3.3],
+  f15: [19.43, 3.0],
 };
 
 // Where a model's fuselage is lengthened for a longer type (FG.data.looks `plugs`, js/models3d.js reshape), in model
@@ -69,6 +72,14 @@ FG.data.engineBox = {
 };
 
 // File name of a type's hangar picture and map icon: 'B737-8' -> 'b737-8'.
+// Models drawn in their own paint, not in a livery (js/livery.js): their textures' colours and markings stay; they
+// still get the finish, the light, moving surfaces and damage. (A fighter in an airline's colours made no sense.)
+FG.data.ownPaint = { f15: { rough: 0.62, metal: 0.08 } };
+// Control surfaces named in a model's meshes (js/livery.js ownSurfaces), where the usual search for an airliner's tail
+// would not find them: the F-15's all-moving tailplanes and the rudders in the lower rear of its twin fins.
+FG.data.ownSurfaces = { f15: { stabilators: ['Ellipse04', 'Ellipse08'], pivot: 0.45, fins: ['Ellipse03', 'Ellipse07'], rudder: { from: 0.02, to: 0.55, chord: 0.3 } } };
+// Engine nozzles named in a model, where js/view3d.js lights the afterburners (reheat): the F-15's two in its tail.
+FG.data.nozzles = { f15: ['Cylinder02', 'Cylinder46'] };
 FG.data.typeSlug = (type) => type.toLowerCase().replace(/[^a-z0-9]+/g, '-');
 
 // Frame of the hangar pictures, in aircraft lengths: width, height, and how far the lowest point of the
@@ -130,6 +141,9 @@ FG.data.gear = {
   dc1010: { main: 'wing', track: 0.873, wheels: '2x2', tyre: 1.27, noseTyre: 0.98, nose: 0.154, mainAt: 0.543, tilt: -6 },
   dc1030: { main: 'wing', track: 0.873, wheels: '2x2', tyre: 1.27, noseTyre: 0.98, nose: 0.154, mainAt: 0.543,
     body: { track: 0, wheels: '1x2', aft: 0.019 }, tilt: -6 },
+  // (where the Sketchfab F-15 had its own gear, models/README.md: main legs from the fuselage sides, the belly
+  // `clear` metres above the ground, the doors in its grey)
+  f15: { main: 'body', track: 1.081, wheels: '1x1', noseWheels: '1x1', tyre: 0.86, noseTyre: 0.56, nose: 0.3368, mainAt: 0.6083, clear: 1.357, door: 0x8f9aa6 },
   dc3: { main: 'nacelle', wheels: '1x1', tyre: 1.15, tail: true, leg: 1.5 },
   concorde: { main: 'wing', track: 1.33, wheels: '2x2', tyre: 1.2, nose: 0.24 },
   // types with other gear than the model they borrow: the later propliners drawn with the DC-3 had a nose wheel

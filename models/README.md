@@ -37,6 +37,16 @@ taken out of the textures (only windows, intakes and fans stay dark).
 | `dc1010.glb` | DC-10-10 | Its own wing (47.7 m span at the DC-10-10's 55.5 m). |
 | `dc1030.glb` | DC-10-30 | Outer wings lengthened along their sweep to the -30's 50.40 m span at 55.35 m ([EASA type certificate](https://www.easa.europa.eu/en/downloads/7242/en)); the centre main gear comes from `js/data/models.js`. |
 
+The F-15 model comes from [F15](https://sketchfab.com/3d-models/f15-41f899ab2bef4cc3a1a40929569d5f96) by
+[manilov.ap](https://sketchfab.com/manilov.ap) on Sketchfab, licensed under
+**[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)** (Creative Commons Attribution). `tools/convert_f15.py`
+(Blender) changed it: turned and scaled like the others, its landing gear taken out (the game builds its own), faces
+turned outwards, parts merged by material. It keeps its own paint (`FG.data.ownPaint`), the pilot included.
+
+| File | Aircraft | Changes |
+|---|---|---|
+| `f15.glb` | F-15C (flown by hand only, not an airline type) | Gear where the model had its own (`js/data/models.js`), its stabilators and twin rudders named there (`FG.data.ownSurfaces`), afterburners at its nozzles (`FG.data.nozzles`). |
+
 Six more models come from [FlightGear](https://www.flightgear.org/) aircraft (mirrored at
 [github.com/FGMEMBERS](https://github.com/FGMEMBERS)), also **GPLv2**:
 

@@ -239,7 +239,8 @@ function planeModel(type, livery = FG.livery(), reg = null) {
     g.userData.oleo = scene.userData.oleo;   // (the shock absorbers' strokes, metres: oleo())
     const lights = navLights(type, model);
     g.userData.nav = lights.material.uniforms;
-    if (REHEAT.has(type) && scene.userData.revEngines && scene.userData.revEngines.length) g.userData.reheat = reheatFlames(model, scene.userData.revEngines, size);
+    const nozzles = nozzlesOf(model, size.file) || (REHEAT.has(type) && scene.userData.revEngines);
+    if (nozzles && nozzles.length) g.userData.reheat = reheatFlames(model, nozzles, size);
     // its propeller discs (js/models3d.js propDiscs), with a material of its own to fade them in
     const discs = model.getObjectByName('propDiscs');
     if (discs) {
@@ -1654,7 +1655,7 @@ function smokeTick(e, dt) {
 // day. Hand-flown: each engine at full thrust with the levers at the take-off detent (pose.pilot.reheat, one per
 // engine, left outer first); the airline's: on the take-off roll and climb-out below 1500 ft, and from FL280 to
 // FL430 on the way up (the transonic acceleration).
-const REHEAT = new Set(['CONCORDE']);
+const REHEAT = new Set(['CONCORDE']);   // (and every model with FG.data.nozzles: the F-15's afterburners)
 const FLAME_VS = `
 varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main() {
@@ -1687,6 +1688,22 @@ void main() {
   if (a < 0.003) discard;
   gl_FragColor = vec4(col, a);
 }`;
+// A fighter's afterburners come out of the nozzles named in its model (FG.data.nozzles: the F-15's engines are inside
+// its fuselage, so markEngines finds none): each one's middle, radius and length, in model units.
+function nozzlesOf(model, file) {
+  const names = FG.data.nozzles && FG.data.nozzles[file];
+  if (!names) return null;
+  const out = [];
+  for (const name of names) {
+    const m = model.getObjectByName(name);
+    if (!m || !m.geometry) continue;
+    m.geometry.computeBoundingBox();
+    const b = m.geometry.boundingBox;
+    out.push({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2, z: (b.min.z + b.max.z) / 2,
+      r: (b.max.x - b.min.x + b.max.z - b.min.z) / 4, len: b.max.y - b.min.y });
+  }
+  return out;
+}
 function reheatFlames(model, nozzles, size) {
   const time = { value: 0 }, light = { value: 1 };
   const list = [...nozzles].sort((a, b) => a.x - b.x); // (left outer first: engine 1)

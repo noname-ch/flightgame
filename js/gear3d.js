@@ -94,8 +94,9 @@ function layout(scene, gear, unit, len) {
   }
   // The ground: below the lowest point of the model by the usual clearance (in metres). A tail-wheel
   // aircraft stands on legs of `leg` metres below its nacelles and sits nose up on its tail wheel: `sit`
-  // (radians) is how far, and the ground under the tail is that much higher.
-  const ground = spec.tail && low ? low.z - spec.leg / unit : box.min.z - Math.max(0.45, 0.012 * len) / unit;
+  // (radians) is how far, and the ground under the tail is that much higher. `clear`: the model's lowest point is
+  // that many metres above the ground (a fighter stands high on its legs).
+  const ground = spec.tail && low ? low.z - spec.leg / unit : box.min.z - (spec.clear ?? Math.max(0.45, 0.012 * len)) / unit;
   // Where a leg is fixed: the underside above it (on the fuselage side for 'body' legs).
   const under = (x, y) => {
     const p = hit(scene, new THREE.Vector3(x, y, -2), up);
@@ -112,7 +113,7 @@ function layout(scene, gear, unit, len) {
     const floor = top - 0.35 / unit - d;   // the tail wheel's lowest point, on a short leg
     sit = Math.atan2(floor - ground, mainY - y);
     legs.push({ kind: 'tail', x: 0, y, top, at: 0, side: 0, tyre: d, wheels: '1x1', ground: floor });
-  } else legs.push({ kind: 'nose', x: 0, y: noseY, top: under(0, noseY), at: 0, side: 0, tyre: spec.noseTyre ? spec.noseTyre / unit : tyre * 0.68, wheels: '1x2' });
+  } else legs.push({ kind: 'nose', x: 0, y: noseY, top: under(0, noseY), at: 0, side: 0, tyre: spec.noseTyre ? spec.noseTyre / unit : tyre * 0.68, wheels: spec.noseWheels || '1x2' });
   for (const s of [-1, 1]) {
     const x = s * track;
     // 'body' legs are fixed in the fairing (pannier) on the fuselage side and hang straight down from its
@@ -142,6 +143,8 @@ const PAINT = {
   dark: 0x2a2c30,    // brakes, hoses, the open gear bays
   door: 0xeceef1,    // gear doors, painted like the fuselage underside
 };
+// (the doors in the model's underside colour where it is not white: FG.data.gear `door`; set while a gear is built)
+let doorPaint = PAINT.door;
 const tint = new THREE.Color();
 function paint(g, hex) {
   tint.setHex(hex);
@@ -313,7 +316,7 @@ function leg(l, ground, stretch, mats, out) {
     const c = at(0.7).z;
     const pos = d.attributes.position;
     for (let i = 0; i < pos.count; i++) if (pos.getZ(i) < c) pos.setY(i, pos.getY(i) * 0.65);
-    parts.push(paint(d, PAINT.door));
+    parts.push(paint(d, doorPaint));
   }
   // as one mesh in a group fixed where the leg is: moved there, squashed along y
   const fit = new THREE.Matrix4().makeTranslation(0, l.y, 0).multiply(new THREE.Matrix4().makeScale(1, 1 / stretch, 1));
@@ -376,7 +379,7 @@ function leg(l, ground, stretch, mats, out) {
     for (const s of [-1, 1]) for (const [from, to, transit] of [[-0.15, 0.5, true], [-0.5, -0.15, false]]) {
       const door = new THREE.Group();
       const y = (from + to) / 2 * long, length = (to - from) * long - r * 0.04;
-      door.add(new THREE.Mesh(paint(box(V(0, y, -r * 0.55), r * 0.03, length, r * 1.1), PAINT.door).applyMatrix4(new THREE.Matrix4().makeScale(1, 1 / stretch, 1)), mats.body));
+      door.add(new THREE.Mesh(paint(box(V(0, y, -r * 0.55), r * 0.03, length, r * 1.1), doorPaint).applyMatrix4(new THREE.Matrix4().makeScale(1, 1 / stretch, 1)), mats.body));
       door.position.set(l.x + s * half, l.y + r * 0.2 / stretch, head.z);
       door.rotation.y = -s * 0.12;   // (open: tilted out a little)
       door.userData = { door: true, open: -s * 0.12, shut: s * Math.PI / 2, transit };
@@ -398,7 +401,9 @@ export function addGear(scene, raw, file, size, patchFacing, type) {
     const group = new THREE.Group();
     group.name = 'gear';
     const parts = [];
+    doorPaint = FG.data.gear[gear].door ?? PAINT.door;
     for (const l of lay.legs) leg(l, lay.ground, size.stretch, mats, parts);
+    doorPaint = PAINT.door;
     group.add(...parts);
     built[key] = group;
   }
