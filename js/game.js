@@ -464,12 +464,13 @@
   }
   // What the weather model needs from the game (js/wxmodel.js sample's ctx), kept in one object.
   const wxCtx = {
-    doy: (t) => dayOfYear(t), utc: (t) => utcOf(t), storms: [], key: '', now: 0, nowMs: 0,
+    doy: (t) => dayOfYear(t), utc: (t) => utcOf(t), storms: [], areas: [], key: '', now: 0, nowMs: 0,
   };
   function ctxFor() {
     const s = Game.state;
     wxCtx.storms = stormsNow();
     wxCtx.key = s && s.story ? String(s.story.start) : '';
+    wxCtx.areas = (s && s.wxAreas) || [];
     if (s && (s.time !== wxCtx.now || !wxCtx.nowMs)) { wxCtx.now = s.time; wxCtx.nowMs = Date.now(); }
     return wxCtx;
   }
@@ -3015,6 +3016,7 @@
         fees: {},     // code -> landing and passenger fees paid there this week (for dividends)
         rep: { flown: 0, onTime: 0, late: 0, crashes: [], incidents: [] }, // what the reputation is made of
         winds: [],    // winds placed with the developer tools
+        wxAreas: [],  // weather set by hand (the Weather window, F4; js/wxmodel.js areaAt)
         slotBuys: {}, // code -> { holder id -> slots bought from it }
         offers: {},   // 'code|holder' -> time a slot offer was turned down (no new one for a day)
         gameOver: false,
@@ -3253,7 +3255,9 @@
       if (!s.slotBuys) s.slotBuys = {};
       if (!s.offers) s.offers = {};
       if (!s.winds) s.winds = [];
+      if (!s.wxAreas) s.wxAreas = [];
       windRev++;
+      dayWind.clear();
       for (const code of Object.keys(s.slots)) {
         if (!s.slots[code].count) {
           const here = s.planes.filter((p) => (p.status === 'flying' && p.flight ? p.flight.to : p.location) === code).length;
@@ -4035,6 +4039,53 @@
     clearWinds() {
       this.state.winds = [];
       windRev++;
+      this.dirty = true;
+    },
+
+    // Weather set by hand (the Weather window, F4): state.wxAreas, see js/wxmodel.js areaAt for what each holds.
+    // `o` is merged over the area (only the known keys, kept in their ranges). Each returns an error string or null.
+    placeWeather(lat, lon, o = {}) {
+      const s = this.state;
+      if (!Number.isFinite(lat) || !Number.isFinite(lon)) return 'Where?';
+      const id = s.wxAreas.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+      s.wxAreas.push({ id, lat: Math.round(lat * 1e4) / 1e4, lon: Math.round(lon * 1e4) / 1e4, km: 150, kind: 'custom', cover: 0.5, rain: 0, storm: 0, fog: 0,
+        precip: 'auto', vis: 0, base: 0, temp: 0, wind: null, patchy: 0.7, until: null });
+      return this.setWeather(id, o);
+    },
+    setWeather(id, o = {}) {
+      const a = this.state.wxAreas.find((x) => x.id === id);
+      if (!a) return 'No such weather.';
+      const num = (k, lo, hi, dp = 2) => { if (Number.isFinite(o[k])) a[k] = Math.round(Math.max(lo, Math.min(hi, o[k])) * 10 ** dp) / 10 ** dp; };
+      num('lat', -85, 85, 4); num('lon', -180, 180, 4);
+      num('km', 10, 1000, 0); num('cover', 0, 1); num('rain', 0, 1); num('storm', 0, 1); num('fog', 0, 1); num('patchy', 0, 1);
+      num('vis', 0, 50, 1); num('base', 0, 15000, -2); num('temp', -30, 30, 0);
+      if (['auto', 'rain', 'snow'].includes(o.precip)) a.precip = o.precip;
+      if (typeof o.kind === 'string') a.kind = o.kind.slice(0, 20);
+      if (o.wind === null) a.wind = null;
+      else if (o.wind) {
+        const w = a.wind || { from: 270, kt: 15, gust: 0 };
+        if (Number.isFinite(o.wind.from)) w.from = ((Math.round(o.wind.from) % 360) + 360) % 360;
+        if (Number.isFinite(o.wind.kt)) w.kt = Math.max(0, Math.min(150, Math.round(o.wind.kt)));
+        if (Number.isFinite(o.wind.gust)) w.gust = Math.max(0, Math.min(60, Math.round(o.wind.gust)));
+        a.wind = w;
+      }
+      if (o.until === null) a.until = null;
+      else if (Number.isFinite(o.until)) a.until = Math.round(o.until);
+      windRev++;
+      dayWind.clear(); // (the runways there turn into its wind)
+      this.dirty = true;
+      return null;
+    },
+    removeWeather(id) {
+      this.state.wxAreas = this.state.wxAreas.filter((a) => a.id !== id);
+      windRev++;
+      dayWind.clear();
+      this.dirty = true;
+    },
+    clearWeather() {
+      this.state.wxAreas = [];
+      windRev++;
+      dayWind.clear();
       this.dirty = true;
     },
 

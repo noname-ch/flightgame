@@ -3694,6 +3694,7 @@ function controls() {
     <button class="flyby" title="Fly-by: the camera waits ahead and watches the plane pass (B)">🎬<span> Fly-by</span></button>
     <button class="wing" title="Wing camera, on the plane's wing; again for the other wing (N)">🪽<span> Wing</span></button>
     <button class="sat" title="Satellite imagery">🛰<span> Satellite</span></button>
+    <button class="weather" title="Weather (F4): set it here or anywhere, while the game runs">🌦<span> Weather</span></button>
     <button class="photo" title="Photo mode (F9): pause, set the light and weather, take a picture">📷<span> Photo</span></button>
     <button class="fly" title="Fly it yourself (P): opens the flying page with the selected plane">✈<span> Fly</span></button>`;
   // (on the fly page FG.pilot is there and opens its start screen; in the game, FG.flyLink opens that page)
@@ -3707,6 +3708,7 @@ function controls() {
   box.querySelector('.wing').onclick = () => camera('wing');
   box.querySelector('.sat').onclick = () => setSatellite(!v.satellite);
   box.querySelector('.photo').onclick = () => FG.photo && FG.photo.open();
+  box.querySelector('.weather').onclick = () => FG.wxWin && FG.wxWin.toggle();
   box.querySelector('.sat').classList.toggle('active', v.satellite);
   return box;
 }

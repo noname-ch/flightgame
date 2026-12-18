@@ -484,6 +484,30 @@ try {
     errors.push(`real-world weather: ${JSON.stringify(rw)}`);
   else step(`real-world weather: Dubai ${rw.dubai} °C in September, Yakutsk ${rw.yakutsk} °C and Bern ${rw.bern} °C in January; ${rw.lows} lows, ${rw.tcs} tropical cyclones; cloud Sahara ${rw.sahara}, Singapore ${rw.sing}; mode ${rw.mode}`);
 
+  step('weather by hand (F4): fog set at home in the Weather window, a slider changes it live, it is only there, it goes again');
+  const wh = await evaluate(async () => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F4', bubbles: true }));
+    const win = document.getElementById('win-weather');
+    const a = G.airportByCode[G.home()];
+    FG.ui.map.setView([a.lat, a.lon], 9, { animate: false });
+    win.querySelector('[data-group="kind"] [data-v="fog"]').click();
+    win.querySelector('[data-do="here"]').click();
+    const placed = G.state.wxAreas.length;
+    const w = G.airportWeather(G.home());
+    const r = win.querySelector('[data-wx="km"]');
+    r.value = 300; r.dispatchEvent(new Event('input', { bubbles: true }));
+    const km = G.state.wxAreas[0] && G.state.wxAreas[0].km;
+    const far = G.weatherAt(a.lat + 20, a.lon, G.state.time);
+    const items = win.querySelectorAll('.wxw-item').length;
+    win.querySelector('[data-del]').click();
+    const left = G.state.wxAreas.length;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'F4', bubbles: true }));
+    return { shown: !!win, placed, fog: w.fog, vis: w.visKm, km, farFog: far.fog && far.visKm < 1, items, left, closed: win.hidden };
+  });
+  if (!wh.shown || wh.placed !== 1 || !wh.fog || wh.km !== 300 || wh.farFog || wh.items !== 1 || wh.left !== 0 || !wh.closed)
+    errors.push(`weather by hand: ${JSON.stringify(wh)}`);
+  else step(`weather by hand: fog at home (visibility ${wh.vis} km), widened to ${wh.km} km, taken away again`);
+
   step('day and night: local times and time zones, sunrise at home, the night on the 2D map');
   const dn = await evaluate(() => {
     const out = { jfk: G.utcOffset('JFK', 0), syd: G.utcOffset('SYD', 0), ktm: G.utcOffset('KTM', 0), jfkJul: G.utcOffset('JFK', 190 * 1440) };

@@ -484,9 +484,17 @@ script errors) go with it unless you untick them. Signed in to GitHub (airport e
 the repo; from `./play.sh` it is written into `BUGS.md`; otherwise GitHub's new-issue page opens filled in (you
 need a GitHub account), or Copy puts it on the clipboard.
 
-Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F9 = photo mode. M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): which recorded bass, roar and screech the jets play (several of each; on Auto each type gets its own, old jets a turbojet screech), how loud each part is (bass, roar, screech, whine, air, engine start, far away, APU) and the screech's pitch and speed, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
+Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F4 = weather, F9 = photo mode. M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): which recorded bass, roar and screech the jets play (several of each; on Auto each type gets its own, old jets a turbojet screech), how loud each part is (bass, roar, screech, whine, air, engine start, far away, APU) and the screech's pitch and speed, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
 
 ## Photo mode
+
+F4 (or 🌦 Weather under the 3D view, ⋯ → Weather, or a click on the weather chip) opens the Weather window, any time
+while the game runs, on the 2D map or in 3D: the weather where you look, Realistic or Live weather everywhere, and
+weather set by hand for one area: pick Clear, Some clouds, Cloudy, Overcast, Showers, Rain, Thunderstorms, Snow,
+Blizzard, Fog or Gale, its size (10–1000 km round) and how long it lasts, and place it 📍 here, on the map or at the
+airport picked. Sliders set clouds, cloud base, rain or snow, showers and thunderstorms, fog, visibility, how patchy,
+the temperature and the wind (planes crab into it and the runways there turn into it). The one picked changes as you
+drag. Outside the areas the weather stays the game's own, different from place to place. Saved with the game.
 
 F9 (or 📷 Photo under the 3D view, or ⋯ → Photo mode) pauses the game and puts it in front of a camera:
 

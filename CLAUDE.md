@@ -113,6 +113,11 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   and greys the sky (`skyOf` through `daylight3d`, map.setSky, no layers). Developer tools → Wind
   places winds by hand: `state.winds` via `G.placeWind/setWind/removeWind/clearWinds`; `placedWind(lat, lon)` blends
   them into weatherAt, windAt and `surfaceFrom` (what pickRunway uses); `G.windRev` keys the route-line tracks.
+  Weather set by hand (the Weather window, F4, js/wxwin.js `FG.wxWin`): `state.wxAreas` via `G.placeWeather/setWeather/
+  removeWeather/clearWeather`, handed to the model as `ctx.areas`; js/wxmodel.js `areaAt` (the strongest area at a
+  place: its own patchy cover/rain, fog patches and storm cells on a 45 km grid, `areaCell`) is blended in `sample`
+  (lite too) and `cells` (the model's cells under an area are left out). The Rust app has the same (src/weather.rs
+  `Area`, test `weather::tests::areas` prints samples to compare) and saves the same `wxAreas` key.
 - Time and the sun (game.js): the game clock (`G.state.time`) is the time at the home base. Every airport has its own
   local time from `js/data/timezones.js` (built by `tools/build_timezones.py` from GeoNames: UTC offsets in winter
   and summer and the days the clocks change; airports missing there take their nearest neighbour's): `G.utcOffset(code,

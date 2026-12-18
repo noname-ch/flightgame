@@ -176,6 +176,8 @@
       el.innerHTML = '<i class="wx-a"></i><i class="wx-b"></i><i class="wx-flash"></i><div class="wx-chip" hidden></div>';
       document.getElementById('map').appendChild(el);
       el.querySelector('.wx-flash').addEventListener('animationend', (e) => e.target.classList.remove('on'));
+      el.querySelector('.wx-chip').addEventListener('click', () => FG.wxWin && FG.wxWin.open()); // (the Weather window, js/wxwin.js)
+      el.querySelector('.wx-chip').title = 'Weather here: click to change it (F4)';
     }
     return el;
   }

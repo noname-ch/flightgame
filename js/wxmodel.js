@@ -460,10 +460,100 @@
       const st = lonStep(j);
       for (let i = Math.floor((box.w - WX_DRIFT * t) / st); i <= Math.floor((box.e - WX_DRIFT * t) / st); i++) {
         const c = cellIn(i, j, t, ctx);
-        if (c && c.k > 0.03) out.push(c);
+        if (c && c.k > 0.03 && !(ctx.areas && ctx.areas.length && areaOver(c.lat, c.lon, t, ctx))) out.push(c);
       }
     }
+    for (const a of ctx.areas || []) areaCells(a, box, t, out);
     return out;
+  }
+  // (a model's cell is left out where an area set by hand has the say)
+  function areaOver(lat, lon, t, ctx) {
+    for (const a of ctx.areas) {
+      if (!areaOn(a, t)) continue;
+      const [x, y] = areaXY(a, lat, lon);
+      if (Math.abs(x) < a.km && Math.abs(y) < a.km && areaK(a, x, y) > 0.5) return true;
+    }
+    return false;
+  }
+
+
+  // ---------- weather set by hand (the Weather window, F4: state.wxAreas, ctx.areas) ----------
+  // An area: { id, lat, lon, km, cover, rain, storm, fog (0 … 1), precip ('auto' | 'rain' | 'snow'), vis (km, 0: as it
+  // comes), base (ft, 0: as it comes), temp (°C more or less), wind (null: the weather's own, or { from, kt, gust }),
+  // patchy (0 the same all over … 1 in patches, as real weather), until (game minutes, null: for good) }.
+  // Within km of its middle it is that weather, fading back into the model's own over the outer 30%; inside, it is
+  // local too: more and less cloud and rain in patches of some 25 to 60 km, fog in patches, and showers and
+  // thunderstorms as single cells (one per 45 km square at most, each living CELL_LIFE). Same in src/weather.rs.
+  const AREA_SQ = 45; // km: the squares an area's showers and storms may each be in
+  const areaOn = (a, t) => a.until == null || t < a.until;
+  function areaXY(a, lat, lon) { // km east and north of its middle
+    return [wrapLon(lon - a.lon) * 111.32 * Math.cos(a.lat * DEG), (lat - a.lat) * 111.32];
+  }
+  // How much of the area's weather there is at (x, y) km: 1 inside, 0 outside, smooth over the outer 30%.
+  const areaK = (a, x, y) => smooth(0, 1, (1 - Math.hypot(x, y) / a.km) / 0.3);
+  // Its cell in square (i, j) at game time t, or null (as cellIn).
+  function areaCell(a, i, j, t) {
+    if (!(a.storm > 0.02)) return null;
+    const sd = 600 + a.id;
+    const h0 = hash(i, j, 0, sd);
+    const k = Math.floor(t / CELL_LIFE + h0);
+    if (hash(i, j, k, sd + 1) >= a.storm * 0.9) return null;
+    const x = (i + 0.2 + 0.6 * hash(i, j, k, sd + 2)) * AREA_SQ, y = (j + 0.2 + 0.6 * hash(i, j, k, sd + 3)) * AREA_SQ;
+    if (Math.hypot(x, y) > a.km * 0.9) return null;
+    const h = hash(i, j, k, sd + 4);
+    const s = clamp(0.25 + 0.75 * a.storm * (0.55 + 0.45 * h), 0.3, 1);
+    const g = t / CELL_LIFE + h0 - k;
+    const lat = a.lat + y / 111.32;
+    return {
+      lat, lon: wrapLon(a.lon + x / (111.32 * Math.cos(a.lat * DEG))), r: 4 + 9 * s * s * (0.5 + 0.5 * hash(i, j, k, sd + 5)), s,
+      k: smooth(0, 0.3, g) * (1 - smooth(0.8, 1, g)), top: (5000 + 4500 * s + (s >= STORMY ? 1500 : 0)) * (1.12 - 0.2 * smooth(18, 50, Math.abs(lat))),
+    };
+  }
+  // The area that has most to say at a place (null: none): { a, k, cover, rain, storm, fog }, its own weather there.
+  function areaAt(lat, lon, t, ctx, full) {
+    const list = ctx.areas;
+    if (!list || !list.length) return null;
+    let best = null, bx = 0, by = 0;
+    for (const a of list) {
+      if (!areaOn(a, t)) continue;
+      const [x, y] = areaXY(a, lat, lon);
+      if (Math.abs(x) >= a.km || Math.abs(y) >= a.km) continue;
+      const k = areaK(a, x, y);
+      if (k > 0 && (!best || k >= best.k)) { best = { a, k }; bx = x; by = y; }
+    }
+    if (!best) return null;
+    const a = best.a, z = t / WX_MORPH * 2 + a.id * 7.31, p = a.patchy == null ? 0.7 : a.patchy;
+    const me = (0.6 * noise((0.8 * bx + 0.6 * by) / 62, (0.8 * by - 0.6 * bx) / 62, z, 21) + 0.4 * noise((0.9 * bx - 0.4 * by) / 24, (0.9 * by + 0.4 * bx) / 24, z * 2, 22) - 0.5) / 0.132;
+    let cover = clamp(a.cover + (a.cover > 0.02 ? 0.42 : 0) * p * me, 0, 1);
+    let rain = a.rain * (1 + p * (1.3 * smooth(-0.9, 0.9, me) - 1)), storm = false;
+    const i0 = Math.floor(bx / AREA_SQ), j0 = Math.floor(by / AREA_SQ);
+    for (let j = j0 - 1; j <= j0 + 1; j++) {
+      for (let i = i0 - 1; i <= i0 + 1; i++) {
+        const o = areaCell(a, i, j, t);
+        if (!o || o.k <= 0.03) continue;
+        const u = under(o, Math.hypot((lat - o.lat) * 111, wrapLon(lon - o.lon) * 111 * Math.cos(lat * DEG)));
+        if (u) { cover = Math.max(cover, u.cover); rain = Math.max(rain, u.rain); storm = storm || u.storm; }
+      }
+    }
+    best.cover = cover; best.rain = clamp(rain, 0, 1); best.storm = storm; best.fog = false;
+    if (full && a.fog > 0.01) {
+      const nf = clamp(0.5 + 1.3 * (0.5 * noise(bx / 30, by / 30, z * 2, 23) + 0.5 * noise(bx / 8, by / 8, z * 4, 24) - 0.5), 0, 1);
+      best.fog = nf < a.fog * 1.02;
+    }
+    return best;
+  }
+  // An area's showers and storms in a box { s, n, w, e }.
+  function areaCells(a, box, t, out) {
+    if (!(a.storm > 0.02) || !areaOn(a, t)) return;
+    const n = Math.ceil(a.km / AREA_SQ);
+    for (let j = -n; j < n; j++) {
+      for (let i = -n; i < n; i++) {
+        const o = areaCell(a, i, j, t);
+        if (!o || o.k <= 0.03 || o.lat < box.s || o.lat > box.n) continue;
+        const lon = o.lon + 360 * Math.round(((box.w + box.e) / 2 - o.lon) / 360);
+        if (lon >= box.w && lon <= box.e) out.push(o);
+      }
+    }
   }
 
   function sample(lat, lon, t, ctx, lite, elevM = 0) {
@@ -488,6 +578,12 @@
           cover = Math.max(cover, w.cover); rain = Math.max(rain, w.rain); storm = storm || w.storm;
         }
       }
+    }
+    const A = areaAt(lat, lon, t, ctx, !lite);
+    if (A) {
+      cover += (A.cover - cover) * A.k;
+      rain += (A.rain - rain) * A.k;
+      if (A.k > 0.5) storm = A.storm;
     }
     if (lite) return { cover, rain, storm };
     const { c, cc, lv, hour, doy, x, z, su, sv, tSys, pSys, cold, stormSys } = B;
@@ -521,13 +617,24 @@
       gustKt = 0;
       visKm = 0;
     }
+    if (A) {
+      const a = A.a, k = A.k;
+      if (a.temp) { tempC += a.temp * k; dewC += a.temp * k; }
+      if (a.wind) {
+        const r = (a.wind.from + 180) * DEG;
+        u += (a.wind.kt * Math.sin(r) - u) * k;
+        v += (a.wind.kt * Math.cos(r) - v) * k;
+      }
+    }
     let windKt = Math.hypot(u, v);
     if (stormKm) windKt = Math.max(windKt, 30 + 25 * stormKm);
     if (!lv) {
       windKt += 6 * rain + (storm ? 10 : 0);
       gustKt = windKt >= 15 || storm ? windKt * (1.35 + 0.2 * stormSys) : 0;
     } else if (gustKt < windKt + 8) gustKt = 0;
-    const snow = rain > 0.15 && tempC <= 1;
+    const aw = A && A.k > 0.5 ? A.a : null;
+    if (aw && aw.wind) gustKt = aw.wind.gust > 0 ? windKt + aw.wind.gust : 0;
+    const snow = rain > 0.15 && (aw && aw.precip === 'snow' ? true : aw && aw.precip === 'rain' ? false : tempC <= 1);
     // fog on calm, humid mornings (radiation and sea fog); real fog codes when live
     const nf = clamp(0.5 + 1.3 * (0.5 * noise(x / 1.5, lat / 1.5, z * 2, 8) + 0.5 * noise(x / 0.35, lat / 0.3, z * 4, 14) - 0.5), 0, 1); // (in patches)
     let fog;
@@ -536,12 +643,14 @@
       const pot = smooth(0.72, 0.95, c.rh) * (1 - smooth(14, 24, tempC));
       fog = rain === 0 && !storm && windKt < 8 && hour > 2 && hour < 10 && nf < 0.16 + 0.22 * pot;
     }
+    if (aw) fog = A.fog;
     if (!lv || !visKm) visKm = 10 + 30 * (1 - c.rh);
+    if (A && A.a.vis > 0) visKm += (A.a.vis - visKm) * A.k;
     if (fog) visKm = Math.min(visKm, 0.2 + 0.8 * nf);
     else if (snow) visKm = Math.min(visKm, 6 - 5 * rain);
     else if (storm) visKm = Math.min(visKm, 3 + 3 * nf);
     else if (rain > 0) visKm = Math.min(visKm, 10 - 6 * rain);
-    const baseFt = fog ? 0 : Math.max(200, Math.round((tempC - dewC) * 400 / 100) * 100 + (cover > 0.9 && rain > 0.3 ? -500 : 0));
+    const baseFt = fog ? 0 : aw && aw.base > 0 ? aw.base : Math.max(200, Math.round((tempC - dewC) * 400 / 100) * 100 + (cover > 0.9 && rain > 0.3 ? -500 : 0));
     const from = (Math.atan2(-u, -v) / DEG + 360) % 360;
     let name, icon;
     if (storm && snow) [name, icon] = ['Blizzard', '🌨'];
@@ -596,7 +705,7 @@
   }
 
   FG.wxModel = {
-    mode: 'sim', WX_DRIFT, WX_MORPH, STORMY, hash, noise, smooth, climate, systems, cells, under, sample, aloft, prevailing,
+    mode: 'sim', WX_DRIFT, WX_MORPH, STORMY, hash, noise, smooth, climate, systems, cells, under, sample, aloft, prevailing, areaAt,
     // live: { world, patch } grids (see above); null takes it off
     setLive(which, grid) { live[which] = grid; FG.wxModel.liveRev = (FG.wxModel.liveRev || 0) + 1; },
     get live() { return live; },
