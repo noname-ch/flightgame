@@ -111,6 +111,8 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 
 Recent milestones, newest first (see `git log` for the rest):
 
+- One look everywhere: the main menu, the flying and the missions share one style with the Rust app (colours from css/,
+  typefaces in fonts/), and films from the game play behind the menu (tools/videos.mjs).
 - Three modes in the main menu (js/modes.js): Fly it yourself is back in this repo (fly/), Tycoon is the airline game,
   and Missions are new: fifteen flights with goals and stars, gusts and real crosswind landings, gates, fog, 3D forests.
 - Photo mode (F9, js/photo.js + js/photo3d.js), browser only: the game paused, own time of day, season and weather,

@@ -13,7 +13,7 @@
   const airline = q.get('back') === 'tycoon';
   FG.fly = {
     backUrl: airline ? FG.modes.url('tycoon', { go: 1 }) : FG.modes.url('menu'),
-    backText: airline ? '← Back to your airline' : '← Main menu',
+    backText: airline ? '‹ Your airline' : '‹ Menu',
   };
   document.body.classList.add('fly');
   document.title = missions ? 'Flightgame · Missions' : 'Flightgame · Fly';
@@ -26,7 +26,7 @@
 
   const badge = document.createElement('div');
   badge.id = 'fly-badge';
-  badge.innerHTML = `<span>${missions ? '🎯 Flightgame · Missions' : '✈ Flightgame · Fly'}</span><a></a><button type="button"></button>`;
+  badge.innerHTML = `<span>${missions ? 'Missions' : 'Fly it yourself'}</span><a></a><button type="button"></button>`;
   const a = badge.querySelector('a');
   a.href = FG.fly.backUrl; a.textContent = FG.fly.backText;
   const again = badge.querySelector('button');

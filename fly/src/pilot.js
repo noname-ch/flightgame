@@ -487,7 +487,10 @@
       const fixed = sp.gear === 'fixed';
       Object.assign(s, { lat, lon, psi: e.course, V: (sp.finalKt + 15) * KT, onGround: false, conf: sp.finalConf, flapPos: sp.finalConf,
         gearDown: fixed, gear: fixed ? 1 : 0, lever: 0.86, gamma: -3 * DEG, mass: s.spec.landMass });
-      s.n1 = n1At(sp.engine === 'jet' || sp.engine === 'sst' ? 60 : 45);
+      const n1 = sp.engine === 'jet' || sp.engine === 'sst' ? 60 : 45;
+      s.n1 = n1At(n1);
+      // (a mission without autothrust: the levers where the engines are, or it runs away past its flap limit at once)
+      if (opts.air && !sp.athr) s.lever = (n1 - sp.idle) / (100 - sp.idle);
       pts = [[e.lat, e.lon], [lat, lon]];
       // (the ground along the approach, every quarter of a mile: approachStart)
       s.apDist = [];

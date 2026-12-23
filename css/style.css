@@ -1,3 +1,16 @@
+/* The typefaces (fonts/, all under the SIL Open Font License; fonts/README.md): in this repo, so they are there without
+   Google's servers, and the Rust app builds in the same files. B612 was drawn for the screens of Airbus flight decks. */
+@font-face { font-family: B612; font-weight: 400; src: url(../fonts/b612-400.ttf); font-display: swap; }
+@font-face { font-family: B612; font-weight: 700; src: url(../fonts/b612-700.ttf); font-display: swap; }
+@font-face { font-family: "B612 Mono"; font-weight: 400; src: url(../fonts/b612-mono-400.ttf); font-display: swap; }
+@font-face { font-family: "B612 Mono"; font-weight: 700; src: url(../fonts/b612-mono-700.ttf); font-display: swap; }
+@font-face { font-family: Nunito; font-weight: 400; src: url(../fonts/nunito-400.ttf); font-display: swap; }
+@font-face { font-family: Nunito; font-weight: 700; src: url(../fonts/nunito-700.ttf); font-display: swap; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 400; src: url(../fonts/pixelify-sans-400.ttf); font-display: swap; }
+@font-face { font-family: "Pixelify Sans"; font-weight: 700; src: url(../fonts/pixelify-sans-700.ttf); font-display: swap; }
+@font-face { font-family: Silkscreen; src: url(../fonts/silkscreen-400.ttf); font-display: swap; }
+
+/* The colours: css/themes.css changes them for the other styles. The Rust app reads both files (its src/style.rs). */
 :root {
   /* Dark theme throughout. */
   color-scheme: dark;
@@ -13,14 +26,19 @@
   --pos: #4ade80;
   --neg: #f87171;
   --warn: #fbbf24;
+  --gold: #f5b91f;          /* the missions' stars */
+  --round: 10px;            /* how round corners are */
+  --on-accent: #fff;        /* what is written on the accent colour */
+  --font: B612, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-* { box-sizing: border-box; }
+* { box-sizing: border-box; scrollbar-width: thin; }
+:root { scrollbar-color: var(--border) transparent; }
 
 html, body {
   margin: 0;
   height: 100%;
-  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  font: 13px/1.45 var(--font);
   color: var(--text);
   background: var(--bg);
 }
@@ -360,7 +378,7 @@ tr.click:hover { background: var(--panel-2); }
   --m-hairline: rgba(255, 255, 255, 0.16);
   --m-label: #64b0ff;
   --m-label-own: #30d158;
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "Segoe UI", sans-serif;
+  font-family: var(--font);
   background: #1c1c1e;
 }
 /* Dark and Satellite base maps */
@@ -1026,43 +1044,32 @@ i.s-net { background: var(--muted); }
 #view3d .maplibregl-popup-content { background: var(--panel); color: var(--text); }
 
 /* ---------- start screen ---------- */
-#start-screen {
-  position: fixed;
-  inset: 0;
-  z-index: 3500;
-  overflow-y: auto;
-  padding: 32px 16px;
-  background:
-    radial-gradient(ellipse at 20% 0%, rgba(239, 68, 68, 0.18), transparent 55%),
-    radial-gradient(ellipse at 90% 100%, rgba(59, 130, 246, 0.16), transparent 55%),
-    linear-gradient(180deg, rgba(11, 15, 21, 0.9), rgba(11, 15, 21, 0.97));
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
-}
+#start-screen { position: fixed; inset: 0; z-index: 3500; overflow-y: auto; background: #0b0e16; }
 #start-screen[hidden] { display: none; }
+.st-page { position: relative; }
+#start-screen:not([data-page="modes"]) .st-page { min-height: 100%; box-sizing: border-box; padding: 20px max(16px, env(safe-area-inset-right, 0px)) 32px max(16px, env(safe-area-inset-left, 0px)); background: rgba(8, 10, 16, 0.55); }
+/* a page's top: the way back and its name (as the Rust app's pages) */
+.st-back, .st-head > button {
+  flex: none; display: inline-flex; align-items: center; min-height: 36px; box-sizing: border-box; padding: 4px 14px; font-size: 14px; text-decoration: none; cursor: pointer;
+  border: 1px solid var(--input-border); border-radius: calc(var(--round) * 0.8); background: var(--panel-2); color: var(--text);
+}
+.st-back:hover { border-color: var(--muted); }
+.fs > .md-sky::after, #mission-screen > .md-sky::after { background: rgba(8, 10, 16, 0.53); }
+.fs > .fs-card, #mission-screen > .ms-card { position: relative; }
+.st-head { display: flex; align-items: center; gap: 16px; margin: -26px -28px 18px; padding: 12px 18px; border-bottom: 1px solid var(--border); }
+.st-card .st-head h2 { margin: 0; font-size: 22px; line-height: 1.2; }
+.st-card .st-head h2:first-child { margin-left: 10px; }
 .st-card {
-  width: min(760px, 100%);
+  width: min(860px, 100%);
   margin: 0 auto;
   padding: 26px 28px 28px;
-  background: rgba(19, 26, 36, 0.92);
+  background: var(--panel);
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: calc(var(--round) * 1.4);
   box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
   animation: st-in 0.35s ease-out;
 }
-@keyframes st-in { from { opacity: 0; transform: translateY(12px); } }
-.st-hero { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
-.st-logo {
-  width: 58px; height: 58px; flex-shrink: 0;
-  display: grid; place-items: center;
-  font-size: 30px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #ef4444, #b91c1c);
-  box-shadow: 0 8px 24px rgba(239, 68, 68, 0.35);
-  transform: rotate(-8deg);
-}
-.st-hero h1 { margin: 0; font-size: 34px; letter-spacing: 0.02em; }
-.st-hero p { margin: 2px 0 0; color: var(--muted); }
+@keyframes st-in { from { opacity: 0; } }
 .st-card h2 { margin: 20px 0 4px; font-size: 18px; }
 .st-continue {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
@@ -1081,7 +1088,7 @@ i.s-net { background: var(--muted); }
   padding: 8px 10px;
   border: 1px solid var(--input-border);
   border-radius: 8px;
-  background: var(--bg);
+  background: var(--panel-2);
 }
 .st-choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
 .st-choice, .st-plane {
@@ -1095,8 +1102,7 @@ i.s-net { background: var(--muted); }
 }
 .st-choice span, .st-plane span { color: var(--muted); font-size: 12px; }
 .st-choice:hover:not(:disabled), .st-plane:hover:not(:disabled) { transform: translateY(-1px); filter: none; border-color: #64748b; }
-.st-choice.on, .st-plane.on { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6, 0 6px 20px rgba(59, 130, 246, 0.2); }
-.st-choice.danger.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 6px 20px rgba(239, 68, 68, 0.25); }
+.st-choice.on, .st-plane.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 .st-planes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
 .st-plane { padding: 0 0 10px; overflow: hidden; }
 .st-plane b, .st-plane span { padding: 0 11px; }
@@ -1111,7 +1117,8 @@ button.big { padding: 10px 22px; font-size: 15px; font-weight: 700; border-radiu
 .st-warn { text-align: right; margin: 6px 0 0; }
 @media (max-width: 520px) {
   .st-card { padding: 20px 16px; }
-  .st-hero h1 { font-size: 26px; }
+  .st-head { margin: -20px -16px 14px; padding: 10px 14px; gap: 12px; }
+  .st-card .st-head h2 { font-size: 19px; }
   .st-actions button { flex: 1; }
 }
 
@@ -1123,7 +1130,7 @@ button.big { padding: 10px 22px; font-size: 15px; font-weight: 700; border-radiu
   background: rgba(19, 26, 36, 0.92);
   border: 1px solid var(--input-border);
   color: var(--text);
-  font: 12px/1.45 system-ui, sans-serif;
+  font: 12px/1.45 var(--font);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 #view3d .plane-hover .maplibregl-popup-tip { display: none; }
@@ -1424,92 +1431,75 @@ body { height: 100dvh; } /* the visible height, also while the phone's address b
 .ld-fail button { padding: 6px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
 
 /* ---------- main menu and its pages (js/ui.js start screen) ---------- */
-/* the main menu: Fly it yourself, Tycoon, Missions (js/modes.js) */
-/* a picture from the game fills the screen: the title over its sky, the cards along the bottom */
-.md-sky { position: fixed; inset: 0; background: linear-gradient(#5d6a86, #d8a066 34%, #4a3344 40%, #1d1722); }
-.md-sky img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 30%; }
-.md-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 10, 16, 0.3), rgba(8, 10, 16, 0) 30%, rgba(8, 10, 16, 0.12) 50%, rgba(8, 10, 16, 0.82)); }
-#start-screen[data-page="modes"] { padding: 0; -webkit-backdrop-filter: none; backdrop-filter: none; }
-#start-screen[data-page="menu"] { -webkit-backdrop-filter: none; backdrop-filter: none; } /* (it would make .md-sky scroll along) */
+/* the main menu: Fly it yourself, Tycoon, Missions (js/modes.js). The Rust app's (its src/home.rs) is the same: a film from
+   the game over the whole screen, the three modes along the bottom, and above them what there is to do in the one picked. */
+.md-sky { position: fixed; inset: 0; overflow: hidden; background: #14182a; }
+.md-sky > div { position: absolute; inset: 0; }
+.md-sky > .in { animation: st-in 0.7s ease-out; }
+.md-sky img, .md-sky video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
+.md-sky video { opacity: 0; transition: opacity 0.5s; }
+.md-sky video.on { opacity: 1; }
+.md-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 10, 16, 0.47), rgba(8, 10, 16, 0) 30%), linear-gradient(rgba(8, 10, 16, 0) 42%, rgba(8, 10, 16, 0.88)), linear-gradient(90deg, rgba(8, 10, 16, 0.43), rgba(8, 10, 16, 0) 55%); }
 .md-wrap {
-  position: relative; box-sizing: border-box; display: flex; flex-direction: column; width: min(1160px, 100%); min-height: 100%; margin: 0 auto;
-  padding: clamp(18px, 7vh, 72px) max(20px, env(safe-area-inset-right, 0px)) 18px max(20px, env(safe-area-inset-left, 0px)); animation: st-in 0.35s ease-out;
+  position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; color: #fff;
+  padding: clamp(14px, 2.8vw, 47px) max(clamp(16px, 4.5vw, 76px), env(safe-area-inset-right, 0px)) max(12px, env(safe-area-inset-bottom, 0px)) max(clamp(16px, 4.5vw, 76px), env(safe-area-inset-left, 0px));
 }
-.md-wrap .md-title { margin: 0 0 auto; padding-bottom: 26px; font-size: clamp(40px, 6.4vw, 84px); letter-spacing: 0; line-height: 1; color: #fff; text-shadow: 0 2px 24px rgba(10, 12, 24, 0.55); }
-.md-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; }
-.md-card {
-  display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--border); border-radius: 16px;
-  background: var(--panel); color: var(--text); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); transition: transform 0.15s, border-color 0.15s;
+.md-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; }
+.md-head nav { display: flex; gap: 8px; }
+.md-title { margin: 0; font-size: clamp(30px, 3.4vw, 58px); line-height: 1.05; font-weight: 700; text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.5); }
+.md-now { margin: auto 0 26px; padding-top: 24px; }
+.md-now h2 { margin: 0 0 6px; font-size: clamp(25px, 2.7vw, 42px); line-height: 1.1; text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.5); }
+.md-now p { max-width: 46em; margin: 0 0 18px; font-size: clamp(14px, 1.25vw, 18px); line-height: 1.4; color: rgba(255, 255, 255, 0.91); text-shadow: 0 1.5px 0 rgba(0, 0, 0, 0.5); }
+.md-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+#start-screen .md-do {
+  display: flex; flex-direction: column; justify-content: center; min-height: 54px; padding: 6px 20px; text-align: left; cursor: pointer; font-family: inherit;
+  border: 1px solid rgba(255, 255, 255, 0.25); border-radius: calc(var(--round) * 0.8); background: rgba(10, 13, 20, 0.67); color: #fff; box-shadow: none; text-shadow: none;
 }
-.md-card:hover, .md-card:focus-within { transform: translateY(-3px); border-color: var(--accent); }
-.md-go {
-  display: flex; flex-direction: column; flex: 1; gap: 6px; width: 100%; padding: 0 0 16px; text-align: left; cursor: pointer;
-  border: 0; border-radius: 0; background: none; color: inherit; box-shadow: none; text-shadow: none;
+#start-screen .md-do.small { min-height: 34px; padding: 4px 14px; }
+#start-screen .md-do.main { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+#start-screen .md-do:hover { filter: none; transform: none; background: rgba(42, 46, 56, 0.78); }
+#start-screen .md-do.main:hover { background: color-mix(in srgb, var(--accent) 87%, #fff); }
+#start-screen .md-do:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#start-screen .md-do:not(:has(span)) { align-items: center; }
+.md-do b { font-size: 15px; font-weight: 700; }
+.md-do.small b { font-size: 14px; }
+.md-do span { max-width: 26em; font-size: 12px; opacity: 0.86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+#start-screen .md-card {
+  position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: clamp(100px, 19vh, 172px); padding: 0 18px 13px; overflow: hidden; text-align: left; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.2); border-radius: calc(var(--round) * 1.2); background: #262e3e; color: #fff; box-shadow: none; text-shadow: none; font-family: inherit;
 }
-.md-go:hover:not(:disabled) { filter: none; transform: none; background: none; }
-.md-go:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
-.md-art { display: block; aspect-ratio: 2 / 1; overflow: hidden; background: #2a3242; }
-.md-art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s; }
-.md-card:hover .md-art img { transform: scale(1.04); }
-.md-go b { padding: 8px 18px 0; font-size: 21px; line-height: 1.2; }
-.md-text { padding: 0 18px; font-size: 14px; line-height: 1.45; color: var(--muted); font-weight: 400; white-space: normal; }
-.md-more {
-  display: flex; align-items: baseline; gap: 8px; margin: 0 14px 14px; padding: 9px 12px; border-radius: 10px; text-align: left; font-size: 13px;
-  border: 1px solid var(--border); background: var(--panel-2); color: var(--text); min-width: 0;
+.md-card img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.52); transition: filter 0.2s; }
+.md-card:hover img { filter: brightness(0.74); }
+.md-card.on img { filter: brightness(0.92); }
+.md-card::before { content: ""; position: absolute; z-index: 1; inset: 30% 0 0; background: linear-gradient(rgba(8, 10, 16, 0), rgba(8, 10, 16, 0.76)); }
+#start-screen .md-card:hover { filter: none; transform: none; border-color: rgba(255, 255, 255, 0.45); }
+#start-screen .md-card.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset, 0 0 0 1px var(--accent); }
+.md-card.on::after { content: ""; position: absolute; z-index: 2; inset: 0; border: 2px solid var(--accent); border-radius: inherit; }
+#start-screen .md-card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.md-card b, .md-card span { position: relative; z-index: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-card b { font-size: clamp(17px, 1.6vw, 24px); font-weight: 700; line-height: 1.2; }
+.md-card span { font-size: 13px; color: rgba(255, 255, 255, 0.8); }
+.mm-foot { margin: 10px 0 0; font-size: 11px; color: rgba(255, 255, 255, 0.55); }
+@media (prefers-reduced-motion: reduce) { .md-sky > .in, .st-card { animation: none; } .md-sky video, .md-card img { transition: none; } }
+/* phones: the names under each other's pictures get small, the lines under them go */
+@media (max-width: 720px) {
+  .md-now { margin-bottom: 18px; }
+  .md-cards { gap: 8px; }
+  #start-screen .md-card { height: clamp(84px, 14vh, 120px); padding: 0 10px 9px; }
+  .md-card b { font-size: 13px; white-space: normal; }
+  .md-card span { display: none; }
+  .md-acts .md-do.main { flex: 1 1 100%; }
+  .md-acts .md-do:not(.main) { min-height: 46px; flex: 1 1 auto; align-items: center; padding: 6px 14px; }
 }
-.md-more b { white-space: nowrap; }
-.md-more span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-button.md-more { cursor: pointer; }
-button.md-more:hover { border-color: var(--accent); }
-.md-stars b { color: #f5b91f; }
-@media (prefers-reduced-motion: reduce) { .md-card, .md-art img { transition: none; } }
-/* phones: upright a card is a row (picture left), sideways the three stay side by side, smaller */
-@media (max-width: 720px) and (orientation: portrait) {
-  .md-sky img { height: 54%; object-position: 69% 40%; }
-  .md-sky { background: #14101a; }
-  .md-sky::after { background: linear-gradient(rgba(8, 10, 16, 0.25), rgba(20, 16, 26, 0) 24%, rgba(20, 16, 26, 0) 34%, #14101a 54%); }
-  .md-wrap { padding: calc(26px + env(safe-area-inset-top, 0px)) 14px calc(12px + env(safe-area-inset-bottom, 0px)); }
-  .md-cards { grid-template-columns: 1fr; gap: 12px; }
-  .md-go { display: grid; grid-template-columns: 38% 1fr; grid-template-rows: auto 1fr; gap: 2px 0; padding: 0; min-height: 108px; }
-  .md-art { grid-row: 1 / 3; aspect-ratio: auto; position: relative; }
-  .md-art img { position: absolute; inset: 0; }
-  .md-go b { padding: 12px 14px 0; font-size: 18px; }
-  .md-text { padding: 0 14px 12px; font-size: 13px; }
-  .md-more { margin: 10px 10px 10px; }
+@media (max-height: 480px) {
+  .md-now { padding-top: 6px; margin-bottom: 12px; }
+  .md-now h2 { font-size: 22px; }
+  .md-now p { margin-bottom: 10px; font-size: 13px; }
+  #start-screen .md-do { min-height: 42px; }
+  #start-screen .md-card { height: 74px; }
+  .mm-foot { margin-top: 5px; }
 }
-@media (max-height: 480px) and (orientation: landscape) {
-  .md-sky img { object-position: 60% 100%; }
-  .md-wrap { padding-top: 12px; padding-bottom: 8px; }
-  .md-wrap .md-title { font-size: 30px; padding-bottom: 10px; }
-  .md-cards { gap: 10px; }
-  .md-art { aspect-ratio: 2.7 / 1; }
-  .md-go { gap: 2px; padding-bottom: 10px; }
-  .md-go b { padding: 6px 12px 0; font-size: 16px; }
-  .md-text { padding: 0 12px; font-size: 12px; line-height: 1.35; }
-  .md-more { margin: 0 8px 8px; padding: 6px 10px; }
-  #start-screen[data-page="modes"] .mm-small { margin-top: 10px; }
-  #start-screen[data-page="modes"] .mm-foot { margin-top: 6px; }
-}
-#start-screen[data-page="modes"] .mm-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 18px; text-align: center; color: rgba(255, 255, 255, 0.78); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
-#start-screen[data-page="menu"] { display: flex; align-items: center; justify-content: center; overflow: hidden; }
-#start-screen[data-page="menu"][hidden] { display: none; }
-.mm-card { width: min(440px, 100%); text-align: center; padding: 30px 30px 22px; position: relative; z-index: 1; }
-.mm-logo {
-  width: 74px; height: 74px; margin: 0 auto 10px; display: grid; place-items: center; font-size: 38px; color: #fff;
-  border-radius: 20px; background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 60%, #000));
-  box-shadow: 0 10px 30px color-mix(in srgb, var(--accent) 40%, transparent); transform: rotate(-8deg);
-}
-.mm-title { margin: 0; font-size: 44px; letter-spacing: 0.03em; line-height: 1.1; }
-.mm-tag { margin: 4px 0 22px; color: var(--muted); }
-.mm-buttons { display: flex; flex-direction: column; gap: 10px; }
-.mm-btn { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px 16px; text-align: left; border-radius: 12px; }
-.mm-btn b { font-size: 17px; }
-.mm-btn span { font-size: 12px; color: var(--muted); }
-.mm-btn.primary span { color: inherit; opacity: 0.85; }
-.mm-btn:hover:not(:disabled) { transform: translateX(3px); }
-.mm-small { display: flex; justify-content: center; gap: 8px; margin-top: 16px; }
-.mm-foot { margin: 16px 0 0; font-size: 11px; color: var(--muted); }
-.mm-back { margin-bottom: 8px; }
 .mm-page h2 { margin: 6px 0 4px; }
 .mm-file {
   display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; cursor: pointer;
@@ -1517,20 +1507,7 @@ button.md-more:hover { border-color: var(--accent); }
 }
 .mm-file:hover { border-color: var(--accent); }
 .mm-file input { display: none; }
-/* Planes crossing the sky behind the menu. */
-.mm-sky { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.mm-plane {
-  position: absolute; top: 18%; left: -10%; font-size: 26px; color: var(--accent); opacity: 0.7;
-  animation: mm-cross 26s linear infinite;
-}
-.mm-plane::after { /* contrail */
-  content: ""; position: absolute; right: 100%; top: 50%; width: 260px; height: 3px; margin-top: -1px;
-  background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--text) 45%, transparent)); border-radius: 2px;
-}
-.mm-plane i { display: inline-block; font-style: normal; transform: rotate(45deg); } /* (facing right) */
-.mm-plane.two { top: 72%; font-size: 18px; opacity: 0.45; animation-duration: 38s; animation-delay: -17s; }
-@keyframes mm-cross { from { transform: translateX(0); } to { transform: translateX(125vw); } }
-@media (prefers-reduced-motion: reduce) { .mm-plane, .ld-plane { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ld-plane { animation: none; } }
 
 /* ---------- 3D warning (js/view3d.js) ---------- */
 #warn3d {

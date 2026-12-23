@@ -46,6 +46,7 @@
     book.stars = LIST.reduce((n, m) => n + best(m.id).stars, 0);
     try { localStorage.setItem(KEY, JSON.stringify(book)); } catch (e) { /* full or private: only for this visit */ }
   }
+  const short = (id) => { const t = P().types[id]; return t.maker === 'ATR' ? t.name : t.name.replace(`${t.maker} `, ''); }; // (the list: without the maker)
   const starRow = (n) => `<span class="ms-stars" aria-label="${n} of 3 stars">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">★</i>`).join('')}</span>`;
 
   // ---------- the missions' screen ----------
@@ -70,13 +71,13 @@
     el = document.createElement('div');
     el.id = 'mission-screen';
     el.innerHTML = `<div class="ms-card" role="dialog" aria-modal="true" aria-label="Missions">
-      <header class="ms-head"><h2>🎯 Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span>
-        <nav><a href="${esc(FG.modes.url('fly'))}">✈ Fly it yourself</a><a href="${esc(FG.modes.url('menu'))}">← Main menu</a></nav></header>
-      <div class="ms-body"><div class="ms-list">${FG.data.missionGroups.map(([g, icon, name, sub]) => `<section><h3>${icon} ${name} <small>${sub}</small></h3>
+      <header class="ms-head"><a class="st-back" href="${esc(FG.modes.url('menu'))}">‹ Menu</a><h2>Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span></header>
+      <div class="ms-body"><div class="ms-list">${FG.data.missionGroups.map(([g, icon, name, sub]) => `<section><h3>${name} <small>${sub}</small></h3>
         ${LIST.filter((x) => x.group === g).map((x) => `<button class="ms-item" data-m="${x.id}"><img class="ms-thumb" src="${esc(picture(x, true))}" alt="" loading="lazy" decoding="async"><span class="ms-name"><b>${esc(x.name)}</b>
-          <small><em class="ms-lv lv${x.level}">${LEVELS[x.level]}</em>${esc(P().types[x.type].name)} · ${x.mins} min</small></span>${starRow(best(x.id).stars)}</button>`).join('')}</section>`).join('')}</div>
+          <small><em class="ms-lv lv${x.level}">${LEVELS[x.level]}</em>${esc(short(x.type))}, ${x.mins}&nbsp;min</small></span>${starRow(best(x.id).stars)}</button>`).join('')}</section>`).join('')}</div>
         <div class="ms-detail" id="ms-detail"></div></div></div>`;
     document.body.appendChild(el);
+    FG.modes.sky(el, 'missions'); // (the menu's film stays behind it)
     el.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) return;
@@ -98,8 +99,8 @@
     const len = a ? Math.round((endOf(m) || { len: 0 }).len / 10) * 10 : 0;
     const stars = [first(m), ...m.bonus.map((x) => BONUS[x.k].text(x))];
     el.querySelector('#ms-detail').innerHTML = `<button class="ms-back" data-back="1">← All missions</button>
-      <div class="ms-hero"><img src="${esc(picture(m))}" alt="" decoding="async"><div><h2>${m.icon} ${esc(m.name)}</h2>
-        <p><em class="ms-lv lv${m.level}">${LEVELS[m.level]}</em> ${esc(P().types[m.type].name)} · ${m.mins} min</p></div></div>
+      <div class="ms-hero"><img src="${esc(picture(m))}" alt="" decoding="async"><div><h2>${esc(m.name)}</h2>
+        <p><em class="ms-lv lv${m.level}">${LEVELS[m.level]}</em> ${esc(P().types[m.type].name)}, about ${m.mins}&nbsp;min</p></div></div>
       <p class="ms-brief">${esc(m.brief)}</p>
       <dl class="ms-facts">${a ? fact('Airport', `${esc(a.city || a.name)} (${m.at})`) + fact('Runway', `${n0(len)} m`) : fact('Where', 'Grand Canyon, Arizona')}${fact('Wind', windText(m))}${fact('Sky', `${skyText(m.wx)}, ${TIMES[m.time] || 'day'}`)}</dl>
       <h4>Stars</h4><ol class="ms-goals">${stars.map((t, i) => `<li class="${b.got && b.got[i] ? 'got' : ''}"><i>★</i>${esc(t)}</li>`).join('')}</ol>
@@ -209,7 +210,7 @@
     run = null; ready(false);
     if (line) line.hidden = true;
     const wait = document.createElement('div');
-    wait.id = 'mission-wait'; wait.style.backgroundImage = `url("${picture(m)}")`; wait.innerHTML = `<div><b>${m.icon} ${esc(m.name)}</b><span>Getting ready…</span></div>`;
+    wait.id = 'mission-wait'; wait.style.backgroundImage = `url("${picture(m)}")`; wait.innerHTML = `<div><b>${esc(m.name)}</b><span>Loading the ground</span></div>`;
     document.body.appendChild(wait);
     try {
       const e = endOf(m);
@@ -299,7 +300,7 @@
     if (s.startAt !== run.startAt) { closeResult(); fresh(); return; } // (started again from the menu, or Enter after a crash)
     if (!run.ready) {
       const b = box && box.querySelector('button');
-      if (b && b.disabled && !s.loading) { b.disabled = false; b.textContent = run.m.start.from ? 'Take off' : 'You have control'; }
+      if (b && b.disabled && !s.loading) { b.disabled = false; b.textContent = run.m.start.from ? 'Take off' : 'Take the controls'; }
       if (!s.paused && !s.loading) { run.ready = true; ready(false); } // (P does it too)
       return;
     }
@@ -393,7 +394,7 @@
     const m = run.m;
     box = document.createElement('div');
     box.id = 'mission-ready';
-    box.innerHTML = `<div><h2>${m.icon} ${esc(m.name)}</h2><p>${tip(m.tips[0])}</p><button class="primary big" disabled>Loading the ground…</button><small>${touchy() ? '&nbsp;' : 'or press Space'}</small></div>`;
+    box.innerHTML = `<div><h2>${esc(m.name)}</h2><p>${tip(m.tips[0])}</p><button class="primary big" disabled>Loading the ground…</button><small>${touchy() ? '&nbsp;' : 'or press Space'}</small></div>`;
     document.body.appendChild(box);
     box.querySelector('button').onclick = begin;
   }

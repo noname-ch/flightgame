@@ -101,9 +101,9 @@
     el.className = 'fs';
     el.innerHTML = `<div class="fs-card" role="dialog" aria-modal="true" aria-label="Fly it yourself">
       <header class="fs-head">
-        <h2>✈ Fly it yourself</h2>
+        ${FG.fly && FG.fly.backUrl ? `<a class="st-back" href="${esc(FG.fly.backUrl)}">${esc(FG.fly.backText)}</a>` : ''}
+        <h2>Fly it yourself</h2>
         <span class="fs-sub">Each aircraft flies in its own way, in real time, in the game's world.</span>
-        ${FG.fly && FG.fly.backUrl ? `<a class="fs-back" href="${esc(FG.fly.backUrl)}">${esc(FG.fly.backText)}</a>` : ''}
       </header>
       <div class="fs-body">
         <section class="fs-planes">
@@ -165,6 +165,7 @@
       </footer>
     </div>`;
     document.body.appendChild(el);
+    if (FG.modes && FG.modes.sky) FG.modes.sky(el, 'fly'); // (the menu's film stays behind it)
     const $ = (sel) => el.querySelector(sel);
     const err = $('#ps-err');
 

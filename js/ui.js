@@ -2431,7 +2431,8 @@
 
   // ---------- start screen ----------
   // Shown on every page load and by "New game": continue the saved airline or set up a new one.
-  const st = { open: false, hasGame: false, page: 'menu', mode: C.defaultMode, difficulty: C.defaultDifficulty,
+  const lastTab = () => { try { const t = localStorage.getItem('flightgame.tab'); return ['fly', 'tycoon', 'missions'].includes(t) ? t : 'tycoon'; } catch (e) { return 'tycoon'; } };
+  const st = { open: false, hasGame: false, page: 'modes', tab: lastTab(), mode: C.defaultMode, difficulty: C.defaultDifficulty,
     airport: C.startAirport, aircraft: C.startAircraft, quickOpen: true, story: '', year: String(C.story.defaultYear) };
 
   // Home airport choices, grouped by region (C.startAirports).
@@ -2480,57 +2481,41 @@
   }
 
   // The start screen has pages: 'style' (first start: pick a look), 'modes' (the main menu: the three modes,
-  // js/modes.js), 'menu' (Tycoon's own menu), 'new' (a new airline), 'load' (a saved game or a save file) and
-  // 'quick' (ready-made airlines).
+  // js/modes.js; 'menu' is the same with Tycoon picked), 'new' (a new airline), 'load' (a saved game or a save file),
+  // 'quick' (ready-made airlines) and 'mp'. The mode's film (FG.modes.sky) stays behind all of them.
   function renderStart() {
-    const pages = { style: startStyle, modes: startModes, menu: startMenu, new: startNew, load: startLoad, quick: startQuick, mp: startMp };
-    $('start-screen').innerHTML = (pages[st.page] || startModes)();
-    $('start-screen').dataset.page = st.page;
+    const pages = { style: startStyle, modes: startModes, new: startNew, load: startLoad, quick: startQuick, mp: startMp };
+    if (st.page === 'menu') { st.page = 'modes'; st.tab = 'tycoon'; }
+    const box = $('start-screen');
+    let page = box.querySelector('.st-page');
+    if (!page) { box.innerHTML = '<div class="st-page"></div>'; page = box.firstChild; }
+    page.innerHTML = (pages[st.page] || startModes)();
+    box.dataset.page = st.page;
+    FG.modes.sky(box, st.tab);
   }
 
-  const back = '<button class="mm-back" data-st="page" data-id="menu">← Tycoon</button>';
+  // A page's top: the way back and its name.
+  const head = (name) => `<header class="st-head"><button data-st="page" data-id="modes">‹ Menu</button><h2>${name}</h2></header>`;
   const gameLine = (s) => `${s.company} · ${G.fmtTime(s.time).replace(/ \d\d:\d\d$/, '')} · ${G.fmtMoney(s.money)} · ` +
     `${s.planes.length ?? s.planes} plane${(s.planes.length ?? s.planes) === 1 ? '' : 's'}`;
 
   function startStyle() {
     const cur = FG.themes.list.find((t) => t.id === FG.themes.current());
     return `<div class="st-card mm-page">
-      <div class="st-hero"><div class="st-logo">✈</div><div><h1>Welcome to Flightgame</h1>
-        <p>Pick a style for the game – click one to try it. You can change it any time in the settings.</p></div></div>
+      ${set.theme ? head('Style') : '<header class="st-head"><h2>Welcome to Flightgame</h2></header>'}
+      <p class="muted">Colours, letters and the look of every window. Click one to try it; you can change it any time.</p>
       ${themePicks('data-st')}
-      <div class="st-actions"><button class="primary big" data-st="styleDone">Continue with ${cur.name} →</button></div>
+      <div class="st-actions"><button class="primary big" data-st="styleDone">${set.theme ? `Keep ${cur.name}` : `Start with ${cur.name}`}</button></div>
     </div>`;
   }
 
   // The main menu: Fly it yourself, Tycoon and Missions.
-  const startModes = () => FG.modes.menuHtml({ game: st.hasGame ? gameLine(G.state) : '' });
-
-  function startMenu() {
-    const s = G.state;
-    return `${FG.modes.sky()}<div class="mm-sky" aria-hidden="true"><span class="mm-plane"><i>✈</i></span><span class="mm-plane two"><i>✈</i></span></div>
-      <div class="st-card mm-card">
-        <div class="mm-logo">✈</div>
-        <h1 class="mm-title">Tycoon</h1>
-        <p class="mm-tag">Build an airline from a single plane.</p>
-        <div class="mm-buttons">
-          ${st.hasGame ? `<button class="mm-btn primary" data-st="continue"><b>Continue</b><span>${gameLine(s)}</span></button>` : ''}
-          <button class="mm-btn" data-st="page" data-id="new"><b>New game</b><span>Found a new airline – today or in the past</span></button>
-          <button class="mm-btn" data-st="page" data-id="load"><b>Load game</b><span>The last save, or a save file</span></button>
-          <button class="mm-btn" data-st="page" data-id="quick"><b>Quick start</b><span>Ready-made airlines, already flying</span></button>
-          ${FG.mp ? '<button class="mm-btn" data-st="page" data-id="mp"><b>Multiplayer</b><span>Play in one world with friends, live</span></button>' : ''}
-        </div>
-        <div class="mm-small">
-          <button data-st="page" data-id="modes">← Main menu</button>
-          <button data-st="settings">⚙ Settings</button>
-        </div>
-        <p class="mm-foot">The 3D view (V) is made for strong devices: a gaming PC or a recent laptop.</p>
-      </div>`;
-  }
+  const menuOf = () => ({ tab: st.tab, mp: !!FG.mp, game: st.hasGame ? { name: G.state.company, line: `${G.state.planes.length} plane${G.state.planes.length === 1 ? '' : 's'}, ${G.fmtMoney(G.state.money)}` } : null });
+  const startModes = () => FG.modes.menuHtml(menuOf());
 
   function startLoad() {
     const saved = G.savedSummary();
-    return `<div class="st-card mm-page">${back}
-      <h2>Load game</h2>
+    return `<div class="st-card mm-page">${head('Load game')}
       <div class="st-label">Saved in this browser</div>
       ${saved ? `<div class="st-continue"><div><b>${saved.company}</b><span>${gameLine(saved)}</span></div>
         <button class="primary big" data-st="loadSaved">Load ▶</button></div>` : '<p class="muted">No saved game in this browser yet.</p>'}
@@ -2543,8 +2528,7 @@
   }
 
   function startQuick() {
-    return `<div class="st-card mm-page">${back}
-      <h2>Quick start</h2><p class="muted">Ready-made airlines, already flying – good for trying things out.${st.hasGame ? ' Starting one replaces your saved game.' : ''}</p>
+    return `<div class="st-card mm-page">${head('Quick start')}<p class="muted">Ready-made airlines, already flying – good for trying things out.${st.hasGame ? ' Starting one replaces your saved game.' : ''}</p>
       ${startPresets()}</div>`;
   }
 
@@ -2565,7 +2549,7 @@
   function startMp() {
     const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
     const room = st.mpRoom;
-    let h = `<div class="st-card mm-page">${back}<h2>Multiplayer</h2>
+    let h = `<div class="st-card mm-page">${head('Multiplayer')}
       <p class="muted">Play in one world with friends, live. One of you opens a room for their game and sends the others its
       code; they join with an airline of their own. You compete for the same passengers and slots, see each other's planes,
       and the host's clock sets the time and the speed for everyone. Browser and desktop players can share a room.</p>`;
@@ -2642,8 +2626,7 @@
   function startNew() {
     validStartPlane();
     const ap = G.airportByCode[st.airport];
-    return `<div class="st-card mm-page">${back}
-      <h2>New airline</h2>
+    return `<div class="st-card mm-page">${head('New airline')}
       <label class="st-label" for="st-name">Airline name</label>
       <input id="st-name" maxlength="40" value="${(st.name ?? C.companyName).replace(/"/g, '&quot;')}">
       <div class="st-label">Mode</div>${startChoices('mode', C.modes, st.mode)}
@@ -2654,7 +2637,6 @@
       <div class="st-label">First aircraft <span class="muted">leased, with crew</span></div>
       <div class="st-planes">${startPlanes()}</div>
       <div class="st-actions">
-        <button data-st="page" data-id="menu">Back</button>
         <button class="primary big" data-st="start">Start airline ✈</button>
       </div>
       ${st.hasGame ? '<p class="muted st-warn">Starting a new airline replaces your saved game.</p>' : ''}
@@ -2679,6 +2661,7 @@
   function closeStart() {
     st.open = false;
     $('start-screen').hidden = true;
+    FG.modes.sky($('start-screen'), null); // (the film stops)
   }
 
   function onStartClick(e) {
@@ -2686,9 +2669,16 @@
     if (!b || b.disabled) return;
     const { st: what, id } = b.dataset;
     if (what === 'continue') { enterGame(FG.modes.flying ? 'Getting your aircraft ready…' : 'Back to your airline…', () => {}); return; }
-    if (what === 'play') { // (a mode of the main menu: the flying ones are this page again with ?play=)
-      if (id === 'tycoon') { st.page = 'menu'; renderStart(); $('start-screen').scrollTop = 0; }
-      else { showLoading(id === 'fly' ? 'Getting your aircraft ready…' : 'Getting the missions ready…'); FG.modes.go(id); }
+    if (what === 'tab') { // (a mode of the main menu: its film and what there is to do; picked again, it begins)
+      if (st.tab === id) { const go = document.querySelector('.md-now .md-do.main'); if (go) go.click(); return; }
+      st.tab = id;
+      try { localStorage.setItem('flightgame.tab', id); } catch (err) { /* private mode */ }
+      FG.modes.pick($('start-screen'), id, menuOf());
+      return;
+    }
+    if (what === 'play') { // (the flying modes are this page again with ?play=)
+      showLoading(id === 'fly' ? 'Getting your aircraft ready…' : 'Getting the missions ready…');
+      FG.modes.go(id);
       return;
     }
     if (what === 'start') { enterGame('Founding your airline…', startNewGame); return; }

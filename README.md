@@ -137,11 +137,12 @@ also has four styles of the same engines (Standard; Deep: darker and heavier; Op
 Soft: muffled, for long sessions) and **▶ Preview**, a whole jet, turboprop or piston flight in about 40 s heard from
 a chase camera, also while paused, so you can compare them (a style picked during the preview changes it at once).
 
-**Main menu**: the very first start asks for a style, then the main menu offers the three modes, and *▶ Continue* for a
-saved airline. *Tycoon* offers *Continue*, *New game*,
-*Load game* (the last save in this browser, or a `.json` save file; ⋯ → *Save to file* makes one, and the desktop
-version, [flightgame-rust](https://github.com/lianhirter-arch/flightgame-rust), reads and writes the same files) and
-*Quick start*. A loading screen stays up until the map has its tiles. The 3D view asks once whether the device
+**Main menu**: the very first start asks for a style. The main menu has the three modes along the bottom; the one picked
+fills the screen with a film from the game and says what there is to do in it: a flight to choose, the missions, or for
+*Tycoon* *Continue*, *New airline*, *Load* (the last save in this browser, or a `.json` save file; ⋯ → *Save to file*
+makes one, and the desktop version, [flightgame-rust](https://github.com/lianhirter-arch/flightgame-rust), reads and writes
+the same files), *Quick start* and *Multiplayer*. The film stands still where the system asks for less motion or the
+browser saves data. A loading screen stays up until the map has its tiles. The 3D view asks once whether the device
 is strong enough (it needs a fast graphics chip) and names the graphics chip the browser reports.
 
 **Styles** (⋯ → Settings → Style, or on the start screen): *Night* (the classic dark look), *Tycoon*
@@ -581,7 +582,11 @@ All content is plain data:
   stretched to its own length. Each type's hangar picture (`models/hangar/*.webp`) and map icon
   (`models/icons/*.webp`) are made with `tools/hangar_shots.html`
 - `js/data/events.js` – random events, incidents and their newspaper stories
-- `css/themes.css`, `js/themes.js` – the interface styles: colours, fonts, the section bar's place and icons
+- `img/<mode>.mp4` – the films behind the main menu, made in the game by `tools/videos.mjs` (as `tools/pictures.mjs` makes
+  the pictures); the Rust app plays the same files
+- `fonts/` – the typefaces (`fonts/README.md`); the Rust app builds in the same files
+- `css/themes.css`, `js/themes.js` – the interface styles: colours, fonts, the section bar's place and icons. The Rust app
+  takes its colours from `css/style.css` and `css/themes.css`, so both look the same
   (pixel art and pictograms). A new style is a block of `:root[data-theme=<id>]` rules plus an entry in
   `js/themes.js`
 - `js/data/presets.js` – the Quick start airlines (home, money, planes and their routes)

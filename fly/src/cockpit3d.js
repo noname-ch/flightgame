@@ -2260,6 +2260,9 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   camera.up.set(-Math.sin(yaw) * Math.sin(pitch), -Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch));
   camera.lookAt(-ex + Math.sin(yaw) * Math.cos(pitch), hy + Math.cos(yaw) * Math.cos(pitch), hz + Math.sin(pitch));
   camera.updateMatrixWorld();
+  // (drawing the shadows, three.js goes back to the size the window had at the start: the deck was far too big after a resize)
+  const pr = renderer.getPixelRatio();
+  renderer.setViewport(0, 0, W / pr, H / pr);
   if (pit.cabin) shadows(renderer, now, d);
   renderer.clearDepth();
   renderer.render(pit.scene, camera);

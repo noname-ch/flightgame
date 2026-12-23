@@ -47,6 +47,11 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   for a small quick one). A new mission needs a shot there. They were drawn without map tiles, so they look up at the sky
   or fly over clouds; with a graphics card and the internet they may show the ground too. `tycoon` comes from
   `tools/pictures.html` (the real 2D map). `FG.modes.pic(name)` gives a picture's address.
+- One look, two apps: the Rust app's menu (its `src/home.rs`, `src/style.rs`) is this one again and builds in
+  `css/style.css` and `css/themes.css` (the colour variables), `fonts/`, `img/` and `fly/src/data/missions.js`. Keep the
+  variables' names and formats (`#hex`, `rgba()`), and change a menu page in both. Selected things take `--accent`, stars
+  `--gold`, corners `--round`, text `--font`: no colours of a page's own.
+- The menu's films (`img/<mode>.mp4`): `node tools/videos.mjs` (H.264 without B-frames, or the Rust app can't play them).
 
 ## Every push
 

@@ -34,8 +34,11 @@
   --title: #5c4630;     /* window title bar */
   --px-k: #1c1a16;
   --px-w: #f0ece0;
+  --round: 0px;
+  --on-accent: #1c1a16;
+  --font: "Pixelify Sans", Verdana, Tahoma, sans-serif;
 }
-:root[data-theme="tycoon"] body { font: 600 13px/1.35 "Pixelify Sans", Verdana, Tahoma, sans-serif; }
+:root[data-theme="tycoon"] body { font: 400 13px/1.35 var(--font); }
 :root[data-theme="tycoon"] button,
 :root[data-theme="tycoon"] .icon-btn,
 :root[data-theme="tycoon"] .chips button,
@@ -124,8 +127,6 @@
 :root[data-theme="tycoon"] .mk-delivery { background: var(--panel-2); color: var(--text); border-radius: 0; }
 :root[data-theme="tycoon"] .mk-specs div { border-top-color: #8c887e; }
 :root[data-theme="tycoon"] .mk-close { border-radius: 0; color: var(--text); }
-:root[data-theme="tycoon"] #start-screen { background: #4a6e8c repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.04) 0 8px, transparent 8px 16px); }
-:root[data-theme="tycoon"] .st-logo { border-radius: 0; background: var(--title); box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.35); transform: none; }
 :root[data-theme="tycoon"] .st-continue { background: var(--panel-2); border-radius: 0; }
 :root[data-theme="tycoon"] #map, :root[data-theme="tycoon"] #map.map-dark { --m-panel: #a8a49c; --m-ink: #1c1a16; --m-hairline: #4a463e; }
 :root[data-theme="tycoon"] #map .leaflet-bar, :root[data-theme="tycoon"] #map .leaflet-control-layers {
@@ -150,10 +151,12 @@
   --pos: #16a34a;
   --neg: #dc2626;
   --warn: #b45309;
+  --round: 14px;
+  --font: Nunito, "Segoe UI", system-ui, sans-serif;
 }
-:root[data-theme="metropolis"] body { font: 14px/1.45 Nunito, "Segoe UI", system-ui, sans-serif; }
+:root[data-theme="metropolis"] body { font: 14px/1.45 var(--font); }
 :root[data-theme="metropolis"] button, :root[data-theme="metropolis"] .chips button { border-radius: 999px; background: #fff; border-color: var(--input-border); color: var(--text); }
-:root[data-theme="metropolis"] .theme-pick, :root[data-theme="metropolis"] .mm-btn { border-radius: 16px; }
+:root[data-theme="metropolis"] .theme-pick { border-radius: 16px; }
 :root[data-theme="metropolis"] button.primary, :root[data-theme="metropolis"] .mk-buy button.big.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-theme="metropolis"] .chips button.on, :root[data-theme="metropolis"] #market .chips button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 :root[data-theme="metropolis"] select, :root[data-theme="metropolis"] input, :root[data-theme="metropolis"] .mk-bar select { background: #fff; color: var(--text); border-radius: 10px; border-color: var(--input-border); }
@@ -202,11 +205,6 @@
 :root[data-theme="metropolis"] .mk-buy button.big { background: #fff; border-color: var(--input-border); border-radius: 14px; }
 :root[data-theme="metropolis"] .mk-close { border-color: var(--input-border); }
 :root[data-theme="metropolis"] .mk-close:hover { background: #e3edf8; }
-:root[data-theme="metropolis"] #start-screen {
-  background: radial-gradient(ellipse at 15% 0%, rgba(47, 143, 232, 0.28), transparent 55%),
-    radial-gradient(ellipse at 90% 100%, rgba(22, 163, 74, 0.2), transparent 55%), rgba(233, 238, 244, 0.86);
-}
-:root[data-theme="metropolis"] .st-logo { background: linear-gradient(135deg, #4aa8ff, #2f6fe8); box-shadow: 0 8px 24px rgba(47, 143, 232, 0.35); border-radius: 50%; transform: none; }
 :root[data-theme="metropolis"] .st-choice, :root[data-theme="metropolis"] .st-plane { background: #fff; border-radius: 16px; }
 :root[data-theme="metropolis"] .st-choice.on, :root[data-theme="metropolis"] .st-plane.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 8px 24px rgba(47, 143, 232, 0.2); }
 :root[data-theme="metropolis"] #start-screen input, :root[data-theme="metropolis"] #start-screen select { background: #fff; }
@@ -233,8 +231,11 @@
   --warn: #fee761;
   --px-k: #000;
   --px-w: #f4f4f4;
+  --round: 0px;
+  --on-accent: #181425;
+  --font: "Pixelify Sans", monospace;
 }
-:root[data-theme="pixel"] body { font: 14px/1.35 "Pixelify Sans", monospace; -webkit-font-smoothing: none; }
+:root[data-theme="pixel"] body { font: 14px/1.35 var(--font); -webkit-font-smoothing: none; }
 :root[data-theme="pixel"] h1, :root[data-theme="pixel"] h2, :root[data-theme="pixel"] h3, :root[data-theme="pixel"] h4,
 :root[data-theme="pixel"] #money, :root[data-theme="pixel"] #clock-time, :root[data-theme="pixel"] #rail small,
 :root[data-theme="pixel"] .mk-top h1, :root[data-theme="pixel"] .pc-type {
@@ -304,11 +305,6 @@
 :root[data-theme="pixel"] .mk-tile.sel { background: #3a4466; box-shadow: 4px 4px 0 var(--accent); border-color: #000; }
 :root[data-theme="pixel"] .mk-specs div { border-top: 2px dotted #3a4466; }
 :root[data-theme="pixel"] .mk-close { border-radius: 0; }
-:root[data-theme="pixel"] #start-screen {
-  background: #181425; background-image: linear-gradient(#262b44 2px, transparent 2px), linear-gradient(90deg, #262b44 2px, transparent 2px);
-  background-size: 32px 32px;
-}
-:root[data-theme="pixel"] .st-logo { border-radius: 0; background: #e43b44; border: 3px solid #000; box-shadow: 4px 4px 0 #000; transform: none; }
 :root[data-theme="pixel"] .st-continue { background: #3a4466; border: 2px solid #000; border-radius: 0; }
 :root[data-theme="pixel"] #map, :root[data-theme="pixel"] #map.map-dark { --m-panel: #3a4466; --m-ink: #f4f4f4; --m-hairline: #000; }
 :root[data-theme="pixel"] #map .leaflet-bar, :root[data-theme="pixel"] #map .leaflet-control-layers {
@@ -335,8 +331,10 @@
   --pos: #3ddc84;
   --neg: #ff5a4f;
   --warn: #ffcc00;
+  --round: 0px;
+  --on-accent: #0a0a0a;
 }
-:root[data-theme="board"] body { font: 13px/1.45 B612, "Segoe UI", sans-serif; }
+:root[data-theme="board"] body { font: 13px/1.45 var(--font); }
 :root[data-theme="board"] #money, :root[data-theme="board"] #clock-time, :root[data-theme="board"] .mk-money,
 :root[data-theme="board"] table.small td, :root[data-theme="board"] .mk-specs dd, :root[data-theme="board"] .tl-axis {
   font-family: "B612 Mono", ui-monospace, monospace;
@@ -404,11 +402,6 @@
 :root[data-theme="board"] .mk-delivery { background: #111; border-left-color: var(--accent); }
 :root[data-theme="board"] .mk-buy button.big { border-radius: 3px; background: #1c1c1c; }
 :root[data-theme="board"] .b.new { background: #1f4fbf; }
-:root[data-theme="board"] #start-screen {
-  background: rgba(0, 0, 0, 0.9) repeating-linear-gradient(-45deg, rgba(255, 204, 0, 0.05) 0 24px, transparent 24px 48px);
-}
-:root[data-theme="board"] .st-logo { background: var(--accent); color: #000; border-radius: 4px; box-shadow: none; transform: none; }
-:root[data-theme="board"] .st-hero h1 { text-transform: uppercase; letter-spacing: 0.08em; }
 :root[data-theme="board"] .st-choice, :root[data-theme="board"] .st-plane, :root[data-theme="board"] .st-continue { border-radius: 3px; }
 :root[data-theme="board"] #map, :root[data-theme="board"] #map.map-dark { --m-panel: rgba(10, 10, 10, 0.9); --m-ink: #ffcc00; --m-hairline: #333; }
 :root[data-theme="board"] #map .leaflet-bar, :root[data-theme="board"] #map .leaflet-control-layers { border-radius: 3px; }

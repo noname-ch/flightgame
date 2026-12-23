@@ -1,7 +1,7 @@
 // Interface styles (Settings → Style, and the start screen): colours, fonts and the look and place of the
 // section bar. A style is html[data-theme=<id>] with its rules in css/themes.css; 'night' has none (the
 // classic dark look of css/style.css). Loaded in <head>, so the saved style is there before the page draws;
-// each style's web fonts load only when it is picked. The section bar gets two new icon sets here: pixel art
+// the typefaces are in fonts/ (css/style.css names them; the browser loads only those a style uses). The section bar gets two new icon sets here: pixel art
 // (Tycoon, Pixel) and pictograms (Metropolis, Departure board).
 (function () {
   window.FG = window.FG || {};
@@ -11,29 +11,18 @@
     { id: 'night', name: 'Night', desc: 'The classic dark look.',
       swatch: ['#0b0f15', '#131a24', '#ef4444', '#e5e7eb'] },
     { id: 'tycoon', name: 'Tycoon', desc: 'Bevelled grey windows and a toolbar along the top, like a 90s transport tycoon.',
-      fonts: 'family=Pixelify+Sans:wght@400;600;700', swatch: ['#a8a49c', '#5c4630', '#e8b020', '#1c1a16'] },
+      swatch: ['#a8a49c', '#5c4630', '#e8b020', '#1c1a16'] },
     { id: 'metropolis', name: 'Metropolis', desc: 'Light frosted panels and a round dock at the bottom, like a modern city builder.',
-      fonts: 'family=Nunito:wght@400;600;700;800', swatch: ['#eef3f8', '#ffffff', '#2f8fe8', '#1d2733'] },
+      swatch: ['#eef3f8', '#ffffff', '#2f8fe8', '#1d2733'] },
     { id: 'pixel', name: 'Pixel', desc: 'Chunky pixel art with hard outlines and a tool palette, like a sprite editor.',
-      fonts: 'family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;600;700', swatch: ['#181425', '#3a4466', '#feae34', '#63c74d'] },
+      swatch: ['#181425', '#3a4466', '#feae34', '#63c74d'] },
     { id: 'board', name: 'Departure board', desc: 'Black and airport-sign yellow, with flip-board numbers.',
-      fonts: 'family=B612:wght@400;700&family=B612+Mono:wght@400;700', swatch: ['#0a0a0a', '#1a1a1a', '#ffcc00', '#f2f2f2'] },
+      swatch: ['#0a0a0a', '#1a1a1a', '#ffcc00', '#f2f2f2'] },
   ];
-
-  const loaded = {};
-  function loadFonts(t) {
-    if (!t.fonts || loaded[t.id]) return;
-    loaded[t.id] = true;
-    const l = document.createElement('link');
-    l.rel = 'stylesheet';
-    l.href = `https://fonts.googleapis.com/css2?${t.fonts}&display=swap`;
-    document.head.appendChild(l);
-  }
 
   function apply(id) {
     const t = THEMES.find((x) => x.id === id) || THEMES[0];
     document.documentElement.dataset.theme = t.id;
-    loadFonts(t);
     return t.id;
   }
 

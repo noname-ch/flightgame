@@ -183,11 +183,22 @@ try {
     const first = document.querySelector('[data-st=styleDone]');
     if (!first) throw new Error('no style picker on the first start');
     first.click();
-    const modes = [...document.querySelectorAll('.md-card [data-st=play]')].map((b) => b.dataset.id).join();
+    const modes = [...document.querySelectorAll('.md-card')].map((b) => b.dataset.id).join();
     if (modes !== 'fly,tycoon,missions') throw new Error(`main menu: the modes are ${modes || 'missing'}`);
     if (FG.pilot || FG.missions) throw new Error('the flying was loaded for the main menu (js/modes.js)');
-    if (document.querySelectorAll('.md-sky img, .md-art img').length !== 4) throw new Error('main menu: its pictures are missing');
-    document.querySelector('[data-st=play][data-id=tycoon]').click();
+    if (document.querySelectorAll('.md-sky img, .md-card img').length !== 4) throw new Error('main menu: its pictures are missing');
+  });
+  // each mode picked: its film plays, and there is something to do in it
+  for (const id of ['fly', 'missions', 'tycoon']) {
+    await evaluate((id) => document.querySelector(`.md-card[data-id=${id}]`).click(), id);
+    await waitFor((id) => { const v = document.querySelector('.md-sky > div:last-child video'); return v && v.src.includes(`/img/${id}.mp4`) && v.currentTime > 0.2 && v.videoWidth >= 640; }, 20000, `the menu's film of ${id} (img/${id}.mp4)`, id);
+    const m = await evaluate((id) => ({ h: document.querySelector('.md-now h2').textContent, main: document.querySelectorAll('.md-now .md-do.main').length, on: document.querySelector('.md-card.on').dataset.id }), id);
+    if (!m.h || m.main !== 1 || m.on !== id) errors.push(`main menu, ${id}: ${JSON.stringify(m)}`);
+  }
+  // the typefaces of fonts/ are there (the Rust app builds in the same files)
+  const faces = await evaluate(async () => { await Promise.all(['400 14px B612', '700 14px B612', '400 14px Nunito', '400 14px "Pixelify Sans"', '400 14px Silkscreen', '400 14px "B612 Mono"'].map((f) => document.fonts.load(f))); return [...document.fonts].filter((f) => f.status === 'error').map((f) => `${f.family} ${f.weight}`); });
+  if (faces.length) errors.push(`typefaces missing: ${faces.join(', ')}`);
+  await evaluate(() => {
     document.querySelector('[data-st=page][data-id=new]').click();
     document.querySelector('[data-st=start]').click();
   });
@@ -1596,6 +1607,7 @@ try {
       for (const k of ['m', 's']) if (!(await fetch(`img/${k}-${m.id}.webp`)).ok) bad.push(`${m.id}: no picture (tools/pictures.mjs)`);
     }
     const n = document.querySelectorAll('.ms-item').length;
+    if (Object.keys(P.types).length !== FG.modes.AIRCRAFT) bad.push(`the menu says ${FG.modes.AIRCRAFT} aircraft, there are ${Object.keys(P.types).length} (js/modes.js)`);
     FG.missions.start('woods');
     return { n, list: FG.missions.list.length, bad, save: G.save() };
   });

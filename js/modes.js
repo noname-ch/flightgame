@@ -33,33 +33,71 @@
   }
 
   // ---------- the main menu (the start screen's first page, js/ui.js startModes) ----------
-  // Pictures: taken in the game (tools/pictures.mjs), kept in img/.
+  // The three modes along the bottom; the one picked fills the screen with its film and says what there is to do in it.
+  // The Rust app's menu (its src/home.rs) is the same and takes the same files: img/<mode>.webp and .mp4 (filmed in the
+  // game: tools/pictures.mjs, tools/videos.mjs), the colours of css/ and the typefaces of fonts/. Change both together.
+  const MODES = {
+    fly: ['Fly it yourself', 'Any airport in the world. Take off, land, or let the autopilot do it.'],
+    tycoon: ['Tycoon', 'Build an airline from a single plane: routes, timetables, airports, rivals.'],
+    missions: ['Missions', 'A strip deep in the woods, a storm across the runway, both engines out. Can you land it?'],
+  };
+  const AIRCRAFT = 22; // (fly/src/pilot.js TYPES; the smoke test counts them)
   const pic = (name) => `img/${name}.webp${V}`;
-  const sky = () => `<div class="md-sky" aria-hidden="true"><img src="${pic('title')}" alt="" decoding="async" fetchpriority="high"></div>`;
-  // o: { game: a line about the saved airline or '' }. Clicks: data-st="play" (ui.js onStartClick).
+  const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !!(navigator.connection && navigator.connection.saveData);
+
+  // The film behind the start pages, in `box` (kept there from page to page): `id` a mode, or null: nothing any more.
+  function sky(box, id) {
+    let el = box.querySelector('.md-sky');
+    if (!id) { if (el) el.remove(); return; }
+    if (!el) { el = document.createElement('div'); el.className = 'md-sky'; el.setAttribute('aria-hidden', 'true'); box.prepend(el); }
+    if (el.dataset.id === id) return;
+    el.dataset.id = id;
+    const old = [...el.children], next = document.createElement('div');
+    next.innerHTML = `<img src="${pic(id)}" alt="" decoding="async" fetchpriority="high">`;
+    if (!still()) {
+      const v = document.createElement('video');
+      Object.assign(v, { muted: true, loop: true, playsInline: true, src: `img/${id}.mp4${V}` });
+      v.addEventListener('playing', () => v.classList.add('on'), { once: true });
+      next.appendChild(v);
+      v.play().catch(() => { /* the picture stays */ });
+    }
+    el.appendChild(next);
+    // (the new one comes in over the old one, which goes once it is covered)
+    if (old.length) { next.className = 'in'; setTimeout(() => old.forEach((x) => x.remove()), 800); }
+  }
+
+  // What there is to do in a mode. o: { game: { name, line } or null (the saved airline), mp: multiplayer is there }
+  function doing(id, o) {
+    const b = (st, data, text, main, sub) => `<button class="md-do${main ? ' main' : ''}" data-st="${st}"${data ? ` data-id="${data}"` : ''}><b>${text}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
+    if (id === 'fly') return b('play', 'fly', 'Choose a flight', true);
+    if (id === 'missions') return b('play', 'missions', stars() && stars().stars ? 'Fly a mission' : 'Fly your first mission', true);
+    return (o.game ? b('continue', '', 'Continue', true, `${o.game.name}, ${o.game.line}`) : '') + b('page', 'new', 'New airline', !o.game) +
+      b('page', 'load', o.game ? 'Load' : 'Load or import') + b('page', 'quick', 'Quick start') + (o.mp ? b('page', 'mp', 'Multiplayer') : '');
+  }
+  const about = (id, o) => `<h2>${MODES[id][0]}</h2><p>${MODES[id][1]}</p><div class="md-acts">${doing(id, o)}</div>`;
+
+  // The menu's page. o.tab: the mode picked. Clicks: data-st (ui.js onStartClick); 'tab' picks a mode (pick below).
   function menuHtml(o) {
     const got = stars();
-    const card = (id, name, text, extra = '') => `<div class="md-card md-${id}">
-        <button class="md-go" data-st="play" data-id="${id}"><span class="md-art"><img src="${pic(id)}" alt="" decoding="async"></span><b>${name}</b><span class="md-text">${text}</span></button>${extra}</div>`;
-    return `${sky()}<div class="md-wrap">
-        <h1 class="mm-title md-title"><span>✈</span> Flightgame</h1>
-        <div class="md-cards">
-          ${card('fly', 'Fly it yourself', '22 aircraft, any airport in the world. Take off, land, or let the autopilot do it.')}
-          ${card('tycoon', 'Tycoon', 'Build an airline from a single plane: routes, timetables, airports, rivals.',
-    o.game ? `<button class="md-more" data-st="continue"><b>▶ Continue</b><span>${o.game}</span></button>` : '')}
-          ${card('missions', 'Missions', 'A strip deep in the woods, a storm across the runway, both engines out. Can you land it?',
-    got ? `<div class="md-more md-stars"><b>★ ${got.stars}</b><span>of ${got.max} stars</span></div>` : '')}
-        </div>
-        <div class="mm-small">
-          <button data-st="page" data-id="style">🎨 Style</button>
-          <button data-st="settings">⚙ Settings</button>
-        </div>
-        <p class="mm-foot">Flying and the 3D view need a strong device: a gaming PC, a recent laptop or a good phone.<span>Pictures from the game · Imagery © Esri</span></p>
+    const line = { fly: `${AIRCRAFT} aircraft`, tycoon: o.game ? o.game.name : 'Start your first airline', missions: got ? `${got.stars} of ${got.max} stars` : '45 stars to win' };
+    return `<div class="md-wrap">
+        <header class="md-head"><h1 class="md-title">Flightgame</h1>
+          <nav><button class="md-do small" data-st="page" data-id="style">Style</button><button class="md-do small" data-st="settings">Settings</button></nav></header>
+        <section class="md-now" aria-live="polite">${about(o.tab, o)}</section>
+        <div class="md-cards" role="group" aria-label="What to play">${Object.keys(MODES).map((id) => `<button class="md-card${id === o.tab ? ' on' : ''}" data-st="tab" data-id="${id}" aria-pressed="${id === o.tab}">
+          <img src="${pic(id)}" alt="" decoding="async"><b>${MODES[id][0]}</b><span>${line[id]}</span></button>`).join('')}</div>
+        <p class="mm-foot">Filmed in the game. Imagery © Esri</p>
       </div>`;
+  }
+  // Another mode picked: only what changes.
+  function pick(box, id, o) {
+    sky(box, id);
+    for (const c of box.querySelectorAll('.md-card')) { c.classList.toggle('on', c.dataset.id === id); c.setAttribute('aria-pressed', c.dataset.id === id); }
+    box.querySelector('.md-now').innerHTML = about(id, o);
   }
 
   FG.modes = {
-    current, flying, url, stars, menuHtml, pic, sky,
+    current, flying, url, stars, menuHtml, pick, pic, sky, AIRCRAFT,
     go(mode, params) { location.href = url(mode, params); },
     early() {
       if (!flying) return;
