@@ -4,13 +4,20 @@
 
 What we could build next: see [ROADMAP.md](ROADMAP.md).
 
-A small airline management game in the browser, in a dark theme. The start screen lets you
+An aviation game in the browser with three modes, picked in the main menu:
+
+- **Fly it yourself**: 22 aircraft flown by hand, from any airport in the world (see [fly/README.md](fly/README.md)).
+- **Tycoon**: build an airline from a single plane (this page).
+- **Missions**: fifteen flights with a goal and three stars each: a strip in the woods, a gale across the runway, both
+  engines out ([Missions](#missions)).
+
+Tycoon is a small airline management game, in a dark theme. Its start screen lets you
 continue your saved airline or found a new one: pick its name, the mode, the difficulty, your home
 airport (30 small airports across the world with cheap slots, `startAirports` in `config.js`) and your first
 leased aircraft (ATR 72, Dash 8-400, E190, A220-300, A320neo or 737-800). The default is
 **Bern-Belp (BRN)** with an **Airbus A220-300**.
 
-**Quick start** (top of the start screen) skips the setup for testing: one click starts a ready-made
+**Quick start** (in Tycoon's menu) skips the setup for testing: one click starts a ready-made
 airline whose planes already fly daily timetables (Swiss regional, European network, Widebodies,
 Busy hub with 20 planes, Sandbox with CHF 1 billion, Hard start). `index.html?preset=<id>` (for
 example `?preset=europe`) starts one straight away, on every reload. The presets are in
@@ -101,7 +108,7 @@ The control surfaces move too: flaps out for take-off and further for landing (p
 cut out of the wing, that slide back and down so a slot opens behind it; the Concorde has none), ailerons when rolling into or out
 of a turn, elevators when pitching (rotation, flare) and the rudder when turning, also steering on the ground. Every
 model is cut into the parts that can break off in a crash (`js/livery.js` PARTS: the wing tips, the outer wings, the
-elevators and the rudder, and the fuselage ahead of the wing and behind it, measured on each model: bodyBreaks): flown by hand ([Flightgame · Fly](https://github.com/noname-ch/flightgame-fly)) a plane
+elevators and the rudder, and the fuselage ahead of the wing and behind it, measured on each model: bodyBreaks): flown by hand ([Fly it yourself](fly/README.md)) a plane
 that loses one is drawn without it, the break torn and sooty, its wing-tip light gone, and the part falls away
 tumbling and lies where it lands (`js/view3d.js` pilotPieces); a wreck lies on its belly and chars as it burns. A crash
 is a fireball as big as the fuel (it rises as it burns, and rolls on a little the way the plane was going: G.blasts
@@ -130,7 +137,8 @@ also has four styles of the same engines (Standard; Deep: darker and heavier; Op
 Soft: muffled, for long sessions) and **▶ Preview**, a whole jet, turboprop or piston flight in about 40 s heard from
 a chase camera, also while paused, so you can compare them (a style picked during the preview changes it at once).
 
-**Main menu**: the very first start asks for a style, then the main menu offers *Continue*, *New game*,
+**Main menu**: the very first start asks for a style, then the main menu offers the three modes, and *▶ Continue* for a
+saved airline. *Tycoon* offers *Continue*, *New game*,
 *Load game* (the last save in this browser, or a `.json` save file; ⋯ → *Save to file* makes one, and the desktop
 version, [flightgame-rust](https://github.com/lianhirter-arch/flightgame-rust), reads and writes the same files) and
 *Quick start*. A loading screen stays up until the map has its tiles. The 3D view asks once whether the device
@@ -392,11 +400,10 @@ Cameras, as in DCS (on phones the buttons show only their icons):
 - 🪽 Wing (N, DCS's F4): a camera on the wing, out towards the tip, looking ahead; it pitches and rolls with the
   plane. N again: the other wing.
 
-**Fly it yourself** (P, or ✈ Fly among the 3D buttons) opens the flying page,
-[Flightgame · Fly](https://noname-ch.github.io/flightgame-fly/) ([its repo](https://github.com/noname-ch/flightgame-fly)):
-sixteen aircraft flown by hand in the same world, with an A320-style autopilot, FCU and MCDU, and the A350s' 3D
-flight deck. It opens with the selected plane's type and airport, and a plane of yours in the air to take over;
-your airline's save is read there but never written. ← Back to Flightgame comes back.
+**Fly it yourself** (the main menu, P, or ✈ Fly among the 3D buttons): twenty-two aircraft flown by hand in the same
+world, with an A320-style autopilot, FCU and MCDU, and 3D flight decks ([fly/README.md](fly/README.md) has all of it).
+From the airline game it opens with the selected plane's type and airport, and a plane of yours in the air to take
+over; your airline's save is read there but never written. ← Back to your airline goes straight on with it.
 
 V goes back to the chase camera from the fly-by or wing camera; otherwise it switches between 2D and 3D. B and N
 open the 3D view if needed and take the selected plane (or the first one in the air). The camera buttons and
@@ -486,6 +493,27 @@ need a GitHub account), or Copy puts it on the clipboard.
 
 Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F4 = weather, F9 = photo mode. M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): which recorded bass, roar and screech the jets play (several of each; on Auto each type gets its own, old jets a turbojet screech), how loud each part is (bass, roar, screech, whine, air, engine start, far away, APU) and the screech's pitch and speed, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
 
+## Missions
+
+The main menu's third mode (`?play=missions`): real airports, their real ground, and an aircraft that suits the job.
+
+- **Wilderness**: a DC-3 onto Bella Coola's strip in the forest, an ATR through a jungle storm, and the whole trip down
+  the Atnarko canyon through gates.
+- **Crosswind**: from 18 knots at Zurich (how a crab works) over Wellington and Madeira to 42 knots, gusting past 50,
+  in a 777 at Keflavík.
+- **Mountains**: Föhn in Innsbruck, snow in Samedan, Courchevel's 537 m of slope in a Ju 52.
+- **Emergencies**: an A330 with both engines out over the Atlantic, an engine fire just after take-off.
+- **Special**: an A350 landing itself in thick fog, an F-15 through the Grand Canyon, St. Barths' beach runway.
+
+The first star is for landing in one piece and stopping on the runway, the second and third are each mission's own (a
+soft touchdown, the first metres of the runway, the nose straight, the time). The best result of each is kept in the
+browser. A flight waits until you take the controls; the line at the top points to the next gate or the runway and says
+how you are on the glide path. Checkpoints (Z, Backspace) work for practising, but then only the first star counts.
+
+The wind is rougher here than in free flying: it gusts, it shakes the aircraft and it blows on down to the ground. The
+rudder (Q E, or the buttons on a phone) turns the nose out of the crab in the flare; more than 18° sideways at touchdown
+folds the gear, and on the ground the wind goes on pushing the tail round.
+
 ## Photo mode
 
 F4 (or 🌦 Weather under the 3D view, ⋯ → Weather, or a click on the weather chip) opens the Weather window, any time
@@ -512,6 +540,9 @@ Enter takes the picture (screen size, 4K or 6K, JPG or PNG), H hides the panel, 
 on as it was. Code: `js/photo.js` (the mode) and `js/photo3d.js` (the renderer).
 
 ## Extending
+
+- **Missions**: `fly/src/data/missions.js`, one entry each (its head says what every field does): the aircraft, the
+  airport and runway, where it starts, the weather, gates, what breaks and when, the two extra stars.
 
 All content is plain data:
 

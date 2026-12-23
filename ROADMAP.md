@@ -111,6 +111,8 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 
 Recent milestones, newest first (see `git log` for the rest):
 
+- Three modes in the main menu (js/modes.js): Fly it yourself is back in this repo (fly/), Tycoon is the airline game,
+  and Missions are new: fifteen flights with goals and stars, gusts and real crosswind landings, gates, fog, 3D forests.
 - Photo mode (F9, js/photo.js + js/photo3d.js), browser only: the game paused, own time of day, season and weather,
   lens, focus, looks, frames, pictures up to 6K; High and Ultra ray-march the clouds, their shadows and the light rays.
 - Play together: multiplayer rooms (js/multiplayer.js, MULTIPLAYER.md). A host opens a room for their game, friends
@@ -120,7 +122,7 @@ Recent milestones, newest first (see `git log` for the rest):
 
 - Liveries (F7, js/liverywin.js): the airline's livery and one for each plane, 32 built in (cheatlines, new fin logos),
   a designer with a live 3D preview, share codes and files, and a community list (community/liveries.json).
-- Fly it yourself (P, ✈ Fly): an A350-900/-1000 flown by hand in 3D (now in github.com/noname-ch/flightgame-fly): Airbus normal law, engines that
+- Fly it yourself (P, ✈ Fly): an A350-900/-1000 flown by hand in 3D (fly/): Airbus normal law, engines that
   spool, flaps, gear, spoilers, brakes, reversers; PFD, engine and config displays, ILS, GPWS warnings and callouts;
   touchdowns rated; chase, cockpit (HUD), wing and fly-by cameras; start on a runway, on final or take over your A350.
 - Fly it yourself with ten aircraft, each flying in its own way: A350-900/-1000 and A320 (Airbus law), 737-800 and

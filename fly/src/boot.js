@@ -1,0 +1,81 @@
+// Starts the game's world without its interface (src/guard.js keeps your save untouched), opens the 3D view and the
+// mode's own screen:
+//   ?play=fly       the "Fly it yourself" start screen (src/select.js), filled from the link:
+//                   &type=A320&from=ZRH&rw=14&to=GVA&crz=340&mode=runway|final|takeover&plane=<id>&back=tycoon&go=1
+//   ?play=missions  the missions (src/missions.js): &m=<mission> picks one
+// go=1 starts at once. Leaving the cockpit brings the screen back.
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const code = (v) => (v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || undefined;
+  const missions = FG.modes.current === 'missions';
+  // (from the airline game's ✈ Fly button: back means straight on with the airline)
+  const airline = q.get('back') === 'tycoon';
+  FG.fly = {
+    backUrl: airline ? FG.modes.url('tycoon', { go: 1 }) : FG.modes.url('menu'),
+    backText: airline ? '← Back to your airline' : '← Main menu',
+  };
+  document.body.classList.add('fly');
+  document.title = missions ? 'Flightgame · Missions' : 'Flightgame · Fly';
+
+  const opts = {
+    type: q.get('type') || undefined, from: code(q.get('from')), to: code(q.get('to')),
+    rw: (q.get('rw') || '').replace(/[^0-9LRC]/gi, '').toUpperCase() || undefined,
+    crz: Number(q.get('crz')) || undefined, mode: q.get('mode') || undefined, plane: q.get('plane') || undefined,
+  };
+
+  const badge = document.createElement('div');
+  badge.id = 'fly-badge';
+  badge.innerHTML = `<span>${missions ? '🎯 Flightgame · Missions' : '✈ Flightgame · Fly'}</span><a></a><button type="button"></button>`;
+  const a = badge.querySelector('a');
+  a.href = FG.fly.backUrl; a.textContent = FG.fly.backText;
+  const again = badge.querySelector('button');
+  again.textContent = missions ? 'Missions' : 'New flight';
+  again.onclick = () => screen();
+  document.body.appendChild(badge);
+
+  function when(test, then, every = 150) {
+    const t = setInterval(() => { let ok = false; try { ok = test(); } catch (e) { /* not yet */ } if (ok) { clearInterval(t); then(); } }, every);
+  }
+  // the game's start screen: straight into the world (your saved airline, or the placeholder one)
+  function enterWorld() {
+    const ss = document.getElementById('start-screen');
+    if (!ss || ss.hidden) return;
+    const b = document.createElement('button');
+    b.dataset.st = 'continue'; b.hidden = true;
+    ss.appendChild(b); b.click(); b.remove();
+  }
+  function planeId() {
+    if (!opts.plane) return undefined;
+    const p = (FG.game.state.planes || []).find((x) => String(x.id) === opts.plane);
+    return p ? p.id : undefined;
+  }
+  // The mode's own screen: the missions, or the aircraft, airport and weather to fly with.
+  function screen(o) {
+    if (FG.pilot.active) return;
+    if (missions) FG.missions.open(o);
+    else FG.pilot.open(o || { ...opts, plane: planeId() });
+  }
+  when(() => FG.ui && FG.game.state, () => {
+    enterWorld();
+    when(() => FG.view3d && FG.view3d.setOn, () => {
+      if (!FG.view3d.on) FG.view3d.setOn(true);
+      const ap = opts.from && FG.game.airportByCode[opts.from];
+      if (ap && FG.ui.showAirport) setTimeout(() => FG.ui.showAirport(opts.from), 300);
+      if (q.get('go') === '1' && (opts.from || missions)) {
+        when(() => FG.view3d.map, () => {
+          if (missions) { FG.missions.start(q.get('m')); return; }
+          screen();
+          const go = document.querySelector('#pilot-start [data-ps="go"]');
+          if (go) go.click();
+        });
+      } else screen(missions ? { id: q.get('m') } : undefined);
+    });
+  });
+  // back from a flight: the screen again, with the last flight's airports
+  window.addEventListener('fg-pilot-stop', () => setTimeout(() => {
+    if (FG.pilot.active) return;
+    const last = FG.pilot.state.startOpts || {};
+    screen(missions ? {} : { type: FG.pilot.type, from: last.end && last.end.code, to: last.to || undefined, crz: last.crz });
+  }, missions ? 150 : 400));
+})();

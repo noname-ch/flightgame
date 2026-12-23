@@ -16,12 +16,28 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
 
 ## Other repos
 
-- Fly it yourself is github.com/noname-ch/flightgame-fly (this game as its `flightgame/` submodule, its own
-  src/pilot.js, src/cockpit3d.js, autopilot and start screen). Here only js/flylink.js opens it (✈ Fly, P) and
-  view3d.js keeps the hooks it uses (`FG.pilot`, `FG.cockpit3d`, `pilotCam`, the hand-flown plane's drawing): keep
-  them working, and check the fly page after changing them.
+- Fly it yourself lives here again, in `fly/` (see "The three modes"). github.com/noname-ch/flightgame-fly is the old
+  separate page with this game as its `flightgame/` submodule. `fly/UPSTREAM` is its commit that `fly/` has; work done
+  there comes over with `tools/fly_pull.sh` (it applies what changed there since, three-way, and moves the mark).
 - The desktop version in Rust is github.com/lianhirter-arch/flightgame-rust (this game as its `flightgame/`
   submodule). It builds in js/data, sounds/, models/ and community/liveries.json: keep their formats.
+
+## The three modes
+
+- One page, `js/modes.js` (`FG.modes`): no `?play` is the main menu and Tycoon, `?play=fly` Fly it yourself,
+  `?play=missions` the missions. Only the last two load the flying (`FG.modes.early()` / `late()` in index.html write
+  its script tags where they belong). `FG.modes.flying` says so; `FG.pilot` exists only there.
+- While flying nothing is saved (`fly/src/guard.js`): the airline is only in memory, so a mission may move the clock on
+  and place its own wind and weather. Going back loads the page again (`?play=tycoon&go=1`: straight on with the airline).
+- `js/view3d.js` keeps the hooks the flying uses (`FG.pilot`, `FG.cockpit3d`, `pilotCam`, `orbit`, the hand-flown plane's
+  drawing): check `?play=fly` after changing them. `fly/test/smoke.mjs`, `systems.mjs` and `run.py` are its tests.
+- Missions: `fly/src/data/missions.js` (what each is), `fly/src/missions.js` (`FG.missions`: the list, `start(id)`, `run`
+  the flight under way, `BONUS` the kinds of stars), `fly/src/mission3d.js` (gates, the beam, trees where the satellite
+  picture is dark green, haze and fog as shells round the eye). A mission starts `FG.pilot.start` with `opts.air`:
+  gusts, turbulence, crosswind down to the wheels, crab at touchdown (`pilot.js airNow`, `touchdown`). Without it the
+  flying is as it was: keep it that way.
+- A new mission: fly it once on the real ground before you push it (`?play=missions&m=<id>&go=1`). The start is moved in
+  or up by itself where a mountain is in the way (`pilot.js approachStart`).
 
 ## Every push
 

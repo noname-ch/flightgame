@@ -1,0 +1,127 @@
+/* Missions (src/missions.js): the list, the goal line over the flight, the result. */
+:root { --ms-gold: #f5b91f; }
+#fly-badge button { border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 7px; background: rgba(255, 255, 255, 0.08); color: inherit; font: inherit; font-weight: 500; padding: 2px 9px; cursor: pointer; }
+#fly-badge button:hover { background: rgba(255, 255, 255, 0.18); }
+
+#mission-screen, #mission-result, #mission-ready, #mission-wait { position: fixed; inset: 0; z-index: 3700; display: flex; align-items: center; justify-content: center; }
+#mission-screen { padding: 14px; background: rgba(0, 0, 0, 0.5); }
+.ms-card {
+  width: min(1120px, 100%); height: min(780px, 100%); display: flex; flex-direction: column; overflow: hidden;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.ms-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; padding: 14px 20px 10px; border-bottom: 1px solid var(--border); }
+.ms-head h2 { margin: 0; font-size: 20px; }
+.ms-total { color: var(--ms-gold); font-weight: 700; }
+.ms-head nav { margin-left: auto; display: flex; gap: 16px; }
+.ms-head a { color: #7fd4ff; text-decoration: none; font-size: 13px; }
+.ms-head a:hover { text-decoration: underline; }
+:root[data-theme="metropolis"] .ms-head a { color: #1f6feb; }
+.ms-body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+.ms-list { overflow-y: auto; padding: 6px 12px 16px 20px; border-right: 1px solid var(--border); }
+.ms-list h3 { margin: 14px 0 6px; font-size: 14px; }
+.ms-list h3 small { margin-left: 6px; font-weight: 400; font-size: 12px; color: var(--muted); }
+.ms-item {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 6px; padding: 8px 10px; text-align: left; cursor: pointer;
+  border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--text); box-shadow: none; font: inherit; text-shadow: none;
+}
+.ms-item:hover { border-color: var(--muted); }
+.ms-item.on { border-color: var(--ms-gold); box-shadow: 0 0 0 1px var(--ms-gold) inset; }
+.ms-item:focus-visible { outline: 2px solid #7fd4ff; outline-offset: 1px; }
+.ms-icon { font-size: 22px; line-height: 1; }
+.ms-name { flex: 1; min-width: 0; }
+.ms-name b { display: block; font-size: 14px; }
+.ms-name small { font-size: 12px; color: var(--muted); }
+.ms-lv { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 5px; font-style: normal; font-size: 11px; font-weight: 600; line-height: 17px; color: #fff; background: #2f7d46; }
+.ms-lv.lv2 { background: #2b6cb0; } .ms-lv.lv3 { background: #a85f0c; } .ms-lv.lv4 { background: #b3261e; }
+.ms-stars { white-space: nowrap; font-size: 16px; }
+.ms-stars i { font-style: normal; color: var(--border); }
+.ms-stars i.on { color: var(--ms-gold); }
+
+.ms-detail { overflow-y: auto; padding: 16px 22px; display: flex; flex-direction: column; }
+.ms-back { display: none; align-self: flex-start; margin-bottom: 8px; }
+.ms-hero { display: flex; align-items: center; gap: 16px; }
+.ms-hero img { width: 200px; max-width: 42%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: 10px; background: rgba(127, 127, 127, 0.12); }
+.ms-hero h2 { margin: 0 0 4px; font-size: 22px; line-height: 1.2; text-wrap: balance; }
+.ms-hero p { margin: 0; color: var(--muted); font-size: 13px; }
+.ms-brief { margin: 14px 0; font-size: 15px; line-height: 1.5; }
+.ms-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 16px; margin: 0; }
+.ms-facts dt { font-size: 12px; color: var(--muted); }
+.ms-facts dd { margin: 0; font-weight: 600; font-size: 14px; }
+.ms-detail h4 { margin: 16px 0 6px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.ms-goals, .ms-tips { margin: 0; padding: 0; list-style: none; }
+.ms-goals li { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 14px; }
+.ms-goals i { font-style: normal; color: var(--border); font-size: 16px; }
+.ms-goals .got i { color: var(--ms-gold); }
+.ms-goals b { margin-left: auto; padding-left: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-tips li { padding: 2px 0 2px 16px; position: relative; font-size: 14px; }
+.ms-tips li::before { content: "›"; position: absolute; left: 3px; color: var(--muted); }
+.ms-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: auto; padding-top: 18px; color: var(--muted); font-size: 12px; }
+
+/* over the flight */
+#mission-wait { background: rgba(0, 0, 0, 0.35); z-index: 3800; }
+#mission-wait div { display: grid; gap: 4px; padding: 16px 26px; border-radius: 12px; background: rgba(8, 10, 14, 0.88); color: #e8eef8; text-align: center; }
+#mission-wait span { font-size: 13px; color: #a9b6c6; }
+#mission-ready { pointer-events: none; z-index: 2300; }
+#mission-ready div { pointer-events: auto; max-width: min(460px, 86vw); padding: 18px 26px; border-radius: 14px; background: rgba(8, 10, 14, 0.95); color: #e8eef8; text-align: center; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45); }
+#mission-ready h2 { margin: 0 0 4px; font-size: 20px; }
+#mission-ready p { margin: 0 0 14px; font-size: 14px; color: #c3cedb; }
+#mission-ready small { display: block; margin-top: 8px; font-size: 12px; color: #93a2b4; }
+#mission-line {
+  position: fixed; top: 46px; left: 50%; transform: translateX(-50%); z-index: 2060; display: flex; align-items: center; gap: 12px; padding: 7px 16px;
+  border-radius: 999px; background: rgba(8, 10, 14, 0.78); color: #e8eef8; font: 600 14px system-ui, sans-serif; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums;
+}
+#mission-line[hidden] { display: none; }
+#mission-line span { color: #c3cedb; font-weight: 500; }
+#mission-line .ok { color: #7df0a0; } #mission-line .bad { color: #ff9d8f; }
+.ml-arrow { display: inline-block; font-style: normal; font-size: 17px; line-height: 1; color: #ffb000; }
+.ml-arrow { rotate: -90deg; }
+body.photo-mode #mission-line, body.photo-mode #mission-ready, body.photo-mode #mission-result { display: none !important; }
+body.mission-haze #wx-fx.fog, body.mission-haze #wx-fx.rain.heavy { background: none; }
+body.fly-touch #mission-line { left: 56%; top: calc(50px + var(--tc-safe-top, 0px)); padding: 4px 12px; gap: 9px; font-size: 12px; }
+body.fly-touch .wx-chip { visibility: hidden; }
+
+#mission-result { padding: 14px; background: rgba(0, 0, 0, 0.42); align-items: center; }
+.mr-card { width: min(520px, 100%); max-height: 100%; overflow-y: auto; padding: 20px 24px; background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55); }
+.mr-card h2 { margin: 0; text-align: center; font-size: 26px; }
+.mr-stars { display: flex; justify-content: center; gap: 10px; margin: 6px 0 10px; font-size: 50px; line-height: 1; }
+.mr-stars i { font-style: normal; color: var(--border); }
+.mr-stars i.on { color: var(--ms-gold); animation: mr-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; }
+@keyframes mr-pop { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mr-stars i.on { animation: none; } }
+.mr-why { margin: 8px 0 14px; text-align: center; font-size: 15px; }
+.mr-ck { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.mr-card .ms-facts { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.mr-row { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.mr-row button:first-child { margin-right: auto; }
+
+/* the rudder for a thumb (src/touch.js), in a mission's crosswind */
+.tc-rud { position: absolute; left: calc(148px + var(--tc-safe-left)); top: calc(52px + var(--tc-safe-top)); display: flex; align-items: center; gap: 5px; }
+.tc-rud[hidden] { display: none; }
+.tc-rud span { font-size: 10px; color: #c3cedb; text-shadow: 0 1px 2px #000; }
+#touch-ui .tc-rud button { min-width: 48px; height: 44px; font-size: 16px; }
+
+@media (max-width: 760px), (max-height: 480px) {
+  #mission-screen { padding: 0; }
+  .ms-card { height: 100%; border-radius: 0; border: 0; }
+  .ms-head { padding: calc(8px + env(safe-area-inset-top, 0px)) calc(14px + env(safe-area-inset-right, 0px)) 8px calc(14px + env(safe-area-inset-left, 0px)); }
+  .ms-list { padding-left: calc(12px + env(safe-area-inset-left, 0px)); }
+  .ms-detail { padding: 12px calc(16px + env(safe-area-inset-right, 0px)) 14px 16px; }
+  .ms-hero h2 { font-size: 18px; }
+  .ms-hero img { width: 130px; }
+  .ms-foot { position: sticky; bottom: -14px; padding: 10px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--panel); }
+  .ms-brief { margin: 10px 0; font-size: 14px; }
+  .mr-card { padding: 14px 18px; }
+  .mr-stars { font-size: 38px; margin: 2px 0 6px; }
+  .mr-card h2 { font-size: 21px; }
+}
+@media (max-height: 480px) { .mr-card { width: min(680px, 100%); } .mr-card .ms-facts { margin-top: 8px; padding-top: 8px; } .mr-row { margin-top: 10px; } }
+/* upright on a phone: the list, then the mission over it */
+@media (max-width: 760px) and (orientation: portrait) {
+  .ms-body { display: block; position: relative; }
+  .ms-list { height: 100%; border: 0; padding-right: 12px; }
+  .ms-detail { display: none; position: absolute; inset: 0; background: var(--panel); }
+  .picked .ms-detail { display: flex; }
+  .ms-back { display: block; }
+  .ms-foot .big { flex: 1; white-space: nowrap; }
+  .tc-rud { top: calc(136px + var(--tc-safe-top)); }
+}

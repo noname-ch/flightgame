@@ -178,11 +178,15 @@ try {
   await cmd('Page.navigate', { url: `${ORIGIN}/` });
   await waitFor(() => window.FG && FG.ui && FG.game && !document.getElementById('start-screen').hidden, 60000, 'the start screen');
 
-  step('first start: pick a style, main menu → New game → Start, the loading screen until the map is in');
+  step('first start: pick a style, main menu (three modes) → Tycoon → New game → Start, the loading screen until the map is in');
   await evaluate(() => {
     const first = document.querySelector('[data-st=styleDone]');
     if (!first) throw new Error('no style picker on the first start');
     first.click();
+    const modes = [...document.querySelectorAll('.md-card [data-st=play]')].map((b) => b.dataset.id).join();
+    if (modes !== 'fly,tycoon,missions') throw new Error(`main menu: the modes are ${modes || 'missing'}`);
+    if (FG.pilot || FG.missions) throw new Error('the flying was loaded for the main menu (js/modes.js)');
+    document.querySelector('[data-st=play][data-id=tycoon]').click();
     document.querySelector('[data-st=page][data-id=new]').click();
     document.querySelector('[data-st=start]').click();
   });
@@ -1285,15 +1289,15 @@ try {
     if (!side1 || side2 !== -side1) errors.push(`3D wing camera (N, N again for the other wing) went wrong: ${side1} then ${side2}`);
     if (!back.on || !back.follow || back.cam !== 'chase' || back.pitch > 80.01) errors.push(`V did not bring back the chase camera: ${JSON.stringify(back)}`);
 
-    step('fly it yourself (✈ Fly, P): the link to the flying page (github.com/noname-ch/flightgame-fly) carries the plane and airport');
+    step('fly it yourself (✈ Fly, P): the link to the flying mode (?play=fly) carries the plane and airport');
     const fl = await evaluate(() => {
       if (!FG.flyLink) return { err: 'js/flylink.js not loaded' };
       FG.ui.selectPlane(G.state.planes[0].id);
-      const u = new URL(FG.flyLink.url());
+      const u = new URL(FG.flyLink.url(), location.href);
       const p = G.state.planes[0];
-      return { type: u.searchParams.get('type'), want: p.type, from: u.searchParams.get('from'), back: u.searchParams.get('back'), btn: !!document.querySelector('.view3d-controls .fly'), pilot: !!FG.pilot };
+      return { play: u.searchParams.get('play'), type: u.searchParams.get('type'), want: p.type, from: u.searchParams.get('from'), back: u.searchParams.get('back'), btn: !!document.querySelector('.view3d-controls .fly'), pilot: !!FG.pilot };
     });
-    if (fl.err || fl.type !== fl.want || !fl.from || !fl.back || !fl.btn || fl.pilot) errors.push(`fly it yourself link: ${JSON.stringify(fl)}`);
+    if (fl.err || fl.play !== 'fly' || fl.type !== fl.want || !fl.from || !fl.back || !fl.btn || fl.pilot) errors.push(`fly it yourself link: ${JSON.stringify(fl)}`);
 
     step('3D wing bending and propellers: every drawn aircraft has its own livFlex, up in the air and drooping on the ground; propellers, control surfaces and the parts that can break off found');
     const flex = await evaluate(() => {
@@ -1575,6 +1579,42 @@ try {
   await waitFor(() => !window.fgOldPage && window.FG && FG.ui && FG.game && G.state.planes.length >= 1, 60000, 'the game after a reload');
   await evaluate(() => document.querySelector('[data-st=continue]') && document.querySelector('[data-st=continue]').click());
   await sleep(2000);
+
+  step('missions (?play=missions): the list, every mission\'s airport, runway and aircraft are there, one starts and waits, the airline\'s save is left alone; and back');
+  const saved = await evaluate(() => { G.save(); return localStorage.length && JSON.stringify(Object.entries(localStorage).filter(([k]) => /save/i.test(k)).map(([k, v]) => [k, v.length])); });
+  await cmd('Page.navigate', { url: `${ORIGIN}/?play=missions` });
+  await waitFor(() => window.FG && FG.missions && document.getElementById('mission-screen') && FG.game.state, 90000, 'the missions');
+  const ms = await evaluate(() => {
+    const bad = [], P = FG.pilot;
+    for (const m of FG.missions.list) {
+      if (!P.types[m.type]) bad.push(`${m.id}: no ${m.type}`);
+      for (const code of [m.at, m.start.from].filter(Boolean)) if (!G.airportByCode[code] || !P.ends(code).length) bad.push(`${m.id}: no runway at ${code}`);
+      const e = m.at && P.ends(m.at).slice().sort((a, b) => Math.abs(((a.course - m.rw + 540) % 360) - 180) - Math.abs(((b.course - m.rw + 540) % 360) - 180))[0];
+      if (e && Math.abs(((e.course - m.rw + 540) % 360) - 180) > 8) bad.push(`${m.id}: the runway at ${m.at} runs ${Math.round(e.course)}°, not ${m.rw}°`);
+      if (m.bonus.length !== 2 || m.bonus.some((b) => !FG.missions.BONUS[b.k])) bad.push(`${m.id}: its stars`);
+    }
+    FG.missions.start('woods');
+    return { n: document.querySelectorAll('.ms-item').length, list: FG.missions.list.length, bad, save: G.save() };
+  });
+  if (ms.bad.length || ms.n !== ms.list || ms.save !== false) errors.push(`missions: ${JSON.stringify(ms)}`);
+  await waitFor(() => document.querySelector('#mission-ready button:not(:disabled)'), 60000, 'the mission to be ready');
+  const mr = await evaluate(async () => {
+    const s = FG.pilot.state, h = s.h, waits = s.paused;
+    document.querySelector('#mission-ready button').click();
+    const go = !s.paused && FG.missions.run.ready;
+    for (let i = 0; i < 100; i++) FG.pilot.step(0.05);
+    await new Promise((ok) => setTimeout(ok, 400));
+    const out = { type: FG.pilot.type, waits, go, moved: s.airT > 4, h, line: document.getElementById('mission-line').textContent, wx: G.airportWeather('QBC').windKt };
+    FG.pilot.stop();
+    return out;
+  });
+  if (mr.type !== 'DC-3' || !mr.waits || !mr.go || !mr.moved || !/Runway/.test(mr.line)) errors.push(`mission: ${JSON.stringify(mr)}`);
+  else step(`missions: ${ms.n} of them; the first: ${mr.line}`);
+  await waitFor(() => !!document.getElementById('mission-screen'), 10000, 'the list after the mission');
+  await cmd('Page.navigate', { url: `${ORIGIN}/?play=tycoon&go=1` });
+  await waitFor(() => window.FG && FG.modes && FG.modes.current === 'tycoon' && FG.ui && document.getElementById('start-screen').hidden && document.getElementById('loading').hidden, 60000, 'the airline again (?play=tycoon&go=1)');
+  const saved2 = await evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /save/i.test(k)).map(([k, v]) => [k, v.length])));
+  if (saved !== saved2) errors.push(`missions changed the airline's save: ${saved} → ${saved2}`);
 
   step('save file: the same game loads from its own file; the desktop game\'s own save.json is turned down with a hint');
   const fileLoad = await evaluate(() => {

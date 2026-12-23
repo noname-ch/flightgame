@@ -10,3 +10,8 @@ downloads/
 
 # Claude Code agent worktrees and settings
 .claude/
+
+# fly/test/run.py's page and browser profile, downloaded recordings
+test-ap.html
+.test-profile/
+.cache-real/
