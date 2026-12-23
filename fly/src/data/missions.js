@@ -102,7 +102,7 @@
     { id: 'canyon', group: 'special', icon: '🏜', level: 3, mins: 7, name: 'Canyon run', type: 'F-15C',
       start: { air: [36.2451, -111.8243], hdg: 160, agl: 2300, kt: 300 }, time: 'dusk', wx: { cover: 0.1, head: 0, cross: 0, vis: 40 },
       via: [[36.2049, -111.8062], [36.1618, -111.8132], [36.1188, -111.8258], [36.0852, -111.8604], [36.0554, -111.9008], [36.0472, -111.9218], [36.0505, -111.9748], [36.0714, -112.0219], [36.0938, -112.0682],
-        [36.0993, -112.1216], [36.1021, -112.1590], [36.1016, -112.2066], [36.1324, -112.2442], [36.1517, -112.2930], [36.1909, -112.3175], [36.2297, -112.3419]], snap: 0.2, agl: 700, r: 330,
+        [36.0993, -112.1216], [36.1021, -112.1590], [36.1016, -112.2066], [36.1324, -112.2442], [36.1517, -112.2930], [36.1909, -112.3175], [36.2297, -112.3419]], snap: 0.2, agl: 650, r: 330, climb: 0.12, sink: 0.12,
       brief: 'The Grand Canyon from the inside: follow the Colorado through the gates, below the rim, in a fighter. No runway today. The mission ends at the last gate.',
       tips: ['About 300 kt. Much faster, and the turns get wider than the canyon.', 'Turn before the gate, not after it: bank hard and pull. You have 9 g to spend.'],
       bonus: [{ k: 'gates' }, { k: 'time', max: 405 }] },

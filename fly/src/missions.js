@@ -170,7 +170,34 @@
       return { lat: tries[at][0], lon: tries[at][1], ground, h: ground + m.agl, r: m.r || 250, hit: false, gone: false };
     });
     gates.forEach((g, i) => { const a = gates[Math.max(0, i - 1)], b = gates[Math.min(gates.length - 1, i + 1)]; g.course = a === b ? 0 : G.bearing(a, b); });
+    await clearWay(gates, m);
     return gates;
+  }
+  // Where the straight way from one gate to the next comes too near the ground (`clear` m, up to `side` m beside it), both go
+  // up as far as it takes; then none is higher than the aircraft can climb to (`climb`) or lower than it can go down to.
+  async function clearWay(gates, m) {
+    const clear = m.clear || 170, side = m.side || 250, up = m.climb || 0.045, down = m.sink || 0.08, pts = [], at = [], len = [];
+    for (let i = 0; i + 1 < gates.length; i++) {
+      const a = gates[i], b = gates[i + 1], d = len[i] = metres([a.lat, a.lon], [b.lat, b.lon]), brg = G.bearing(a, b), n = Math.ceil(d / 120);
+      for (let k = 0; k <= n; k++) for (const o of [-side, 0, side]) {
+        const t = k / n, p = away(a.lat, a.lon, brg, d * t);
+        pts.push(o ? away(p[0], p[1], brg + 90, o) : p); at.push([i, t]);
+      }
+    }
+    const h = await heights(pts);
+    for (let round = 0; round < 12; round++) {
+      let worst = 0;
+      at.forEach(([i, t], k) => {
+        const need = (h[k] ?? -Infinity) + clear - (gates[i].h * (1 - t) + gates[i + 1].h * t);
+        if (need <= 1) return;
+        const w = (1 - t) ** 2 + t ** 2;
+        gates[i].h += (need * (1 - t)) / w; gates[i + 1].h += (need * t) / w;
+        worst = Math.max(worst, need);
+      });
+      for (let i = gates.length - 2; i >= 0; i--) gates[i].h = Math.max(gates[i].h, gates[i + 1].h - up * len[i]);
+      for (let i = 0; i + 1 < gates.length; i++) gates[i + 1].h = Math.max(gates[i + 1].h, gates[i].h - down * len[i]);
+      if (!worst) break;
+    }
   }
 
   let run = null, busy = false;
@@ -202,7 +229,7 @@
       else {
         const [lat, lon] = from.air || away(e.lat, e.lon, from.brg, from.nm * NM);
         const [here, field] = await heights([[lat, lon], e ? [e.lat, e.lon] : [lat, lon]]);
-        const altM = from.agl != null ? (here || 0) + from.agl * FT : (field || 0) + from.alt * FT;
+        const altM = from.air && gates[0] ? Math.max(gates[0].h, (here || 0) + (from.agl || 0) * FT) : from.agl != null ? (here || 0) + from.agl * FT : (field || 0) + from.alt * FT;
         const altFt = Math.max(altM, (here || 0) + 250) / FT;
         // (the speed given is what the airspeed indicator shows: faster through the thin air up there)
         const tas = from.kt / Math.sqrt(P().api.atmo(altFt * FT).rho / 1.225);

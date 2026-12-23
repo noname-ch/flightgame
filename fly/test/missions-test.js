@@ -86,7 +86,7 @@ window.testPilot = async function (id, o = {}) {
   const R = M.over || {};
   FG.view3d.on = true;
   return { id, ok: R.ok, stars: R.stars, got: R.got, why: R.why || s.crashed, touch: M.touch, left: M.left && Math.round(M.left), t: Math.round(M.t), log: o.v ? log : log.slice(-2), end: M.end && [M.end.name, Math.round(M.end.course), Math.round(M.end.len)], start: from,
-    gates: M.gates.map((g, i) => `gate ${i + 1}: ${g.lat.toFixed(3)}, ${g.lon.toFixed(3)} ground ${Math.round(g.ground)} m, course ${Math.round(g.course)}, ${g.hit ? 'hit' : 'missed'}`) };
+    gates: M.gates.map((g, i) => `gate ${i + 1}: ${g.lat.toFixed(3)}, ${g.lon.toFixed(3)} ground ${Math.round(g.ground)} m, ${Math.round(g.h - g.ground)} m over it, course ${Math.round(g.course)}, ${g.hit ? 'hit' : 'missed'}`) };
 };
 
 // how each is flown: gs glide path °, aim m over the threshold, past m it aims beyond it, flare ft, fg the path held in it
