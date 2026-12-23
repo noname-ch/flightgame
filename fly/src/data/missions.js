@@ -90,7 +90,7 @@
       start: { from: 'NCE', rw: 44 }, time: 'day', wx: { cover: 0.2, head: 8, cross: 2, vis: 40 },
       events: [{ when: { agl: 700 }, do: 'fire0', say: 'ENGINE 1 FIRE. Climb to 2,000 ft, shut it down and come back.' }],
       brief: 'A normal departure from Nice, until the left engine catches fire just off the ground. Fight the fire, fly a circuit over the sea on one engine and land again.',
-      tips: ['Fire: overhead (0), ENG 1 FIRE pushbutton, then AGENT 1.', 'Any runway at Nice counts, in either direction.'],
+      tips: ['Fire: overhead (0), ENG 1 FIRE pushbutton, then AGENT 1.', 'For the approach pick a lower speed ([ ]) or set the thrust yourself: the autothrust wants 250 kt.', 'Any runway at Nice counts, in either direction.'],
       bonus: [{ k: 'time', max: 600 }, { k: 'fpm', max: 400 }] },
 
     { id: 'fog', group: 'special', icon: '🌫', level: 2, mins: 7, name: 'Blind in the fog', type: 'A350-900', at: 'ZRH', rw: 137,

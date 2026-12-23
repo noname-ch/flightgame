@@ -76,7 +76,7 @@ window.testPilot = async function (id, o = {}) {
           inp.pitch = cl((aD - (s.aCmd ?? s.alpha)) * 0.7, -1, 1);
         }
         s.gearDown = true; s.conf = Math.min(P.confs().length - 1, o.conf ?? sp.finalConf);
-        if (sp.athr && m.id !== 'glider') s.lever = flare ? 0 : 0.86;
+        if (sp.athr && m.id !== 'glider' && !o.round) s.lever = flare ? 0 : 0.86;
         else if (m.id !== 'glider') { const es = vref + (m.wx.gust || 0) * 0.4 - ias; iS = cl(iS + es * dt * 0.012, 0, 0.9); s.lever = flare && !o.power ? 0 : cl(0.25 + iS + es * 0.03, 0, 1); }
         else if (m.id === 'glider') { s.sb = ias > 190 && far < 9000 ? 1 : 0; }
         const crab = w180(s.psi - (s.track ?? s.psi)); inp.rud = agl < 22 && far < 300 && !o.noRud ? cl(-crab * 0.2, -1, 1) : 0;
@@ -99,7 +99,7 @@ window.testPilot = async function (id, o = {}) {
 
 // how each is flown: gs glide path °, aim m over the threshold, past m it aims beyond it, flare ft, fg the path held in it
 const HOW = {
-  gale: { flare: 70, fg: -0.2, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
+  gale: { flare: 95, fg: -0.7, gs: 2.8, past: 120, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
   fire: { kt: 200, bank: 25, round: { ft: 2000, at: [[6500, 0], [7500, 5000], [-9000, 5000], [-13500, 2500]] } }, fog: {}, supplies: { gs: 3.9 },
 };
 (async () => {
