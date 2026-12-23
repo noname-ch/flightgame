@@ -142,7 +142,8 @@ async function drawMap(m, into) {
 // each to the next, `agl` over the floor, 100 m clear of the ground 130 m to either side. Paste the list into missions.js.
 async function planRoute(m, put) {
   const G = FG.game, CELL = 120, via = m.via.slice(), q = new URLSearchParams(location.search);
-  if (m.start.air) via.unshift(m.start.air);
+  if (q.get('pts')) via.splice(0, via.length, ...q.get('pts').split(';').map((p) => p.split(',').map(Number)));
+  else if (m.start.air) via.unshift(m.start.air);
   const la0 = via.reduce((x, p) => x + p[0], 0) / via.length, ky = 111320, kx = ky * Math.cos(la0 * Math.PI / 180), pad = 3500;
   const X = via.map((p) => p[1] * kx), Y = via.map((p) => p[0] * ky), x0 = Math.min(...X) - pad, y0 = Math.min(...Y) - pad;
   const W = Math.ceil((Math.max(...X) + pad - x0) / CELL), H = Math.ceil((Math.max(...Y) + pad - y0) / CELL);
