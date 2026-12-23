@@ -36,8 +36,12 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   picture is dark green, haze and fog as shells round the eye). A mission starts `FG.pilot.start` with `opts.air`:
   gusts, turbulence, crosswind down to the wheels, crab at touchdown (`pilot.js airNow`, `touchdown`). Without it the
   flying is as it was: keep it that way.
+- Gates (`via`): points along the valley; `makeGates` puts them `agl` m over the ground and `clearWay` lifts them until
+  the straight way from one to the next clears it. `fly/test/missions.html?m=<id>&route=1` finds such points.
 - A new mission: fly it once on the real ground before you push it (`?play=missions&m=<id>&go=1`). The start is moved in
-  or up by itself where a mountain is in the way (`pilot.js approachStart`).
+  or up by itself where a mountain is in the way (`pilot.js approachStart`). `fly/test/missions.html?m=<ids>` lets a test
+  pilot fly them over the real ground without 3D (works without a graphics card); `&map=1` draws the runway, the trees
+  and the gates on the satellite picture: check that the runway lies on the real one (else fix it in js/data/fixes.js).
 
 ## Every push
 
