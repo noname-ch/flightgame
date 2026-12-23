@@ -134,21 +134,27 @@ const HOW = {
 })();
 
 // The satellite picture round the airport or the gates: trees as green dots, the runways, the gates with their heights, and
-// the ground's height (m) in a grid (?km=8: that far each way).
+// the ground's height (m) in a grid (?km=8: that far each way; ?at=lat,lon: round there; ?rgb=1: the picture's colours
+// instead of the heights; ?plain=1: only the picture, with a cross every 100 px).
 async function drawMap(m, into) {
-  const G = FG.game, gates = await FG.missions.makeGates(m), a = m.at ? G.airportByCode[m.at] : gates[Math.floor(gates.length / 2)];
-  const km = Number(new URLSearchParams(location.search).get('km')), R = km ? km * 1000 : m.via && !m.trees ? 30000 : 2800, N = 700, cv = document.createElement('canvas'), c = cv.getContext('2d');
+  const G = FG.game, q = new URLSearchParams(location.search), gates = await FG.missions.makeGates(m), c0 = q.get('at') && q.get('at').split(',').map(Number), a = c0 ? { lat: c0[0], lon: c0[1] } : m.at ? G.airportByCode[m.at] : gates[Math.floor(gates.length / 2)];
+  const km = Number(q.get('km')), R = km ? km * 1000 : m.via && !m.trees ? 30000 : 2800, N = 700, cv = document.createElement('canvas'), c = cv.getContext('2d');
   cv.width = cv.height = N; into.appendChild(cv);
   const ky = 111320, kx = ky * Math.cos(a.lat * Math.PI / 180), X = (lon) => N / 2 + ((lon - a.lon) * kx) / R * N / 2, Y = (lat) => N / 2 - ((lat - a.lat) * ky) / R * N / 2;
-  const photo = await FG.taxiFit.photo([[a.lat, a.lon]], R, R > 20000 ? 11 : R > 9000 ? 12 : R > 3000 ? 13 : 14), im = c.createImageData(N, N);
+  const photo = await FG.taxiFit.photo([[a.lat, a.lon]], R, R > 20000 ? 11 : R > 9000 ? 12 : R > 3000 ? 13 : R > 1000 || q.get('rgb') ? 14 : R > 500 ? 15 : 16), im = c.createImageData(N, N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const p = photo.at(a.lat - ((y - N / 2) / (N / 2)) * R / ky, a.lon + ((x - N / 2) / (N / 2)) * R / kx) || [0, 0, 0]; im.data.set([...p, 255], (y * N + x) * 4); }
   c.putImageData(im, 0, 0);
-  if (m.trees) { const f = await FG.mission3d.forest(m.at, m.trees); c.fillStyle = '#7dff5a'; for (const t of f.list) c.fillRect(X(t.lon) - 0.5, Y(t.lat) - 0.5, 1.2, 1.2); into.insertBefore(Object.assign(document.createElement('div'), { textContent: `${m.id}: ${f.list.length} trees at ${m.at}` }), cv); }
+  if (q.get('plain')) {
+    c.fillStyle = '#ff0'; c.font = '10px monospace';
+    for (let y = 50; y < N; y += 100) for (let x = 50; x < N; x += 100) { c.fillRect(x - 3, y, 7, 1); c.fillRect(x, y - 3, 1, 7); c.fillText(`${(a.lat - ((y - N / 2) / (N / 2)) * R / ky).toFixed(5)}`, x + 5, y - 2); c.fillText(`${(a.lon + ((x - N / 2) / (N / 2)) * R / kx).toFixed(5)}`, x + 5, y + 9); }
+    return;
+  }
+  if (m.trees && !q.get('rgb')) { const f = await FG.mission3d.forest(m.at, m.trees); c.fillStyle = '#7dff5a'; for (const t of f.list) c.fillRect(X(t.lon) - 0.5, Y(t.lat) - 0.5, 1.2, 1.2); into.insertBefore(Object.assign(document.createElement('div'), { textContent: `${m.id}: ${f.list.length} trees at ${m.at}` }), cv); }
   const pts = [];
   for (let y = 25; y < N; y += 50) for (let x = 25; x < N; x += 50) pts.push([a.lat - ((y - N / 2) / (N / 2)) * R / ky, a.lon + ((x - N / 2) / (N / 2)) * R / kx, x, y]);
   const hs = await FG.flat.heightsAt(pts, 12);
   c.font = '10px monospace'; c.textAlign = 'center';
-  pts.forEach((p, i) => { c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(p[2] - 13, p[3] - 9, 26, 12); c.fillStyle = '#fff'; c.fillText(Math.round(hs[i]), p[2], p[3]); });
+  pts.forEach((p, i) => { const t = q.get('rgb') ? (photo.at(p[0], p[1]) || []).map(Math.round).join(' ') : String(Math.round(hs[i])), w = t.length * 6 + 2; c.fillStyle = 'rgba(0,0,0,0.55)'; c.fillRect(p[2] - w / 2, p[3] - 9, w, 12); c.fillStyle = '#fff'; c.fillText(t, p[2], p[3]); });
   c.textAlign = 'left';
   c.strokeStyle = '#ff3030'; c.lineWidth = 2;
   if (m.at) for (const r of G.airportRunways(m.at)) { c.beginPath(); c.moveTo(X(r[1]), Y(r[0])); c.lineTo(X(r[3]), Y(r[2])); c.stroke(); }
