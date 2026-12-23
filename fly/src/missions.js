@@ -53,11 +53,8 @@
   const last = { id: null };
   const LAST = 'flightgame.missions.last';
   try { last.id = localStorage.getItem(LAST); } catch (e) { /* */ }
-  const picture = (type) => {
-    const hangar = FG.data.aircraft && FG.data.aircraft[type];
-    const shot = !hangar && FG.planeShots ? FG.planeShots.get(type, FG.livery()) : null;
-    return shot || (hangar ? `models/hangar/${FG.data.typeSlug(type)}.webp` : 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==');
-  };
+  // (taken in the game with the mission's aircraft, light and weather: tools/pictures.mjs)
+  const picture = (m, small) => FG.modes.pic(`${small ? 's' : 'm'}-${m.id}`);
   function windText(m) {
     const w = m.wx, kt = Math.round(Math.hypot(w.head || 0, w.cross || 0));
     if (!m.at) return 'calm';
@@ -76,7 +73,7 @@
       <header class="ms-head"><h2>🎯 Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span>
         <nav><a href="${esc(FG.modes.url('fly'))}">✈ Fly it yourself</a><a href="${esc(FG.modes.url('menu'))}">← Main menu</a></nav></header>
       <div class="ms-body"><div class="ms-list">${FG.data.missionGroups.map(([g, icon, name, sub]) => `<section><h3>${icon} ${name} <small>${sub}</small></h3>
-        ${LIST.filter((x) => x.group === g).map((x) => `<button class="ms-item" data-m="${x.id}"><span class="ms-icon">${x.icon}</span><span class="ms-name"><b>${esc(x.name)}</b>
+        ${LIST.filter((x) => x.group === g).map((x) => `<button class="ms-item" data-m="${x.id}"><img class="ms-thumb" src="${esc(picture(x, true))}" alt="" loading="lazy" decoding="async"><span class="ms-name"><b>${esc(x.name)}</b>
           <small><em class="ms-lv lv${x.level}">${LEVELS[x.level]}</em>${esc(P().types[x.type].name)} · ${x.mins} min</small></span>${starRow(best(x.id).stars)}</button>`).join('')}</section>`).join('')}</div>
         <div class="ms-detail" id="ms-detail"></div></div></div>`;
     document.body.appendChild(el);
@@ -101,7 +98,7 @@
     const len = a ? Math.round((endOf(m) || { len: 0 }).len / 10) * 10 : 0;
     const stars = [first(m), ...m.bonus.map((x) => BONUS[x.k].text(x))];
     el.querySelector('#ms-detail').innerHTML = `<button class="ms-back" data-back="1">← All missions</button>
-      <div class="ms-hero"><img src="${esc(picture(m.type))}" alt="" onerror="this.style.visibility='hidden'"><div><h2>${m.icon} ${esc(m.name)}</h2>
+      <div class="ms-hero"><img src="${esc(picture(m))}" alt="" decoding="async"><div><h2>${m.icon} ${esc(m.name)}</h2>
         <p><em class="ms-lv lv${m.level}">${LEVELS[m.level]}</em> ${esc(P().types[m.type].name)} · ${m.mins} min</p></div></div>
       <p class="ms-brief">${esc(m.brief)}</p>
       <dl class="ms-facts">${a ? fact('Airport', `${esc(a.city || a.name)} (${m.at})`) + fact('Runway', `${n0(len)} m`) : fact('Where', 'Grand Canyon, Arizona')}${fact('Wind', windText(m))}${fact('Sky', `${skyText(m.wx)}, ${TIMES[m.time] || 'day'}`)}</dl>
@@ -212,7 +209,7 @@
     run = null; ready(false);
     if (line) line.hidden = true;
     const wait = document.createElement('div');
-    wait.id = 'mission-wait'; wait.innerHTML = `<div><b>${m.icon} ${esc(m.name)}</b><span>Getting ready…</span></div>`;
+    wait.id = 'mission-wait'; wait.style.backgroundImage = `url("${picture(m)}")`; wait.innerHTML = `<div><b>${m.icon} ${esc(m.name)}</b><span>Getting ready…</span></div>`;
     document.body.appendChild(wait);
     try {
       const e = endOf(m);

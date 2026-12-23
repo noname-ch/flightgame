@@ -186,6 +186,7 @@ try {
     const modes = [...document.querySelectorAll('.md-card [data-st=play]')].map((b) => b.dataset.id).join();
     if (modes !== 'fly,tycoon,missions') throw new Error(`main menu: the modes are ${modes || 'missing'}`);
     if (FG.pilot || FG.missions) throw new Error('the flying was loaded for the main menu (js/modes.js)');
+    if (document.querySelectorAll('.md-sky img, .md-art img').length !== 4) throw new Error('main menu: its pictures are missing');
     document.querySelector('[data-st=play][data-id=tycoon]').click();
     document.querySelector('[data-st=page][data-id=new]').click();
     document.querySelector('[data-st=start]').click();
@@ -1592,6 +1593,7 @@ try {
       const e = m.at && P.ends(m.at).slice().sort((a, b) => Math.abs(((a.course - m.rw + 540) % 360) - 180) - Math.abs(((b.course - m.rw + 540) % 360) - 180))[0];
       if (e && Math.abs(((e.course - m.rw + 540) % 360) - 180) > 8) bad.push(`${m.id}: the runway at ${m.at} runs ${Math.round(e.course)}°, not ${m.rw}°`);
       if (m.bonus.length !== 2 || m.bonus.some((b) => !FG.missions.BONUS[b.k])) bad.push(`${m.id}: its stars`);
+      for (const k of ['m', 's']) if (!(await fetch(`img/${k}-${m.id}.webp`)).ok) bad.push(`${m.id}: no picture (tools/pictures.mjs)`);
     }
     const n = document.querySelectorAll('.ms-item').length;
     FG.missions.start('woods');

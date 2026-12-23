@@ -2507,7 +2507,7 @@
 
   function startMenu() {
     const s = G.state;
-    return `<div class="mm-sky" aria-hidden="true"><span class="mm-plane"><i>✈</i></span><span class="mm-plane two"><i>✈</i></span></div>
+    return `${FG.modes.sky()}<div class="mm-sky" aria-hidden="true"><span class="mm-plane"><i>✈</i></span><span class="mm-plane two"><i>✈</i></span></div>
       <div class="st-card mm-card">
         <div class="mm-logo">✈</div>
         <h1 class="mm-title">Tycoon</h1>

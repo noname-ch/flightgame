@@ -42,6 +42,11 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   or up by itself where a mountain is in the way (`pilot.js approachStart`). `fly/test/missions.html?m=<ids>` lets a test
   pilot fly them over the real ground without 3D (works without a graphics card); `&map=1` draws the runway, the trees
   and the gates on the satellite picture: check that the runway lies on the real one (else fix it in js/data/fixes.js).
+- The menu's and the missions' pictures (`img/`: title, fly, tycoon, missions, `m-<id>` and the list's small `s-<id>`) are
+  taken in the game in photo mode: `node tools/pictures.mjs <names>` (its `SHOTS`: aircraft, light, weather, camera; `--try`
+  for a small quick one). A new mission needs a shot there. They were drawn without map tiles, so they look up at the sky
+  or fly over clouds; with a graphics card and the internet they may show the ground too. `tycoon` comes from
+  `tools/pictures.html` (the real 2D map). `FG.modes.pic(name)` gives a picture's address.
 
 ## Every push
 
