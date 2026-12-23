@@ -357,7 +357,7 @@
     const t = s.touch;
     run.touchAt = t.at;
     const at = whichRw(t.lat, t.lon, s.track ?? s.psi);
-    run.touch = { fpm: t.fpm, kt: t.kt, crab: t.crab || 0, along: at ? at.along : null, across: at ? at.across : null, ap: apNow(), on: !!at };
+    run.touch = { fpm: t.fpm, kt: t.kt, crab: t.crab || 0, along: at ? at.along : null, across: at ? at.across : null, ap: !!t.ap, on: !!at };
   }
   function stopped(s) {
     const at = whichRw(s.lat, s.lon, s.psi);

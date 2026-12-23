@@ -1794,7 +1794,7 @@
     if (s.air) { s.slip = crab; s.beta = 0; }
     const r = -fpm;
     const rating = r < 120 ? 'butter' : r < 300 ? 'smooth' : r < 600 ? 'firm' : 'HARD landing';
-    s.touch = { fpm: Math.round(fpm), rating, charmAge: 0, at: performance.now(), on: onRunway(), kt: Math.round(ias()), crab, lat: s.lat, lon: s.lon };
+    s.touch = { fpm: Math.round(fpm), rating, charmAge: 0, at: performance.now(), on: onRunway(), kt: Math.round(ias()), crab, lat: s.lat, lon: s.lon, ap: !!(FG.fmgc && FG.fmgc.apOn && FG.fmgc.apOn()) };
     if (s.theta > s.spec.tail) { s.tail = true; say('TAIL STRIKE', 'red', 5000); }
   }
 
