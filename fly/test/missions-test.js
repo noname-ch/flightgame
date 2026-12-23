@@ -23,7 +23,10 @@ window.testPilot = async function (id, o = {}) {
     if (s.onGround && !s.landed) { s.lever = 1; inp.brake = false; inp.roll = 0; inp.pitch = A.ias() > sp.vr ? 0.8 : 0; if (s.airT - lastLog > 8) { lastLog = s.airT; log.push(`TO ${s.airT.toFixed(0)}s ias${A.ias().toFixed(0)}`); } }
     else if (g || (o.climb && !s.landed)) {
       const fast = sp.fighter, d = g ? G.distanceKm(g, s) * 1000 : 0;
-      const err = g ? w180(G.bearing({ lat: s.lat, lon: s.lon }, g) - (s.track ?? s.psi)) : 0, most = fast ? 65 : 28;
+      const most = o.bank || (fast ? 72 : 42), nx = M.gates[M.next + 1];
+      let err = g ? w180(G.bearing({ lat: s.lat, lon: s.lon }, g) - (s.track ?? s.psi)) : 0;
+      // (a turn takes room: it begins before the gate, as long as the gate is still gone through)
+      if (g && nx) { const trk = s.track ?? s.psi, turn = w180(G.bearing(g, nx) - trk), R = s.V * s.V / (9.81 * Math.tan(most * DEG)), lead = Math.min(g.r * 1.8, R * Math.tan(Math.min(80, Math.abs(turn)) / 2 * DEG)); if (d < lead) err = w180(G.bearing({ lat: s.lat, lon: s.lon }, nx) - trk); }
       const bank = cl(err * (fast ? 2.2 : 1.4), -most, most);
       inp.roll = cl((bank - s.phi) * (fast ? 0.02 : 0.07) - s.p * (fast ? 0.004 : 0.02), -1, 1);
       if (A.agl() > 60) { s.gearDown = sp.gear === 'fixed'; if (A.ias() > sp.vr + 20) s.conf = 0; }
@@ -38,7 +41,7 @@ window.testPilot = async function (id, o = {}) {
         const turnA = (1 / Math.max(0.35, Math.cos(s.phi * DEG)) - 1) * (fast ? 5 : 4);
         inp.pitch = cl((cl(aB + turnA + 0.45 * ge - 0.5 * gS, -4, (s.aProt || 12) - 1) - (s.aCmd ?? s.alpha)) * 0.7, -1, 1);
       }
-      const es = (o.kt || (fast ? 340 : 125)) - A.ias(); iS = cl(iS + es * dt * 0.006, 0, 0.9); s.lever = g || A.agl() > 600 ? cl(0.25 + iS + es * 0.02, 0, 1) : 1;
+      const es = (o.kt || (fast ? 300 : 120)) - A.ias(); iS = cl(iS + es * dt * 0.006, 0, 0.9); s.lever = g || A.agl() > 600 ? cl(0.25 + iS + es * 0.02, 0, 1) : 1;
       if (s.airT - lastLog > (o.log || 20)) { lastLog = s.airT; log.push(`${s.airT.toFixed(0)}s gate${M.next}/${M.gates.length} d${d.toFixed(0)} dh${(hD - s.h).toFixed(0)} agl${A.agl().toFixed(0)} ias${A.ias().toFixed(0)} g${(s.gamma / DEG).toFixed(1)} phi${s.phi.toFixed(0)} hit${M.gates.filter((x) => x.hit).length} fired${JSON.stringify(M.fired)}`); }
       if (o.until && s.airT > o.until) return { id, stop: true, log, msgs: s.msgs.map((x) => x.text), warn: s.warn, n1: s.n1 };
     }
@@ -175,17 +178,21 @@ async function planRoute(m, put) {
   }
   // rounded off
   const wide = Math.round((Number(q.get('round')) || 900) / CELL), soft = path.map((_, i) => { let x = 0, y = 0, w = 0; for (let k = -2 * wide; k <= 2 * wide; k++) { const p = path[Math.max(0, Math.min(path.length - 1, i + k))], g = Math.exp(-((k / wide) ** 2)); x += p[0] * g; y += p[1] * g; w += g; } return [x / w, y / w]; });
+  const SIDE = Number(q.get('side')) || 200, TURN = Number(q.get('turn')) || 32;
+  const way = (i) => { const a = soft[Math.max(0, i - 3)], b = soft[Math.min(soft.length - 1, i + 3)]; return Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI; }, off = (i, j) => Math.abs((((way(j) - way(i)) % 360) + 540) % 360 - 180);
   const agl = Number(q.get('agl')) || m.agl, hAt = soft.map((p) => low(p[0], p[1], 240)[2] + agl);
   const gap = (i, j) => { const a = soft[i], b = soft[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; let least = Infinity;
-    for (let d = 0; d <= l; d += 60) { const t = d / l, z = hAt[i] + (hAt[j] - hAt[i]) * t; for (const o of [-130, 0, 130]) least = Math.min(least, z - at(a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o)); } return least; };
+    for (let d = 0; d <= l; d += 60) { const t = d / l, z = hAt[i] + (hAt[j] - hAt[i]) * t; for (const o of [-SIDE, -SIDE / 2, 0, SIDE / 2, SIDE]) least = Math.min(least, z - at(a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o)); } return least; };
   const len = (i, j) => { let d = 0; for (let k = i; k < j; k++) d += Math.hypot(soft[k + 1][0] - soft[k][0], soft[k + 1][1] - soft[k][1]); return d; };
   const gates = [0]; let worst = Infinity;
   while (gates[gates.length - 1] < soft.length - 1) {
     const i = gates[gates.length - 1]; let best = Math.min(soft.length - 1, i + 8);
-    for (let j = i + 8; j < soft.length && len(i, j) < (Number(q.get('far')) || 5500); j += 2) if (gap(i, j) > 100) best = j;
+    for (let j = i + 8; j < soft.length && len(i, j) < (Number(q.get('far')) || 5500); j += 2) if (gap(i, j) > 100 && off(i, j) < TURN) best = j;
     if (len(best, soft.length - 1) < 1200) best = soft.length - 1;
     worst = Math.min(worst, gap(i, best)); gates.push(best);
   }
+  let own = Infinity, ownAt = 0; for (let i = 0; i + 3 < soft.length; i += 3) { const g = gap(i, i + 3); if (g < own) { own = g; ownAt = i; } }
+  put(`the way itself: least clearance ${Math.round(own)} m at ${(soft[ownAt][1] / ky).toFixed(4)}, ${(soft[ownAt][0] / kx).toFixed(4)}`);
   put(`${m.id}: ${(len(0, soft.length - 1) / 1000).toFixed(1)} km, ${gates.length} gates, least clearance ${Math.round(worst)} m, grid ${W}x${H}`);
   put(`via: [${gates.map((i) => `[${(soft[i][1] / ky).toFixed(4)}, ${(soft[i][0] / kx).toFixed(4)}]`).join(', ')}]`);
   put(gates.map((i, k) => `${k + 1}: floor ${Math.round(hAt[i] - agl)} gap ${k ? Math.round(gap(gates[k - 1], i)) : '-'} len ${k ? Math.round(len(gates[k - 1], i)) : '-'}`).join(' | '));
