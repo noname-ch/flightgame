@@ -35,7 +35,7 @@
       brief: 'São Gabriel da Cachoeira on the upper Rio Negro: no road leads here, and the afternoon storm got here first. Medicine on board, rain on the windscreen.',
       tips: ['Follow the ILS diamonds: you see the runway late.', 'About 115 kt on final. Reverse (R) works well on a wet runway.'],
       bonus: [{ k: 'fpm', max: 360 }, { k: 'centre', max: 6 }] },
-    { id: 'supplies', group: 'wild', icon: '📦', level: 3, mins: 23, name: 'Supplies for the valley', type: 'DC-3', at: 'QBC', rw: 251,
+    { id: 'supplies', group: 'wild', icon: '📦', level: 3, mins: 28, name: 'Supplies for the valley', type: 'DC-3', at: 'QBC', rw: 251,
       start: { from: 'YAA', rw: 325 }, time: 'dawn', wx: { cover: 0.45, head: 4, cross: 2, vis: 25 }, trees: 'conifer', trees2: 'YAA',
       via: [[52.4663, -125.4327], [52.4629, -125.4887], [52.4224, -125.5846], [52.3926, -125.6907], [52.3801, -125.7402], [52.3666, -125.7788], [52.4048, -125.8639], [52.4061, -125.9310], [52.3998, -125.9552],
         [52.3624, -126.0060], [52.3584, -126.0230], [52.3661, -126.0618], [52.4116, -126.1485], [52.4314, -126.2332], [52.4381, -126.3499], [52.4155, -126.4559], [52.4098, -126.4947]], snap: 0.2, agl: 480, r: 280,

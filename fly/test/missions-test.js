@@ -1,6 +1,6 @@
 // A test pilot for the missions (missions.html): flies each by hand (stick, levers, rudder) in fast steps over the real
-// ground, without drawing, and writes what came of it. It is no ace: what it lands, you can. It does not fly the fire
-// mission's circuit (it only checks that the engine catches fire).
+// ground, without drawing, and writes what came of it. It is no ace: what it lands, you can. In the fire mission it
+// fights the fire and flies the circuit (HOW.fire.round).
 /* global FG */
 window.testPilot = async function (id, o = {}) {
   const P = FG.pilot, A = P.api, s = P.state, DEG = Math.PI / 180, FT = 0.3048, KT = 0.514444, G = FG.game;
@@ -17,13 +17,21 @@ window.testPilot = async function (id, o = {}) {
   s.paused = false; await new Promise((r) => setTimeout(r, 250));
   const m = M.m, sp = s.spec, log = []; let aB = null, gP = null, gS = 0, iS = 0, n = 0, flared = false, tookOff = !s.onGround, phase = 'app';
   const vref = sp.finalKt + (o.add || 0);
-  const t0 = s.airT; let lastLog = 0;
+  let lastLog = 0;
+  // (a circuit back to the runway: metres along it and to its right, at `round.ft` over it)
+  const way = (o.round ? o.round.at : []).map(([al, ac]) => { const a = P.api.offset(M.end.lat, M.end.lon, M.end.course, al), b = P.api.offset(a[0], a[1], M.end.course + 90, ac); return { lat: b[0], lon: b[1], h: field[0] + o.round.ft * FT, r: 900 }; });
+  let fireAt = null; const did = {};
   while (n++ < 60000 && !M.over && !s.crashed) {
-    const e = M.end, dt = 0.04, g = M.gates[M.next];
+    while (way[0] && G.distanceKm(way[0], s) < 1.2) way.shift();
+    if (m.id === 'fire' && M.fired[0] && FG.systems) {
+      fireAt ??= s.airT; const t = s.airT - fireAt, on = (k, at, f) => { if (t > at && !did[k]) { did[k] = 1; f(); } };
+      on('pb', 6, () => FG.systems.set('firePb', undefined, 0)); on('a1', 16, () => FG.systems.set('agent', 0, 0)); on('a2', 46, () => FG.systems.S.eng[0].fire && FG.systems.set('agent', 1, 0));
+    }
+    const e = M.end, dt = 0.04, g = M.gates[M.next] || way[0];
     if (s.onGround && !s.landed) { s.lever = 1; inp.brake = false; inp.roll = 0; inp.pitch = A.ias() > sp.vr ? 0.8 : 0; if (s.airT - lastLog > 8) { lastLog = s.airT; log.push(`TO ${s.airT.toFixed(0)}s ias${A.ias().toFixed(0)}`); } }
     else if (g || (o.climb && !s.landed)) {
       const fast = sp.fighter, d = g ? G.distanceKm(g, s) * 1000 : 0;
-      const most = o.bank || (fast ? 72 : 42), nx = M.gates[M.next + 1];
+      const most = o.bank || (fast ? 72 : 42), nx = M.gates[M.next] ? M.gates[M.next + 1] : way[1];
       let err = g ? w180(G.bearing({ lat: s.lat, lon: s.lon }, g) - (s.track ?? s.psi)) : 0;
       // (a turn takes room: it begins before the gate, as long as the gate is still gone through)
       if (g && nx) { const trk = s.track ?? s.psi, turn = w180(G.bearing(g, nx) - trk), R = s.V * s.V / (9.81 * Math.tan(most * DEG)), lead = Math.min(g.r * 1.8, R * Math.tan(Math.min(80, Math.abs(turn)) / 2 * DEG)); if (d < lead) err = w180(G.bearing({ lat: s.lat, lon: s.lon }, nx) - trk); }
@@ -47,7 +55,7 @@ window.testPilot = async function (id, o = {}) {
     }
     else if (e) {
       const d = G.distanceKm(e, s) * 1000, a = (G.bearing(e, { lat: s.lat, lon: s.lon }) - e.course) * DEG;
-      const along = d * Math.cos(a), across = d * Math.sin(a), thr = e.h != null ? e.h : (o.thr ?? s.groundH);
+      const along = d * Math.cos(a), across = d * Math.sin(a), thr = along < 0 ? field[0] : s.groundH;
       const agl = A.agl(), ias = A.ias();
       if (!s.onGround) {
         const far = -along;
@@ -92,7 +100,7 @@ window.testPilot = async function (id, o = {}) {
 // how each is flown: gs glide path °, aim m over the threshold, past m it aims beyond it, flare ft, fg the path held in it
 const HOW = {
   gale: { flare: 70, fg: -0.2, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
-  fire: { climb: 600, until: 75, kt: 200 }, fog: {}, supplies: { gs: 3.9 },
+  fire: { kt: 200, bank: 25, round: { ft: 2000, at: [[6500, 0], [7500, 5000], [-9000, 5000], [-13500, 2500]] } }, fog: {}, supplies: { gs: 3.9 },
 };
 (async () => {
   const q = new URLSearchParams(location.search), $ = document;
