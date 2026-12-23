@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Missions on the real ground</title>
+<!-- The missions flown by a test pilot (missions-test.js) over the real terrain, without the 3D view: open it through a
+     server, ?m=woods,canyon picks some, ?map=1 draws the forests and gates over the satellite picture. -->
+<body style="font: 13px monospace; background: #fff; color: #000">Loading the game…
+<script type="module">
+  const base = new URL('../../', location.href);
+  let page = await (await fetch(new URL('index.html', base))).text();
+  page = page.replace('<meta charset="utf-8">', `<meta charset="utf-8"><base href="${base.href}">`)
+    .replace(/<script type="module"[^>]*><\/script>/g, '')
+    .replace(/<script>FG\.modes\.late\(\);[^<]*<\/script>/, `<script>FG.view3d = { on: true, map: null, ready: false, orbit: {}, setOn() {}, pilotCam() {}, fov: () => 36.87 };<\/script>`
+      + ['pilot', 'touch', 'cocksnd', 'select', 'data/navdata', 'oans', 'fmgc', 'fcu', 'mcdu', 'data/missions', 'missions'].map((f) => `<script src="fly/src/${f}.js"><\/script>`).join(''))
+    .replace('</body>', '<script src="fly/src/systems.js"><\/script><script src="fly/src/aircraft.js"><\/script><script src="fly/src/radio.js"><\/script>'
+      + '<script type="module" src="fly/src/mission3d.js"><\/script><script src="fly/test/missions-test.js"><\/script></body>');
+  document.open(); document.write(page); document.close();
+</script>
