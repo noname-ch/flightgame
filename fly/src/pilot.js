@@ -1754,7 +1754,8 @@
   }
   function touchdown() {
     // the sink rate against the ground: rising ground under a plane flying on (a hillside) comes up at it
-    const rise = Math.max(0, (s.gSlope || 0) * s.V * Math.cos(s.gamma));
+    // (in a mission a runway that climbs, Courchevel's, counts with 12 % at most: its steepest metres are steeper)
+    const rise = Math.max(0, (s.air && onRunway() ? Math.min(0.12, s.gSlope || 0) : s.gSlope || 0) * s.V * Math.cos(s.gamma));
     const deep = s.groundH - s.h; // (how far into it the ground came between two of its answers)
     const vs = s.V * Math.sin(s.gamma) - rise;
     const fpm = vs / FT * 60;
