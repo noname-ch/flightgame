@@ -75,7 +75,16 @@ async function forest(code, kind) {
     const c = photo && photo.at(lat, lon);
     if (!c) return rnd(Math.floor(i / 9), Math.floor(j / 9), 5) > 0.35;
     const l = (c[0] + c[1] + c[2]) / 3;
-    return l > 10 && l < 98 && c[1] >= c[0] - 1 && c[1] >= c[2] - 1; // (dark green; water is bluer, meadows are lighter)
+    if (kind === 'jungle') return l > 10 && l < 98 && c[1] >= c[0] - 1 && c[1] >= c[2] - 1; // (dark green; water is bluer)
+    // (over 25 m: a meadow is lighter, a purer green and smooth, a wood is dull or speckled with shadows)
+    let r = 0, g = 0, b = 0, q = 0, k = 0;
+    for (let v = -10; v <= 10; v += 5) for (let u = -10; u <= 10; u += 5) {
+      const e = photo.at(lat + v / ky, lon + u / kx); if (!e) continue;
+      const t = (e[0] + e[1] + e[2]) / 3; r += e[0]; g += e[1]; b += e[2]; q += t * t; k++;
+    }
+    r /= k; g /= k; b /= k;
+    const m = (r + g + b) / 3, pure = (g - b) / m;
+    return m > 10 && m < 92 && g >= r - 1 && g >= b - 1 && (pure < 0.34 || (m < 68 && pure < 0.42) || (m < 78 && q / k - m * m > 170));
   };
   const step = small ? 26 : 19, n = Math.ceil(R / step), at = [], most = small ? 3800 : 13000;
   for (let i = -n; i <= n; i++) {
