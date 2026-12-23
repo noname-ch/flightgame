@@ -9,6 +9,7 @@
 // air and back in as the plane settles onto it. Model axes: x = right wing, y = nose, z = up, 1 unit long.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { rigSpec, addRig, isRig, setRig, slideRig, tiltRig, detailRig } from './gearrig.js';
 
 const layouts = {};   // gear (gearKey) -> where the legs go (from the unpainted model, once)
 const built = {};     // gear|stretch -> the gear group, cloned for every livery
@@ -17,7 +18,7 @@ const built = {};     // gear|stretch -> the gear group, cloned for every livery
 export const gearKey = (type, file) => (type && FG.data.gear[type] ? type : file);
 
 let material = null;   // the gear's parts are painted with vertex colours (PAINT)
-function gearMaterial(patchFacing) {
+export function gearMaterial(patchFacing) {
   if (!material) {
     material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25, side: THREE.DoubleSide });
     material.onBeforeCompile = patchFacing;
@@ -135,7 +136,7 @@ function layout(scene, gear, unit, len) {
 
 // ---------- parts ----------
 // Every part is painted with its colour (a vertex colour), so a leg is one mesh.
-const PAINT = {
+export const PAINT = {
   tyre: 0x17181b,    // rubber
   leg: 0xa9aeb5,     // the legs' grey paint (photographs: mid grey, the piston brighter)
   chrome: 0xeef1f4,  // the shock absorber's piston, pins
@@ -146,7 +147,7 @@ const PAINT = {
 // (the doors in the model's underside colour where it is not white: FG.data.gear `door`; set while a gear is built)
 let doorPaint = PAINT.door;
 const tint = new THREE.Color();
-function paint(g, hex) {
+export function paint(g, hex) {
   tint.setHex(hex);
   const n = g.attributes.position.count;
   const c = new Float32Array(n * 3);
@@ -155,21 +156,21 @@ function paint(g, hex) {
   return g;
 }
 // A rod (cylinder) of radius r from a to b.
-function rod(a, b, r, seg = 10) {
+export function rod(a, b, r, seg = 10) {
   const g = new THREE.CylinderGeometry(r, r, a.distanceTo(b), seg);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
   return g.applyMatrix4(new THREE.Matrix4().compose(a.clone().add(b).multiplyScalar(0.5), q, new THREE.Vector3(1, 1, 1)));
 }
 // A box of these sizes, centred at p.
-const box = (p, sx, sy, sz) => new THREE.BoxGeometry(sx, sy, sz).translate(p.x, p.y, p.z);
-const ball = (p, r) => new THREE.SphereGeometry(r, 8, 6).translate(p.x, p.y, p.z);
+export const box = (p, sx, sy, sz) => new THREE.BoxGeometry(sx, sy, sz).translate(p.x, p.y, p.z);
+export const ball = (p, r) => new THREE.SphereGeometry(r, 8, 6).translate(p.x, p.y, p.z);
 // A lathe round the x axis at p: the profile is [radius, along x] pairs (along x: + is towards +x).
-function lathe(prof, p, seg) {
+export function lathe(prof, p, seg) {
   return new THREE.LatheGeometry(prof.map(([a, b]) => new THREE.Vector2(a, b)), seg).rotateZ(-Math.PI / 2).translate(p.x, p.y, p.z);
 }
 // A tyre of radius r and width w round the x axis at p: rounded shoulders, three grooves in the tread, and
 // flattened where it stands on the ground (z = floor) under the weight.
-function tyreAt(p, r, w, floor) {
+export function tyreAt(p, r, w, floor) {
   const prof = [[0.55, -0.5], [0.84, -0.5], [0.95, -0.42], [0.99, -0.3], [1, -0.25], [0.975, -0.21], [1, -0.17],
     [1, -0.04], [0.975, 0], [1, 0.04], [1, 0.17], [0.975, 0.21], [1, 0.25], [0.99, 0.3], [0.95, 0.42], [0.84, 0.5], [0.55, 0.5]];
   const g = lathe(prof.map(([a, b]) => [a * r, b * w]), p, 32);
@@ -179,7 +180,7 @@ function tyreAt(p, r, w, floor) {
 }
 // A wheel in its tyre: a dished rim with the hub on the outer side (`out`: +1 or -1 along x), its circle of
 // wheel bolts and the axle nut, a plain face inside, and on main wheels the brake pack showing inside.
-function wheelAt(p, r, w, out, brake, parts) {
+export function wheelAt(p, r, w, out, brake, parts) {
   const face = [[0, 0.5], [0.24, 0.5], [0.27, 0.44], [0.44, 0.38], [0.57, 0.44], [0.6, 0.5], [0.6, 0]];
   parts.push(paint(lathe(face.map(([a, b]) => [a * r, out * b * w]), p, 24), PAINT.wheel));
   parts.push(paint(lathe([[0.6 * r, 0], [0.6 * r, -out * 0.48 * w], [0.3 * r, -out * 0.42 * w], [0, -out * 0.44 * w]], p, 20), PAINT.wheel));
@@ -194,7 +195,7 @@ function wheelAt(p, r, w, out, brake, parts) {
 }
 
 let light = null;   // the taxi lights' material
-function lightMaterial(patchFacing) {
+export function lightMaterial(patchFacing) {
   if (!light) {
     light = new THREE.MeshStandardMaterial({ color: 0xfff6e0, emissive: 0xfff0c8, emissiveIntensity: 1.1, roughness: 0.3 });
     light.onBeforeCompile = patchFacing;
@@ -394,6 +395,8 @@ function leg(l, ground, stretch, mats, out) {
 export function addGear(scene, raw, file, size, patchFacing, type) {
   const gear = gearKey(type, file);
   if ((FG.data.modelsOnGear || []).includes(file) || !FG.data.gear[gear]) return scene;
+  // (with doors cut out of the skin, js/gearrig.js; should a model not take it, better the simple gear than no model)
+  if (rigSpec(gear)) try { return addRig(scene, gear, size, patchFacing); } catch (e) { console.warn(`${gear}: no gear with doors`, e); }
   const key = `${gear}|${size.stretch}`;
   if (!built[key]) {
     const lay = layout(raw, gear, size.wide, size.len);
@@ -435,6 +438,7 @@ export function addGear(scene, raw, file, size, patchFacing, type) {
 export function setGear(gear, f) {
   if (gear.userData.f === f) return;
   gear.userData.f = f;
+  if (isRig(gear)) { setRig(gear, f); return; }
   const legs = Math.min(1, (1 - f) * 1.33);
   const doors = Math.max(0, Math.min(1, (0.4 - f) / 0.4));
   const after = Math.max(doors, Math.min(1, Math.max(0, (f - 0.85) / 0.15)));   // (shut again once the gear is down)
@@ -453,20 +457,29 @@ export function setGear(gear, f) {
 // ground a bogie lies flat on it however the plane is pitched; coming down for a landing its lowest wheels touch
 // first and it is pushed flat as the plane settles onto it, and after lift-off it hangs at its angle again.
 const bogies = new WeakMap();   // gear -> its bogies
-export function setBogies(gear, h, pitch) {
+export function setBogies(gear, h, pitch, wide = 1) {
+  if (isRig(gear)) {
+    const key = `${h.toFixed(4)}|${pitch.toFixed(2)}|${gear.userData.f}`;
+    if (gear.userData.bogies === key) return;
+    gear.userData.bogies = key;
+    tiltRig(gear, (b) => bogieAngle(b.userData.tilt, b.userData.half / wide, h, pitch));
+    return;
+  }
   if (!bogies.has(gear)) {
     const list = [];
     gear.traverse((o) => { if (o.name === 'bogie') list.push(o); });
     bogies.set(gear, list);
   }
   for (const b of bogies.get(gear)) {
-    const { tilt, half } = b.userData;
-    // its angle to the ground: what it hangs at, but no lower than the ground lets its end wheels go
-    const want = tilt + pitch;
-    const most = Math.asin(Math.min(1, Math.max(0, h) / half)) * 180 / Math.PI;
-    const toGround = Math.sign(want) * Math.min(Math.abs(want), most);
-    b.rotation.x = (toGround - pitch) * Math.PI / 180;
+    b.rotation.x = bogieAngle(b.userData.tilt, b.userData.half, h, pitch);
   }
+}
+// A bogie's angle to the ground: what it hangs at, but no lower than the ground lets its end wheels go.
+function bogieAngle(tilt, half, h, pitch) {
+  const want = tilt + pitch;
+  const most = Math.asin(Math.min(1, Math.max(0, h) / half)) * 180 / Math.PI;
+  const toGround = Math.sign(want) * Math.min(Math.abs(want), most);
+  return (toGround - pitch) * Math.PI / 180;
 }
 
 // Slides the shock absorbers' pistons out (+) or in (-) from where they stand on the ground: `main` and `nose` in
@@ -474,6 +487,11 @@ export function setBogies(gear, h, pitch) {
 // links open and close with them.
 const sliders = new WeakMap();   // gear -> its sliders with their torque links
 export function setOleo(gear, main, nose, wide) {
+  if (isRig(gear)) {
+    const key = `${main.toFixed(3)}|${nose.toFixed(3)}`;
+    if (gear.userData.oleo !== key) { gear.userData.oleo = key; slideRig(gear, main, nose); }
+    return;
+  }
   if (!sliders.has(gear)) {
     const list = [];
     gear.traverse((o) => { if (o.name === 'slider') list.push([o, o.parent.getObjectByName('link')]); });
@@ -517,4 +535,10 @@ function poseLink(link, s) {
     m.quaternion.setFromUnitVectors(Y, dv.normalize());
   }
   ball.position.copy(knee);
+}
+// How much of the gear is drawn on a plane `px` pixels long: none of it where it can't be made out, and the small parts
+// only close by. (Doors cut out of the skin stay: without them the belly would have holes.)
+export function setGearDetail(gear, px, least) {
+  if (isRig(gear)) detailRig(gear, px);
+  else gear.visible = !(px < least);
 }

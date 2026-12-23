@@ -159,6 +159,35 @@ FG.data.gear = {
   // twice as long: four main legs of four axles each, the middle pair under the fuselage as on an A380
   'A350-20000': { main: 'wing', track: 0.9, wheels: '4x2', tyre: 1.5, nose: 0.07, body: { track: 0.35, wheels: '4x2', aft: 0.035 }, tilt: 8 },
 };
+// Gear with doors cut out of the model's skin, real bays, folding stays and hydraulic cylinders (js/gearrig.js), for
+// these models or types (FG.data.gear has their simpler one, for the rest): kind = whose gear it is, main = where the
+// main legs' tops are (metres behind the nose, on this model's wing), nose = the nose gear further back than on the
+// real one (m), root = how far out the belly fairing meets the wing (m), clear = the model's lowest point above the
+// ground (m).
+const A359_MEND = {
+  len: 66.8,
+  drop: ['Object03-FACES', 'Object04-FACES'],   // (its nose doors, open for good)
+  close: [
+    { quad: [[-0.92, 28.62], [0.92, 28.62], [0.92, 31.5], [-0.92, 31.5]], like: [0.3, 27.8], top: -4.4 },
+    { quad: [[3.08, -0.76, -5.426], [5.9, 0.25, -4.8], [5.9, 1.75, -4.83], [3.092, 2.55, -5.545]], like: [4.5, 3.2], top: -3, both: true },
+  ],
+  wipe: [[0.32, 0.55, -0.6, 2.8, 'x'], [0.32, 2.72, -0.77, -0.6, 'y'], [0.32, 2.72, 2.8, 2.96, 'y'], [2.72, 3.3, -0.77, 2.96, 0, 3.9]],
+};
+// (its wing is thinner over the wells: the legs' tops lower and folded further, the stays' ends with them)
+const A359_FIT = {
+  up: 0.27, ret: 84, lockUp: -0.2,
+  stays: [{ a: [2.05, 1.2, -0.22], b: [0.2, 0.2, 2.0], l: 0.42, bend: [1, 0, 0], lock: true }, { a: [2.05, -1.1, -0.22], b: [0.2, -0.2, 2.0], l: 0.42, bend: [1, 0, 0], lock: true }],
+};
+FG.data.gearRigs = {
+  a318: { kind: 'a320', main: 14.42, root: 1.96, clear: 0.6 },
+  a319: { kind: 'a320', main: 15.27, root: 1.96, clear: 0.6 },
+  a320: { kind: 'a320', main: 16.26, root: 1.96, clear: 0.6 },
+  a20n: { kind: 'a320', main: 16.46, root: 2.0, clear: 0.6 },
+  'a359-9': { kind: 'a350', main: 30.42, root: 2.97 },
+  a359: { kind: 'a350', main: 32.4, root: 3.2, mend: A359_MEND, fit: A359_FIT },
+  'A350-1000': { kind: 'a350k', main: 35.8, root: 3.2, mend: A359_MEND, fit: A359_FIT },
+  'A350-1000ULR': { kind: 'a350k', main: 35.8, root: 3.2, mend: A359_MEND, fit: A359_FIT },
+};
 
 // Propellers of the models that have them, for their colours (js/livery.js): hub x (either side) and z, the y
 // of the blades and their radius, t = half the blades' thickness along y, tip = the y of the spinner's tip

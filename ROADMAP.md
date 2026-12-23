@@ -111,6 +111,9 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 
 Recent milestones, newest first (see `git log` for the rest):
 
+- Real landing gear doors on the A320 family and the A350 (js/gearrig.js): cut out of the plane's skin, with hinges,
+  hydraulic cylinders, folding stays, lock links and wheel bays, after Airbus' drawings and photos. Next: the A321, then
+  the other types.
 - One look everywhere: the main menu, the flying and the missions share one style with the Rust app (colours from css/,
   typefaces in fonts/), and films from the game play behind the menu (tools/videos.mjs).
 - Three modes in the main menu (js/modes.js): Fly it yourself is back in this repo (fly/), Tycoon is the airline game,

@@ -1281,6 +1281,27 @@ try {
     // ... with working shock absorbers: a stroke for its legs, and the spring state once it is drawn
     const oleo = await evaluate(() => { const e = FG.view3d.planes[G.state.planes[0].id]; const o = e && e.obj.userData.oleo; return e && e.obj.userData.lift != null ? { o: !!o && o.main > 0 && o.mains.length >= 2, drawn: !!e.oleo } : null; });
     if (oleo && (!oleo.o || !oleo.drawn)) errors.push(`3D view: the followed plane's shock absorbers are missing (${JSON.stringify(oleo)})`);
+    // the A320's and A350's doors (js/gearrig.js) are cut out of the plane's skin: shut they stay, flush, and only the
+    // legs behind them go; halfway they are open with the legs on their way, and every stay still reaches its ends
+    const doors = await evaluate(async () => {
+      const { loadModel } = await import(new URL('js/models3d.js', location.href).href);
+      const { setGear } = await import('./js/gear3d.js').catch(() => import(new URL('js/gear3d.js', location.href).href));
+      const out = [];
+      for (const t of ['A320', 'A350-900', 'A350-1000']) {
+        const g = (await loadModel(t)).clone().getObjectByName('gear'), skins = [], hard = [], hinge = [], bars = [];
+        g.traverse((o) => { if (o.userData.skin) skins.push(o); else if (o.isMesh && !o.userData.keep) hard.push(o); if (o.userData.hinge) hinge.push(o); if (o.userData.bar) bars.push(o); });
+        const turned = () => hinge.filter((o) => Math.abs(o.quaternion.w) < 0.999).map((o) => o.name);
+        setGear(g, 0.5);
+        const mid = turned(), knees = bars.every((o) => o.children.every((q) => Number.isFinite(q.position.x + q.quaternion.w)));
+        setGear(g, 0);
+        const shut = turned().filter((n) => /^(md|n[af]|mh)/.test(n));
+        const ok = skins.length >= 10 && skins.every((o) => o.visible) && hard.length > 30 && hard.every((o) => !o.visible) && ['mdl', 'mdr', 'mll', 'mlr', 'nfl', 'nl'].every((n) => mid.includes(n)) && !shut.length && knees;
+        if (!ok) out.push(`${t}: ${skins.length} doors (${skins.filter((o) => o.visible).length} shown shut), ${hard.filter((o) => o.visible).length} parts still shown, moving ${mid.join(' ')}, not shut ${shut.join(' ')}`);
+      }
+      return out;
+    });
+    if (doors.length) errors.push(`landing gear doors: ${doors.join('; ')}`);
+    step('landing gear doors (A320, A350): cut out of the skin, open with the legs on their way, shut they stay flush');
     step('3D cameras: B fly-by, N wing camera (N again: the other wing), V back to the chase camera');
     await evaluate(() => { if (!FG.ui.selectedPlane) FG.ui.selectPlane(G.state.planes[0].id); });
     await key('b');

@@ -4,7 +4,7 @@
 import * as maplibregl from 'maplibre-gl';
 import * as THREE from 'three';
 import { loadModel, modelSize, facing, patchFacing } from './models3d.js';
-import { setGear, setBogies, setOleo } from './gear3d.js';
+import { setGear, setBogies, setOleo, setGearDetail } from './gear3d.js';
 import { waterLayer } from './water3d.js';
 import { photoLayer, VOLUME_ZOOM } from './photo3d.js';
 import { inPart, regTexture, eyeFrom } from './livery.js';
@@ -110,7 +110,7 @@ function gearFor(e, pose) {
   }
   setGear(gear, Math.max(0, Math.min(1, f)));
   // too small on the screen to make out (zoomed out): not drawn at all, it only costs draw calls
-  gear.visible = !(e.pxLen < GEAR_PX);
+  setGearDetail(gear, e.pxLen ?? 1e4, GEAR_PX);
   // a tail-wheel aircraft sits nose up on the ground and flies level
   if (e.obj.userData.sit) gear.parent.rotation.x = f >= 1 && pose.altM < 1 ? e.obj.userData.sit : 0;
 }
@@ -1485,7 +1485,7 @@ function placeModel(e, pose, altM, exag, globe, now, lineUp) {
     const raise = ud.lift * (Math.cos(pitch) - 1) - ud.mainY * Math.sin(pitch) + (ol ? ol.lift : 0);
     pos.addScaledVector(up, raise * exag * unit);
     // the bogies: flat on the runway, tilted in the air, the lowest wheels touching first
-    if (ud.gear) setBogies(ud.gear, (ol ? ol.wheels : (pose.altM || 0) * TERRAIN_EXAG / exag) / ud.wide, pitch / DEG);
+    if (ud.gear) setBogies(ud.gear, (ol ? ol.wheels : (pose.altM || 0) * TERRAIN_EXAG / exag) / ud.wide, pitch / DEG, ud.wide);
   }
   // Zoomed out, enlarged parked planes would overlap at their gates: line them up instead.
   if (lineUp != null && !pose.flying && (!pose.gate || exag > 2.5)) {
@@ -2973,6 +2973,9 @@ const planeLayer = {
     if (e.broken !== broken && e.obj.userData.liv) {
       e.broken = broken;
       e.obj.traverse((o) => { if (o.isMesh && !(o.material.userData && o.material.userData.livFlex)) o.visible = !broken; });
+      // (and the gear hides again what doesn't show as it is now)
+      const gear = e.obj.userData.gear, f = gear && gear.userData.f;
+      if (!broken && f != null) { gear.userData.f = null; setGear(gear, f); }
     }
     // a wreck is charred as it burns (pose.burn 0…1)
     if (pose.burn && e.obj.userData.liv) for (const u of e.obj.userData.liv) if (u.livLight) u.livLight.value *= 1 - 0.8 * pose.burn;
@@ -3015,10 +3018,11 @@ function pilotPieces(layer, e, pose, globe, now, liv) {
     const ud = pc.obj.userData;
     if (!ud.liv) continue; // (still loading: its placeholder is not drawn)
     if (!pc.mid) {
-      // the part's middle in the model, which it turns about; the rest of the model (gear, lights) goes
+      // the part's middle in the model, which it turns about; the rest of the model (gear, lights) goes, but not the
+      // gear's doors: they are the plane's own skin (js/gearrig.js)
       pc.mid = partMiddle(pc.obj, q.part);
       pc.obj.traverse((o) => {
-        if ((o.isMesh && !(o.material.userData && o.material.userData.livFlex)) || o.isPoints || o.name === 'gear') o.visible = false;
+        if ((o.isMesh && !(o.material.userData && o.material.userData.livFlex)) || o.isPoints) o.visible = false;
       });
       if (!pc.mid) { pc.obj.visible = false; continue; }
     }

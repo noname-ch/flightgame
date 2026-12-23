@@ -420,7 +420,10 @@ main legs with their tyres, bogies on the big jets, shock absorbers, braces and 
 take-off and lowered on the approach: the legs fold into the wings and nacelles and the doors shut behind
 them. The shock absorbers work: in the air the legs hang out at full length (the big jets' bogies tilted), at
 touchdown the plane settles onto them, pushing them in and bouncing back, and the main wheels give off a puff of
-tyre smoke. The DC-3 sits nose up on its tail wheel.
+tyre smoke. The DC-3 sits nose up on its tail wheel. The A320 family (but the A321) and the A350s have the real
+thing (`js/gearrig.js`): their doors are cut out of the plane's own skin, livery and all, so shut they sit flush with
+a thin seam round them. They open on their hinges, pushed by hydraulic cylinders; the legs swing up past them on
+folding side stays into real wheel bays; then the big doors shut again, as they do once the gear is down.
 The hangar marketplace shows the same models: the selected type as a live 3D
 model that you can turn by dragging (double-click to reset), the tiles as pictures.
 

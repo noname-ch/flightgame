@@ -271,6 +271,19 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   `scene.userData.oleo` (metres: strokes, bogie, nose arm, main wheel spots) drives view3d's `oleo()`: damped springs
   in real time (`OLEO`), paused with the game, so a touchdown looks the same at any game speed. `tyreSmoke` puts a
   `THREE.Points` puff batch on the plane at touchdown (in the touchdown spot's frame; `smokeTick` ages it).
+- Landing gear with real doors (js/gearrig.js; types in `FG.data.gearRigs`, js/data/models.js: `FAMILY` has the sizes, in
+  metres; everything else keeps gear3d.js' simpler gear). `addGear` hands over to `addRig`; `setGear`, `setBogies` and
+  `setOleo` do too for such a gear (`isRig`). `Skin` holds the painted triangles near the gear, `Cutter` cuts the door
+  holes and what lies inside the bays out of them, `Builder` makes the parts; the cut geometries and the 'rig' group are
+  built once per gear and model (`built`), never written into the model's own geometry (other types share it).
+  The doors' outsides are meshes of the model's own faces with all their attributes in the livery's material
+  (`userData.skin`), so they wear any livery; they and the seals (`keep`) are always drawn, the rest only while the gear
+  isn't up. The motion is all in userData, for the Rust app does the same sums (src/browser_pose.rs `DoorGear`:
+  change both together, then export the models again): `hinge` + `keys` (gear position, angle, …; `by`: driven by a
+  leg), `act` (a cylinder between two points), `bar` (two arms and a knee), sliders (`dir`, `ext`), bogies (`tilt`).
+  Gear position 1 is down with the big doors shut, 0 up with all shut. A model whose wells are open or whose doors
+  are painted on is mended first (`mend`: the A350-1000's). To add a type, measure where the belly fairing meets the
+  wing (`root`) and where the main legs' tops are (`main`), and look at it from below at 1, 0.5, 0.2 and 0.
 - Photo mode (F9): js/photo.js (`FG.photo`: the mode, panel, camera, saving; a classic script) and js/photo3d.js (the High/Ultra
   renderer, a custom layer added last in view3d.js: takes the finished canvas' colour and depth and draws sky, volume
   clouds, shadows, haze and grading over it, one sample more per frame while `st.ref` (camera, scene, planes) stays the
