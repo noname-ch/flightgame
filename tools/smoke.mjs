@@ -1593,8 +1593,9 @@ try {
       if (e && Math.abs(((e.course - m.rw + 540) % 360) - 180) > 8) bad.push(`${m.id}: the runway at ${m.at} runs ${Math.round(e.course)}°, not ${m.rw}°`);
       if (m.bonus.length !== 2 || m.bonus.some((b) => !FG.missions.BONUS[b.k])) bad.push(`${m.id}: its stars`);
     }
+    const n = document.querySelectorAll('.ms-item').length;
     FG.missions.start('woods');
-    return { n: document.querySelectorAll('.ms-item').length, list: FG.missions.list.length, bad, save: G.save() };
+    return { n, list: FG.missions.list.length, bad, save: G.save() };
   });
   if (ms.bad.length || ms.n !== ms.list || ms.save !== false) errors.push(`missions: ${JSON.stringify(ms)}`);
   await waitFor(() => document.querySelector('#mission-ready button:not(:disabled)'), 60000, 'the mission to be ready');
