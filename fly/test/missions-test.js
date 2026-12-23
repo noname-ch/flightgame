@@ -89,7 +89,7 @@ window.testPilot = async function (id, o = {}) {
 // how each is flown: gs glide path °, aim m over the threshold, past m it aims beyond it, flare ft, fg the path held in it
 const HOW = {
   gale: { flare: 70, fg: -0.2, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
-  fire: { climb: 600, until: 75, kt: 200 }, fog: {},
+  fire: { climb: 600, until: 75, kt: 200 }, fog: {}, supplies: { gs: 3.9 },
 };
 (async () => {
   const q = new URLSearchParams(location.search), $ = document;

@@ -10,6 +10,7 @@
 //   air        turb 0…1 (how rough), crab ° the gear takes sideways, gear × the sink rate it takes, surface 0…1
 //   via        [[lat, lon], …] gates to fly through on the way, `snap` km: each moved to the valley floor within that
 //              distance; `step` km: more gates between them; `agl` m over the floor; `r` m: the ring's radius
+//              (fly/test/missions.html?m=<id>&route=1 works out gates that follow the real valley)
 //   events     [{ when: 'start' | { agl: ft } | { nm }, do: a key of src/pilot.js EVENTS, say }]
 //   fcu        the glareshield panel is out from the start
 //   trees      conifer or jungle: a 3D forest round the runway, where the satellite picture shows one
@@ -34,10 +35,11 @@
       brief: 'São Gabriel da Cachoeira on the upper Rio Negro: no road leads here, and the afternoon storm got here first. Medicine on board, rain on the windscreen.',
       tips: ['Follow the ILS diamonds: you see the runway late.', 'About 115 kt on final. Reverse (R) works well on a wet runway.'],
       bonus: [{ k: 'fpm', max: 360 }, { k: 'centre', max: 6 }] },
-    { id: 'supplies', group: 'wild', icon: '📦', level: 3, mins: 20, name: 'Supplies for the valley', type: 'DC-3', at: 'QBC', rw: 251,
+    { id: 'supplies', group: 'wild', icon: '📦', level: 3, mins: 23, name: 'Supplies for the valley', type: 'DC-3', at: 'QBC', rw: 251,
       start: { from: 'YAA', rw: 325 }, time: 'dawn', wx: { cover: 0.45, head: 4, cross: 2, vis: 25 }, trees: 'conifer', trees2: 'YAA',
-      via: [[52.505, -125.62], [52.475, -125.8], [52.425, -125.93], [52.372, -126.07], [52.388, -126.23], [52.4, -126.36], [52.392, -126.48]], snap: 2, agl: 330, r: 260,
-      brief: 'The whole trip: take off from Anahim Lake up on the plateau, cross the pass, drop into the Atnarko canyon and follow the river between the mountains down to Bella Coola.',
+      via: [[52.4663, -125.4327], [52.4416, -125.5352], [52.4107, -125.6377], [52.3809, -125.7402], [52.3642, -125.7826], [52.4010, -125.8497], [52.4065, -125.9381], [52.3908, -125.9707],
+        [52.3671, -125.9961], [52.3582, -126.0335], [52.3995, -126.1280], [52.4223, -126.1908], [52.4373, -126.3039], [52.4308, -126.4170], [52.4123, -126.4700], [52.4095, -126.4971]], snap: 0.2, agl: 430, r: 260,
+      brief: 'The whole trip: take off from Anahim Lake up on the plateau, drop into the canyon and follow the river between the mountains, 90 km down to the strip at Bella Coola.',
       tips: ['The gates lead down the river. Slow to 120 kt before the canyon: the turns get tight.', 'You start 1,100 m up: the engines pull less than you are used to.'],
       bonus: [{ k: 'gates' }, { k: 'fpm', max: 400 }] },
 
@@ -98,11 +100,12 @@
       tips: ['Autopilot on (U), approach mode (J), levers in CL (2).', 'Gear and flaps are still yours. At "retard" pull the levers to idle (1).'],
       bonus: [{ k: 'auto' }, { k: 'centre', max: 5 }] },
     { id: 'canyon', group: 'special', icon: '🏜', level: 3, mins: 7, name: 'Canyon run', type: 'F-15C',
-      start: { air: [36.255, -111.822], hdg: 175, agl: 1800, kt: 330 }, time: 'dusk', wx: { cover: 0.1, head: 0, cross: 0, vis: 40 },
-      via: [[36.195, -111.803], [36.105, -111.835], [36.072, -111.875], [36.047, -111.925], [36.062, -112.005], [36.1, -112.09], [36.103, -112.205], [36.136, -112.245], [36.19, -112.33], [36.235, -112.352]], snap: 1.6, step: 5, agl: 420, r: 320,
+      start: { air: [36.2452, -111.8252], hdg: 158, agl: 1800, kt: 330 }, time: 'dusk', wx: { cover: 0.1, head: 0, cross: 0, vis: 40 },
+      via: [[36.2004, -111.8023], [36.1724, -111.8129], [36.1250, -111.8219], [36.0885, -111.8563], [36.0560, -111.8986], [36.0472, -111.9115], [36.0495, -111.9698], [36.0697, -112.0199],
+        [36.0959, -112.0713], [36.0990, -112.1300], [36.1033, -112.1593], [36.1041, -112.2178], [36.1412, -112.2555], [36.1585, -112.3044], [36.2037, -112.3259], [36.2388, -112.3516]], snap: 0.2, agl: 540, r: 320,
       brief: 'The Grand Canyon from the inside: follow the Colorado through the gates, below the rim, in a fighter. No runway today. The mission ends at the last gate.',
       tips: ['300 to 400 kt. Faster, and the turns get wider than the canyon.', 'Bank hard and pull. You have 9 g to spend.'],
-      bonus: [{ k: 'gates' }, { k: 'time', max: 420 }] },
+      bonus: [{ k: 'gates' }, { k: 'time', max: 385 }] },
     { id: 'beach', group: 'special', icon: '🏖', level: 4, mins: 3, name: 'Over the hill, onto the beach', type: 'JU52', at: 'SBH', rw: 88,
       start: { nm: 3 }, time: 'day', wx: { cover: 0.2, head: 11, cross: 3, gust: 4, vis: 40 }, air: { turb: 0.2 },
       brief: 'St. Barths: a road on a hilltop right before the threshold, 650 m of runway behind it, then swimmers. Clear the hill by a few metres and drop down the other side.',
