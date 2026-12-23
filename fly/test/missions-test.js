@@ -88,7 +88,7 @@ window.testPilot = async function (id, o = {}) {
 
 // how each is flown: gs glide path °, aim m over the threshold, past m it aims beyond it, flare ft, fg the path held in it
 const HOW = {
-  gale: { flare: 55, fg: -0.6 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
+  gale: { flare: 70, fg: -0.2, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
   fire: { climb: 600, until: 75, kt: 200 }, fog: {},
 };
 (async () => {
@@ -103,6 +103,7 @@ const HOW = {
   for (const id of ids) {
     const m = FG.missions.list.find((x) => x.id === id), wait = put(`${id} …`);
     try {
+      if (q.get('route')) { await planRoute(m, put); wait.remove(); continue; }
       if (q.get('map')) { await drawMap(m, rep); wait.remove(); continue; }
       const r = await window.testPilot(id, { ...(HOW[id] || {}), v: !!q.get('v'), log: Number(q.get('log')) || 20 }), t = r.touch;
       wait.textContent = `${id}: ${r.stop ? `stopped, events ${JSON.stringify(FG.missions.run && FG.missions.run.fired)}` : r.ok ? `ok ${r.stars}★ [${r.got}]` : `NOT ${r.why || r.err}`} ${t ? `| ${t.fpm} ft/min ${t.kt} kt crab ${t.crab.toFixed(1)} along ${t.along == null ? '-' : t.along.toFixed(0)} across ${t.across == null ? '-' : t.across.toFixed(1)} left ${r.left}` : ''} | ${r.t} s | start ${r.start}`;
@@ -134,4 +135,58 @@ async function drawMap(m, into) {
   if (m.at) for (const r of G.airportRunways(m.at)) { c.beginPath(); c.moveTo(X(r[1]), Y(r[0])); c.lineTo(X(r[3]), Y(r[2])); c.stroke(); }
   c.fillStyle = '#ffd000'; c.font = '11px monospace';
   gates.forEach((g, i) => { c.beginPath(); c.arc(X(g.lon), Y(g.lat), 4, 0, 7); c.fill(); c.fillText(`${i + 1}: ${Math.round(g.ground)} m`, X(g.lon) + 6, Y(g.lat)); });
+}
+
+// ?route=1: gates for a mission's `via` that follow the valley: the cheapest way over a 120 m grid of the real ground from
+// one point to the next (low is cheap), rounded off so it can be flown, then as few gates as let you fly straight from
+// each to the next, `agl` over the floor, 100 m clear of the ground 130 m to either side. Paste the list into missions.js.
+async function planRoute(m, put) {
+  const G = FG.game, CELL = 120, via = m.via.slice(), q = new URLSearchParams(location.search);
+  if (m.start.air) via.unshift(m.start.air);
+  const la0 = via.reduce((x, p) => x + p[0], 0) / via.length, ky = 111320, kx = ky * Math.cos(la0 * Math.PI / 180), pad = 3500;
+  const X = via.map((p) => p[1] * kx), Y = via.map((p) => p[0] * ky), x0 = Math.min(...X) - pad, y0 = Math.min(...Y) - pad;
+  const W = Math.ceil((Math.max(...X) + pad - x0) / CELL), H = Math.ceil((Math.max(...Y) + pad - y0) / CELL);
+  const pts = [];
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) pts.push([(y0 + (j + 0.5) * CELL) / ky, (x0 + (i + 0.5) * CELL) / kx]);
+  const h = Float32Array.from((await FG.flat.heightsAt(pts, 12)).map((v) => v ?? 0));
+  const at = (x, y) => h[Math.max(0, Math.min(H - 1, Math.floor((y - y0) / CELL))) * W + Math.max(0, Math.min(W - 1, Math.floor((x - x0) / CELL)))];
+  const low = (x, y, r) => { let b = [x, y, Infinity]; for (let v = -r; v <= r; v += CELL) for (let u = -r; u <= r; u += CELL) { const z = at(x + u, y + v); if (z < b[2]) b = [x + u, y + v, z]; } return b; };
+  let path = [];
+  for (let k = 0; k + 1 < via.length; k++) {
+    const a = low(X[k], Y[k], 1200), b = low(X[k + 1], Y[k + 1], 1200), cell = (p) => Math.floor((p[1] - y0) / CELL) * W + Math.floor((p[0] - x0) / CELL);
+    const from = cell(a), to = cell(b), floor = Math.min(a[2], b[2]), dist = new Float64Array(W * H).fill(Infinity), prev = new Int32Array(W * H).fill(-1), heap = [[0, from]];
+    dist[from] = 0;
+    const up = (i) => { while (i && heap[i][0] < heap[(i - 1) >> 1][0]) { [heap[i], heap[(i - 1) >> 1]] = [heap[(i - 1) >> 1], heap[i]]; i = (i - 1) >> 1; } };
+    const down = () => { let i = 0; for (;;) { let c = 2 * i + 1; if (c >= heap.length) return; if (c + 1 < heap.length && heap[c + 1][0] < heap[c][0]) c++; if (heap[i][0] <= heap[c][0]) return; [heap[i], heap[c]] = [heap[c], heap[i]]; i = c; } };
+    while (heap.length) {
+      const [d, n] = heap[0], e = heap.pop(); if (heap.length) { heap[0] = e; down(); }
+      if (d > dist[n]) continue;
+      if (n === to) break;
+      const cx = n % W, cy = (n - cx) / W;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) {
+        const i = cx + u, j = cy + v; if ((!u && !v) || i < 0 || j < 0 || i >= W || j >= H) continue;
+        const o = j * W + i, c = d + Math.hypot(u, v) * (1 + Math.max(0, h[o] - floor) ** 2 / 9000);
+        if (c < dist[o]) { dist[o] = c; prev[o] = n; heap.push([c, o]); up(heap.length - 1); }
+      }
+    }
+    const leg = []; for (let n = to; n >= 0; n = prev[n]) leg.push([x0 + (n % W + 0.5) * CELL, y0 + (Math.floor(n / W) + 0.5) * CELL]);
+    path = path.concat(leg.reverse().slice(k ? 1 : 0));
+  }
+  // rounded off
+  const wide = Math.round((Number(q.get('round')) || 900) / CELL), soft = path.map((_, i) => { let x = 0, y = 0, w = 0; for (let k = -2 * wide; k <= 2 * wide; k++) { const p = path[Math.max(0, Math.min(path.length - 1, i + k))], g = Math.exp(-((k / wide) ** 2)); x += p[0] * g; y += p[1] * g; w += g; } return [x / w, y / w]; });
+  const agl = Number(q.get('agl')) || m.agl, hAt = soft.map((p) => low(p[0], p[1], 240)[2] + agl);
+  const gap = (i, j) => { const a = soft[i], b = soft[j], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l; let least = Infinity;
+    for (let d = 0; d <= l; d += 60) { const t = d / l, z = hAt[i] + (hAt[j] - hAt[i]) * t; for (const o of [-130, 0, 130]) least = Math.min(least, z - at(a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o)); } return least; };
+  const len = (i, j) => { let d = 0; for (let k = i; k < j; k++) d += Math.hypot(soft[k + 1][0] - soft[k][0], soft[k + 1][1] - soft[k][1]); return d; };
+  const gates = [0]; let worst = Infinity;
+  while (gates[gates.length - 1] < soft.length - 1) {
+    const i = gates[gates.length - 1]; let best = Math.min(soft.length - 1, i + 8);
+    for (let j = i + 8; j < soft.length && len(i, j) < (Number(q.get('far')) || 5500); j += 2) if (gap(i, j) > 100) best = j;
+    if (len(best, soft.length - 1) < 1200) best = soft.length - 1;
+    worst = Math.min(worst, gap(i, best)); gates.push(best);
+  }
+  put(`${m.id}: ${(len(0, soft.length - 1) / 1000).toFixed(1)} km, ${gates.length} gates, least clearance ${Math.round(worst)} m, grid ${W}x${H}`);
+  put(`via: [${gates.map((i) => `[${(soft[i][1] / ky).toFixed(4)}, ${(soft[i][0] / kx).toFixed(4)}]`).join(', ')}]`);
+  put(gates.map((i, k) => `${k + 1}: floor ${Math.round(hAt[i] - agl)} gap ${k ? Math.round(gap(gates[k - 1], i)) : '-'} len ${k ? Math.round(len(gates[k - 1], i)) : '-'}`).join(' | '));
+  for (let i = 1; i + 1 < gates.length; i++) { const [a, b, c] = [soft[gates[i - 1]], soft[gates[i]], soft[gates[i + 1]]], t = (Math.atan2(c[0] - b[0], c[1] - b[1]) - Math.atan2(b[0] - a[0], b[1] - a[1])) * 180 / Math.PI, turn = ((t + 540) % 360) - 180; if (Math.abs(turn) > 45) put(`turn at ${i + 1}: ${Math.round(turn)}°`); }
 }
