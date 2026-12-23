@@ -53,6 +53,14 @@ window.testPilot = async function (id, o = {}) {
       if (s.airT - lastLog > (o.log || 20)) { lastLog = s.airT; log.push(`${s.airT.toFixed(0)}s gate${M.next}/${M.gates.length} d${d.toFixed(0)} dh${(hD - s.h).toFixed(0)} agl${A.agl().toFixed(0)} ias${A.ias().toFixed(0)} g${(s.gamma / DEG).toFixed(1)} phi${s.phi.toFixed(0)} hit${M.gates.filter((x) => x.hit).length} fired${JSON.stringify(M.fired)}`); }
       if (o.until && s.airT > o.until) return { id, stop: true, log, msgs: s.msgs.map((x) => x.text), warn: s.warn, n1: s.n1 };
     }
+    // (the autoland, with the keys the mission's tips name: U, J and 2, then 1 at "retard")
+    else if (o.auto && !s.onGround) {
+      const press = (key) => window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      if (!did.keys) { did.keys = 1; press('u'); press('j'); press('2'); log.push(`U J 2: ${FG.fmgc.F.ap1 || FG.fmgc.F.ap2 ? 'autopilot on' : 'NO AUTOPILOT'}, approach ${FG.fmgc.F.appr}, lever ${s.lever.toFixed(2)}`); }
+      s.gearDown = A.agl() < 2500; s.conf = Math.min(sp.finalConf, A.agl() > 3000 ? 1 : A.agl() > 2300 ? 2 : A.agl() > 1700 ? 3 : 9);
+      if (A.agl() < 20 && !did.idle) { did.idle = 1; press('1'); }
+      if (s.airT - lastLog > (o.log || 20)) { lastLog = s.airT; log.push(`${s.airT.toFixed(0)}s agl${A.agl().toFixed(0)} ias${A.ias().toFixed(0)} ${FG.fmgc.F.lat} ${FG.fmgc.F.vert} ap${FG.fmgc.apOn()} lv${s.lever.toFixed(2)}`); }
+    }
     else if (e) {
       const d = G.distanceKm(e, s) * 1000, a = (G.bearing(e, { lat: s.lat, lon: s.lon }) - e.course) * DEG;
       const along = d * Math.cos(a), across = d * Math.sin(a), thr = along < 0 ? field[0] : s.groundH;
@@ -100,7 +108,7 @@ window.testPilot = async function (id, o = {}) {
 // how each is flown: gs glide path °, aim m over the threshold, past m it aims beyond it, flare ft, fg the path held in it
 const HOW = {
   gale: { flare: 95, fg: -0.7, gs: 2.8, past: 120, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
-  fire: { kt: 200, bank: 25, round: { ft: 2000, at: [[6500, 0], [7500, 5000], [-9000, 5000], [-13500, 2500]] } }, fog: {}, supplies: { gs: 3.9 },
+  fire: { kt: 200, bank: 25, round: { ft: 2000, at: [[6500, 0], [7500, 5000], [-9000, 5000], [-13500, 2500]] } }, fog: { auto: 1 }, supplies: { gs: 3.9 },
 };
 (async () => {
   const q = new URLSearchParams(location.search), $ = document;
