@@ -77,7 +77,7 @@ window.testPilot = async function (id, o = {}) {
       if (s.airT - lastLog > (o.log || 20)) { lastLog = s.airT; log.push(`${s.airT.toFixed(0)}s al${along.toFixed(0)} x${across.toFixed(0)} agl${agl.toFixed(0)} ias${ias.toFixed(0)} g${(s.gamma / DEG).toFixed(1)} trk${(s.track || 0).toFixed(0)} psi${s.psi.toFixed(0)} phi${s.phi.toFixed(0)} st${s.stick.toFixed(2)} a${s.alpha.toFixed(1)} ac${(s.aCmd||0).toFixed(1)} lv${s.lever.toFixed(2)} cf${s.conf} wr${(s.wingAmt||[0])[0].toFixed(1)}`); }
     }
     P.step(dt);
-    if (n % 25 === 0) await new Promise((r) => setTimeout(r, 0));
+    if (n % 4 === 0) await new Promise((r) => setTimeout(r, 0)); // (the ground's heights come in between: not too rarely, a cliff's slope is carried on until then)
   }
   await new Promise((r) => setTimeout(r, s.crashed ? 4400 : 500));
   const R = M.over || {};

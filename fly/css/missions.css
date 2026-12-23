@@ -125,3 +125,8 @@ body.fly-touch .wx-chip { visibility: hidden; }
   .ms-foot .big { flex: 1; white-space: nowrap; }
   .tc-rud { top: calc(136px + var(--tc-safe-top)); }
 }
+
+/* no WebGL: src/boot.js */
+#fly-no3d { position: fixed; inset: 0; z-index: 3750; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, 0.5); }
+#fly-no3d .row { display: flex; align-items: center; gap: 14px; }
+#fly-no3d a { color: #7fd4ff; }

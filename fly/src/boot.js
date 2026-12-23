@@ -72,6 +72,19 @@
       } else screen(missions ? { id: q.get('m') } : undefined);
     });
   });
+  // No 3D here (no WebGL 2, or its files did not come): say so, instead of an empty page.
+  setTimeout(() => {
+    if (FG.view3d && FG.view3d.map) return;
+    let gl = null;
+    try { gl = document.createElement('canvas').getContext('webgl2'); } catch (e) { /* none */ }
+    const no = document.createElement('div');
+    no.id = 'fly-no3d';
+    no.innerHTML = `<div class="ps-card"><h2>The 3D view did not start</h2><p>${gl ? 'Its files did not load. Check your internet connection and reload the page.'
+      : 'Flying needs 3D graphics (WebGL 2), and this browser has none or has it switched off. Try another browser or device, or turn on hardware acceleration in the browser\'s settings.'}</p>
+      <div class="row"><a href="${FG.fly.backUrl}">${FG.fly.backText}</a><button class="primary">Reload</button></div></div>`;
+    no.querySelector('button').onclick = () => location.reload();
+    document.body.appendChild(no);
+  }, 30000);
   // back from a flight: the screen again, with the last flight's airports
   window.addEventListener('fg-pilot-stop', () => setTimeout(() => {
     if (FG.pilot.active) return;
