@@ -1585,7 +1585,7 @@ try {
   const saved = await evaluate(() => { G.save(); return localStorage.length && JSON.stringify(Object.entries(localStorage).filter(([k]) => /save/i.test(k)).map(([k, v]) => [k, v.length])); });
   await cmd('Page.navigate', { url: `${ORIGIN}/?play=missions` });
   await waitFor(() => window.FG && FG.missions && document.getElementById('mission-screen') && FG.game.state, 90000, 'the missions');
-  const ms = await evaluate(() => {
+  const ms = await evaluate(async () => {
     const bad = [], P = FG.pilot;
     for (const m of FG.missions.list) {
       if (!P.types[m.type]) bad.push(`${m.id}: no ${m.type}`);

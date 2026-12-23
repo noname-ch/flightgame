@@ -30,7 +30,7 @@
       brief: 'Bella Coola, on the coast of British Columbia: 1,200 m of runway at the bottom of a deep valley, forest up to both edges. Come in over the fjord and follow the valley floor.',
       tips: ['Gear down (G) before 1,000 ft, full flaps (F) under 97 kt.', 'Aim for 90 kt over the trees, then idle and hold the nose up.'],
       bonus: [{ k: 'fpm', max: 300 }, { k: 'left', min: 350 }] },
-    { id: 'jungle', group: 'wild', icon: '🦜', level: 2, mins: 6, name: 'Jungle run', type: 'ATR72-600', at: 'SJL', rw: 50,
+    { id: 'jungle', group: 'wild', icon: '🦜', level: 2, mins: 6, name: 'Jungle run', type: 'ATR72-600', at: 'SJL', rw: 42,
       start: { nm: 8 }, time: 'day', wx: { cover: 0.95, rain: 0.7, storm: 0.45, vis: 4, base: 1600, head: 10, cross: 8, gust: 9 }, air: { turb: 0.35 }, trees: 'jungle',
       brief: 'São Gabriel da Cachoeira on the upper Rio Negro: no road leads here, and the afternoon storm got here first. Medicine on board, rain on the windscreen.',
       tips: ['Follow the ILS diamonds: you see the runway late.', 'About 115 kt on final. Reverse (R) works well on a wet runway.'],
