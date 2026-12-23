@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>The menu's Tycoon picture</title>
+<!-- The 2D map as img/tycoon.webp shows it: a ready-made airline in the morning, no clouds, no panels. Open it through a
+     server in a window of 720 x 360 and take a screenshot (tools/pictures.mjs does). ?preset=busy, ?t=150: minutes after 06:00,
+     ?at=47.4,8.5&z=5: where the map looks. It keeps your saved game as it is. -->
+<body>Loading the game…
+<script type="module">
+  const base = new URL('../', location.href);
+  let page = await (await fetch(new URL('index.html', base))).text();
+  page = page.replace('<meta charset="utf-8">', `<meta charset="utf-8"><base href="${base.href}">
+    <style>body > *:not(main), main > *:not(#map-wrap):not(#map), .leaflet-control-container, #toast, .leaflet-towns-pane, .leaflet-clouds-pane { display: none !important; } #map { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; }</style>`)
+    .replace('</body>', '<script src="tools/pictures-map.js"><\/script></body>');
+  document.open(); document.write(page); document.close();
+</script>
