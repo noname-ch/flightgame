@@ -458,7 +458,7 @@
       gref: null, aCmd: null, qCmd: 0, aTrim: null, deep: false, limiter: s.limiterPref !== false, p: 0, stalled: false, stallAmt: 0, buffet: 0, qB: 0, wingSt: [false, false], wingAmt: [0, 0], wingRoll: 0, rig: (Math.random() - 0.5) * (sp.law === 'classic' ? 1.2 : 0.6), athr: sp.athr, spdSel: null, athrN1: null, iasPrev: null, iasAcc: 0, menu: false, lvrClb: false, sway: { p: 0, pv: 0, r: 0, rv: 0 }, vPrev: null, wind: null, track: null, gsMs: null,
       dmg: noDamage(), pieces: [], tumble: null, wreck: null, gone: false, flut: 0, overT: 0, dmgRoll: 0, ailAuth: 1,
       belly: false, burnAt: null, fire: null, scrape: 0, dive: false, rough: 0,
-      air: opts.air || null, airT: 0, beta: 0, slip: 0, hwPrev: null, gustKt: 0, bump: [0, 0], cks: 0,
+      air: opts.air || null, airT: 0, warp: 1, beta: 0, slip: 0, hwPrev: null, gustKt: 0, bump: [0, 0], cks: 0,
     });
     s.msgs = [];
     if (G.blasts) for (let i = G.blasts.length - 1; i >= 0; i--) if (G.blasts[i].id === 'fly') G.blasts.splice(i, 1); // (the last crash's fires)
@@ -591,11 +591,11 @@
     Object.assign(s, structuredClone(s.ck.state));
     if (FG.fmgc && s.ck.fm) FG.fmgc.restore(s.ck.fm);
     if (FG.systems && s.ck.sys) FG.systems.restore(s.ck.sys);
-    Object.assign(s, { crashed: null, touch: null, stick: 0, roll: 0, rud: 0, paused: true, help: false, dive: false, rough: 0, hwPrev: null, cks: (s.cks || 0) + 1 });
+    Object.assign(s, { crashed: null, touch: null, stick: 0, roll: 0, rud: 0, warp: 1, paused: true, help: false, dive: false, rough: 0, hwPrev: null, cks: (s.cks || 0) + 1 });
     if (G.blasts) for (let i = G.blasts.length - 1; i >= 0; i--) if (G.blasts[i].id === 'fly') G.blasts.splice(i, 1);
     if (G.debris) G.debris = G.debris.filter((b) => b.id !== 'fly');
     s.keys.clear(); s.msgs = []; lastV = null; s.trend = null;
-    s.limiterPref = s.limiter; limiterButton();
+    s.limiterPref = s.limiter; limiterButton(); warpButton();
     say(`⚑ Back at the checkpoint (${s.ck.where}) · P to go`, 'info', 4000);
   }
   const toast = (t) => (FG.ui && FG.ui.toast ? FG.ui.toast(t) : alert(t));
@@ -648,6 +648,8 @@
       case 'h': s.help = !s.help; break;
       case 'i': s.inst = !s.inst; break;
       case 'l': toggleLimiter(); break;
+      case '>': setWarp('up'); break;
+      case '<': setWarp('down'); break;
       case 'g':
         if (s.spec.gear === 'fixed') { say(`The ${s.spec.name}'s gear is fixed: always down`, 'info', 2000); break; }
         if (s.onGround && !s.gearDown) break;
@@ -748,6 +750,7 @@
       if (!s.onGround) { pitch = clamp(pitch + k * (0.35 * Math.sin(t * 2.3) + 0.3 * Math.sin(t * 5.1 + 1)), -1, 1); roll = clamp(roll + k * (0.5 * Math.sin(t * 1.7 + 2) + 0.45 * Math.sin(t * 4.3)), -1, 1); }
     }
     if (FG.fmgc && !(s.rough > 0) && !s.dive) FG.fmgc.pilotInput(pitch, roll);
+    if (s.warp > 1) { const k = Math.pow(s.warp, -0.7); pitch *= k; roll *= k; } // (sped up, the hands would be too quick)
     s.stick = ease(s.stick, pitch, 0.35);
     s.roll = ease(s.roll, roll, 0.25);
     s.rud = ease(s.rud, rud, 0.3);
@@ -762,6 +765,37 @@
       if (thr > 0 || s.lever > 0) s.revOk = false;
     } else s.revOk = s.lever <= 0 && s.onGround;
     s.brake = ease(s.brake, held(' ', 'b', '.') || s.parking || (tc && tc.brake) ? 1 : 0, 0.3);
+  }
+
+  // ---------- speeding up ----------
+  // The ⏩ button, > and <: the flight runs up to 16 times as fast (s.warp). It slows down by itself where a hand is
+  // needed: near the ground, on a runway, with a warning, and past × 4 without the autopilot. The clock of the world goes along.
+  const WARPS = [1, 2, 4, 8, 16];
+  let warpMin = 0;
+  function maxWarp() {
+    if (s.crashed || s.tumble || s.loading || s.onGround || s.stalled || s.dive || s.rough > 0) return [1, 'fly it yourself for now'];
+    const a = agl(), m = FG.missions && FG.missions.run;
+    if (a < 1000) return [1, 'close to the ground'];
+    if (s.warn.some((w) => w[1] === 'red')) return [1, 'there is a warning'];
+    if (a < 2500) return [4, 'close to the ground'];
+    if (m && !m.over && m.next < m.gates.length) return [4, 'gates ahead'];
+    if (!(FG.fmgc && FG.fmgc.apOn && FG.fmgc.apOn())) return [4, 'faster needs the autopilot (U)'];
+    return [16, 'this is the fastest'];
+  }
+  // n: how fast; or 'up', 'down', 'next' (the button: round again after the fastest there is now)
+  function setWarp(n) {
+    if (!s.active) return;
+    const [max, why] = maxWarp(), i = WARPS.indexOf(s.warp);
+    let to = n === 'up' ? WARPS[Math.min(i + 1, WARPS.length - 1)] : n === 'down' ? WARPS[Math.max(0, i - 1)] : n === 'next' ? (s.warp >= max ? (s.warp > 1 ? 1 : 2) : WARPS[i + 1]) : n;
+    const no = to > max;
+    if (no) to = max;
+    s.warp = to;
+    say(no && max === 1 ? `Speed × 1: ${why}` : no ? `Speed × ${max}: ${why}` : to > 1 ? `⏩ Speed × ${to}` : 'Normal speed', 'info', no ? 2600 : 1400);
+    warpButton();
+  }
+  function warpButton() {
+    const b = hud && hud.querySelector('[data-pl="warp"]');
+    if (b) { b.textContent = `⏩ Speed × ${s.warp}`; b.classList.toggle('off', s.warp > 1); }
   }
 
   // ---------- physics ----------
@@ -1889,6 +1923,13 @@
   function step(dtAll) {
     if (!s.active) return;
     const now = performance.now();
+    if (s.warp > 1) {
+      const [max, why] = maxWarp();
+      if (s.warp > max) { s.warp = max; say(max > 1 ? `Speed × ${max}: ${why}` : `Normal speed: ${why}`, 'info', 2200); warpButton(); }
+    }
+    const going = !s.paused && !s.menu && !s.crashed;
+    const dtW = Math.min(dtAll, 0.25) * s.warp; // (what this frame is worth in the flight)
+    if (going && s.warp > 1 && (warpMin += (dtW * (1 - 1 / s.warp)) / 60) >= 1) { warpMin -= 1; G.advance(1); } // (the sun and the traffic too)
     if (s.loading) {
       if (now - s.startAt > 25000) s.loading = false; // (the ground's heights didn't come: a slow network)
       draw([]);
@@ -1915,7 +1956,7 @@
       }
       if (now - (s.ghPre || 0) > 1000) {
         s.ghPre = now;
-        FG.flat.heightsAt([ahead(run * 4 + 150), ahead(run * 10 + 500), ahead(run * 20 + 1000)], 12).catch(() => {});
+        FG.flat.heightsAt([ahead(run * 4 * s.warp + 150), ahead(run * 10 * s.warp + 500), ahead(run * 20 * s.warp + 1000)], 12).catch(() => {});
       }
     }
     let gh = s.ghReal != null ? s.ghReal : groundAt(s.lat, s.lon);
@@ -1927,7 +1968,7 @@
     }
     if (gh != null) {
       if (Math.abs(gh - s.groundH) > 60 && !s.onGround) s.groundH = gh;
-      else s.groundH += (gh - s.groundH) * (1 - Math.exp(-dtAll / (s.onGround ? 0.25 : 0.08)));
+      else s.groundH += (gh - s.groundH) * (1 - Math.exp(-dtAll * s.warp / (s.onGround ? 0.25 : 0.08)));
     }
     if (!s.paused && !s.menu) { piecesStep(Math.min(dtAll, 0.1)); fireStep(Math.min(dtAll, 0.1)); }
     if (!s.paused && !s.menu && s.crashed && s.wreck) wreckStep(Math.min(dtAll, 0.1));
@@ -1935,11 +1976,11 @@
     if (!s.paused && !s.menu && !s.crashed) {
       if (s.touch) s.touch.charmAge += Math.min(dtAll, 0.25);
       inputs(dtAll);
-      let left = Math.min(dtAll, 0.25);
+      let left = dtW;
       while (left > 1e-6) { const dt = Math.min(0.02, left); if (FG.fmgc) FG.fmgc.control(dt); physics(dt); left -= dt; if (s.crashed) break; }
       if (s.rough > 0) s.buffet = Math.max(s.buffet, s.onGround ? 0 : 0.7 * Math.min(1, s.rough / 4));
     }
-    if (FG.systems) FG.systems.step(dtAll);
+    if (FG.systems) for (let left = going ? dtW : dtAll; left > 0; left -= 0.25) FG.systems.step(Math.min(left, 0.25));
     s.warn = s.crashed ? [] : warnings(); // (src/cocksnd.js sounds them)
     draw(s.warn);
   }
@@ -2003,7 +2044,7 @@
       hud = document.createElement('div');
       hud.id = 'pilot-hud';
       hud.innerHTML = `<canvas></canvas>
-        <div class="pl-bar"><button data-pl="ck-save" title="Save a checkpoint here (Z)">⚑ Checkpoint</button><button data-pl="ck-back" title="Back to the checkpoint (Backspace)">⟲ Retry</button><button data-pl="limiter" title="Protections and limits on / off (L)">🛡 Limiter on</button><button data-pl="cam" title="Camera (C)">🎥 Camera</button><button data-pl="photo" title="Photo mode (F9)">📷 Photo</button><button data-pl="help" title="Keys (H)">⌨ Keys</button><button data-pl="exit" title="Menu (Esc)">☰ Menu</button></div>`;
+        <div class="pl-bar"><button data-pl="ck-save" title="Save a checkpoint here (Z)">⚑ Checkpoint</button><button data-pl="ck-back" title="Back to the checkpoint (Backspace)">⟲ Retry</button><button data-pl="limiter" title="Protections and limits on / off (L)">🛡 Limiter on</button><button data-pl="warp" title="Speed the flight up (> faster, < slower)">⏩ Speed × 1</button><button data-pl="cam" title="Camera (C)">🎥 Camera</button><button data-pl="photo" title="Photo mode (F9)">📷 Photo</button><button data-pl="help" title="Keys (H)">⌨ Keys</button><button data-pl="exit" title="Menu (Esc)">☰ Menu</button></div>`;
       document.body.appendChild(hud);
       cv = hud.querySelector('canvas');
       ctx = cv.getContext('2d');
@@ -2014,6 +2055,7 @@
         if (b.dataset.pl === 'help') s.help = !s.help;
         if (b.dataset.pl === 'photo') photo();
         if (b.dataset.pl === 'limiter') toggleLimiter();
+        if (b.dataset.pl === 'warp') setWarp('next');
         if (b.dataset.pl === 'ck-save') saveCheckpoint();
         if (b.dataset.pl === 'ck-back') toCheckpoint();
         if (b.dataset.pl === 'cam') FG.view3d.pilotCam(s.cam = CAMS[(CAMS.indexOf(s.cam) + 1) % CAMS.length]);
@@ -2021,7 +2063,7 @@
       });
     }
     if (hud) hud.hidden = !on;
-    limiterButton();
+    limiterButton(); warpButton();
     document.body.classList.toggle('piloting', on);
   }
 
@@ -2050,6 +2092,7 @@
     ['0', 'overhead panel: lights, signs, APU, engine masters, fire and the extinguishers, failures'],
     ['Z   Backspace', 'save a checkpoint · back to it (try again until it works)'],
     ['L', () => (!s.spec.prot ? 'limiter: this one has no protections at all' : s.limiter ? 'limiter off: no protections (it can stall and be overstressed)' : 'limiter back on')],
+    ['>   <', 'speed the flight up · slow it down (× 2, 4, 8, 16; past × 4 with the autopilot)'],
     ['P   Esc', 'pause · menu (resume, checkpoint, start again, leave)'],
   ];
 
@@ -2810,6 +2853,7 @@
     get hideId() { return s.hideId; },
     get ready() { return s.active && !s.loading; },
     get LOOK_DOWN() { return lookDownOf(); },
+    get warp() { return s.warp; }, setWarp, maxWarp: () => maxWarp()[0], // (the ⏩ button)
     panel,
     types: TYPES,
     open: openDialog, start, stop, step, pose, fail, event, EVENTS, restart: () => restart(), windowCharm, hold,

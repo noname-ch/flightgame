@@ -37,9 +37,9 @@ window.testPilot = async function (id, o = {}) {
       if (g && nx) { const trk = s.track ?? s.psi, turn = w180(G.bearing(g, nx) - trk), R = s.V * s.V / (9.81 * Math.tan(most * DEG)), lead = Math.min(g.r * 1.8, R * Math.tan(Math.min(80, Math.abs(turn)) / 2 * DEG)); if (d < lead) err = w180(G.bearing({ lat: s.lat, lon: s.lon }, nx) - trk); }
       const bank = cl(err * (fast ? 2.2 : 1.4), -most, most);
       inp.roll = cl((bank - s.phi) * (fast ? 0.02 : 0.07) - s.p * (fast ? 0.004 : 0.02), -1, 1);
-      if (A.agl() > 60) { s.gearDown = sp.gear === 'fixed'; if (A.ias() > sp.vr + 20) s.conf = 0; }
+      if (A.agl() > 60 && !o.keep) { s.gearDown = sp.gear === 'fixed'; if (A.ias() > sp.vr + 20) s.conf = 0; } // (keep: the flaps and the gear as they are)
       const hD = g ? g.h : s.groundH + (o.climb || 900);
-      const gDes = cl((hD - s.h) / Math.max(400, Math.min(d || 2500, 2500)) * 57, -12, A.ias() > sp.vr + 5 ? (fast ? 15 : 6) : 2);
+      const gDes = cl((hD - s.h) / Math.max(400, Math.min(d || 2500, 2500)) * 57, -12, A.ias() > sp.vr + 5 && !o.keep ? (fast ? 15 : 6) : 2);
       const ge = gDes - s.gamma / DEG;
       if (sp.law === 'airbus') inp.pitch = cl((gDes - (s.gref ?? s.gamma) / DEG) * 0.6, -1, 1);
       else {
@@ -109,6 +109,8 @@ window.testPilot = async function (id, o = {}) {
 const HOW = {
   gale: { flare: 95, fg: -0.7, gs: 2.8, past: 120, add: 8 }, windy: { add: 5 }, beach: { gs: 4.5, past: 60, aim: 6 }, altiport: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 },
   fire: { kt: 200, bank: 25, round: { ft: 2000, at: [[6500, 0], [7500, 5000], [-9000, 5000], [-13500, 2500]] } }, fog: { auto: 1 }, supplies: { gs: 3.9 },
+  lukla: { gs: 3.5, flare: 60, fg: 6.5, power: 1, past: 40 }, maho: { flare: 75, fg: -0.9 }, jfk: { kh: 0.015, flare: 18, fg: -1.6 }, typhoon: { flare: 55, fg: -0.9, past: 250, add: 4 },
+  machloop: { kt: 320 }, paro: { keep: 1, kt: 145, bank: 33, kx: 0.07 },
 };
 (async () => {
   const q = new URLSearchParams(location.search), $ = document;

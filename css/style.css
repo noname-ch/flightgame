@@ -1464,7 +1464,7 @@ body { height: 100dvh; } /* the visible height, also while the phone's address b
 .md-do b { font-size: 15px; font-weight: 700; }
 .md-do.small b { font-size: 14px; }
 .md-do span { max-width: 26em; font-size: 12px; opacity: 0.86; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.md-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.md-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 #start-screen .md-card {
   position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; height: clamp(100px, 19vh, 172px); padding: 0 18px 13px; overflow: hidden; text-align: left; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.2); border-radius: calc(var(--round) * 1.2); background: #262e3e; color: #fff; box-shadow: none; text-shadow: none; font-family: inherit;
@@ -1478,7 +1478,7 @@ body { height: 100dvh; } /* the visible height, also while the phone's address b
 .md-card.on::after { content: ""; position: absolute; z-index: 2; inset: 0; border: 2px solid var(--accent); border-radius: inherit; }
 #start-screen .md-card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .md-card b, .md-card span { position: relative; z-index: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.md-card b { font-size: clamp(17px, 1.6vw, 24px); font-weight: 700; line-height: 1.2; }
+.md-card b { font-size: clamp(16px, 1.5vw, 24px); font-weight: 700; line-height: 1.2; }
 .md-card span { font-size: 13px; color: rgba(255, 255, 255, 0.8); }
 .mm-foot { margin: 10px 0 0; font-size: 11px; color: rgba(255, 255, 255, 0.55); }
 @media (prefers-reduced-motion: reduce) { .md-sky > .in, .st-card { animation: none; } .md-sky video, .md-card img { transition: none; } }

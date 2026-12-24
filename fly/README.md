@@ -3,7 +3,7 @@
 One of Flightgame's three modes (`?play=fly`, js/modes.js): twenty-two aircraft flown by hand, with an A320-style
 autopilot: the glareshield FCU, flight directors, autothrust, an MCDU with a flight plan, the FMA and a navigation
 display. The world is the game's: the same airports, runways, towns and cities, 3D ground, aircraft models and liveries.
-The missions (`?play=missions`, src/missions.js) use the same flying.
+The missions (`?play=missions`, src/missions.js) and the career (`?play=career`, src/career.js) use the same flying.
 
 It starts from the main menu, or from the airline game with the ✈ Fly button (or P): then with the aircraft, the airport
 and, when a plane of yours is flying, that plane to take over. Your airline's save is read here (liveries, the plane
@@ -147,6 +147,9 @@ you fly, the keyboard is the plane's (the game's keys come back when you leave):
   levers, side-sticks, gear lever, flap and speed brake levers move, the sun shines in and the panels light up at night.
   Its FCU and EFIS panels are the A320's real 3D ones (below), its pedestal is laid out as the real one's, and the information systems beside each pilot have a MAP page with its own settings.
   Drag to look round (double click: ahead again); I puts the big PFD and engine display over the view as well.
+- **⏩ Speed** (`>` faster, `<` slower; ⏩ on a phone) runs the flight 2, 4, 8 or 16 times as fast: up to 4 by hand, more
+  with the autopilot. It goes back to normal by itself under 1,000 ft (to × 4 under 2,500 ft), on the ground, in a stall and
+  with a red warning, and stays at × 4 while a mission has gates ahead.
 - Checkpoints: Z (or ⚑ Checkpoint) keeps the flight as it is now; Backspace (or ⟲ Retry, or from the menu or after
   a crash) puts it back there, paused until P, as often as it takes: practise a landing until it works. The
   checkpoint stays when the flight starts again and goes with a new flight.
@@ -510,7 +513,9 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 | `src/mcdu.js` | The MCDU. |
 | `src/missions.js` | The missions (`FG.missions`): the list, the scene, the goals, the stars. `src/data/missions.js` says what each is. |
 | `src/mission3d.js` | Their gates, the beam over the runway, the forests, haze and fog. |
-| `src/boot.js` | Starts the game's world without its interface, reads the link and opens the start screen or the missions. |
+| `src/career.js` | The career (`FG.career`): money, the research tree, jobs, places to find, its screen. `src/data/career.js` has the numbers and the places. |
+| `src/career3d.js` | Its beams of light and the day's balloon. |
+| `src/boot.js` | Starts the game's world without its interface, reads the link and opens the mode's screen. |
 | `src/guard.js` | Keeps the game from writing its save from here. |
 | `css/fly.css` | Styles for the panels; hides the game's interface. |
 

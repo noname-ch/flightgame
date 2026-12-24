@@ -2431,7 +2431,7 @@
 
   // ---------- start screen ----------
   // Shown on every page load and by "New game": continue the saved airline or set up a new one.
-  const lastTab = () => { try { const t = localStorage.getItem('flightgame.tab'); return ['fly', 'tycoon', 'missions'].includes(t) ? t : 'tycoon'; } catch (e) { return 'tycoon'; } };
+  const lastTab = () => { try { const t = localStorage.getItem('flightgame.tab'); return ['fly', 'tycoon', 'missions', 'career'].includes(t) ? t : 'tycoon'; } catch (e) { return 'tycoon'; } };
   const st = { open: false, hasGame: false, page: 'modes', tab: lastTab(), mode: C.defaultMode, difficulty: C.defaultDifficulty,
     airport: C.startAirport, aircraft: C.startAircraft, quickOpen: true, story: '', year: String(C.story.defaultYear) };
 
@@ -2480,7 +2480,7 @@
       `<button class="st-choice" data-st="preset" data-id="${id}"><b>${pr.name}</b><span>${pr.desc}</span></button>`).join('')}</div>`;
   }
 
-  // The start screen has pages: 'style' (first start: pick a look), 'modes' (the main menu: the three modes,
+  // The start screen has pages: 'style' (first start: pick a look), 'modes' (the main menu: the four modes,
   // js/modes.js; 'menu' is the same with Tycoon picked), 'new' (a new airline), 'load' (a saved game or a save file),
   // 'quick' (ready-made airlines) and 'mp'. The mode's film (FG.modes.sky) stays behind all of them.
   function renderStart() {
@@ -2509,7 +2509,7 @@
     </div>`;
   }
 
-  // The main menu: Fly it yourself, Tycoon and Missions.
+  // The main menu: Fly it yourself, Tycoon, Missions and Career.
   const menuOf = () => ({ tab: st.tab, mp: !!FG.mp, game: st.hasGame ? { name: G.state.company, line: `${G.state.planes.length} plane${G.state.planes.length === 1 ? '' : 's'}, ${G.fmtMoney(G.state.money)}` } : null });
   const startModes = () => FG.modes.menuHtml(menuOf());
 
@@ -2677,7 +2677,7 @@
       return;
     }
     if (what === 'play') { // (the flying modes are this page again with ?play=)
-      showLoading(id === 'fly' ? 'Getting your aircraft ready…' : 'Getting the missions ready…');
+      showLoading(id === 'missions' ? 'Getting the missions ready…' : id === 'career' ? 'Getting your career ready…' : 'Getting your aircraft ready…');
       FG.modes.go(id);
       return;
     }

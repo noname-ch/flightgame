@@ -443,5 +443,5 @@
     setTimeout(() => { if (mapObj) mapObj.invalidateSize(); }, 50);
   }
 
-  FG.flySelect = { open, livery(id) { flyLivery = id || null; } }; // (livery: what the hand-flown plane wears, for src/missions.js)
+  FG.flySelect = { open, picture, livery(id) { flyLivery = id || null; } }; // (livery: what the hand-flown plane wears, for src/missions.js)
 })();

@@ -3,12 +3,14 @@
 //   rw         the landing runway's course (°, true): the end nearest to it
 //   start      { nm } on final that far out (moved in, or up, where the ground is in the way) · { from, rw } lined up
 //              on a runway for take-off · { air: [lat, lon], hdg, agl | alt ft, kt } anywhere in the air
-//              · { brg, nm, alt ft above the field, kt, hdg } off the threshold on that bearing
+//              · { brg, nm, alt ft above the field, kt, hdg } off the threshold on that bearing; phase: 'approach' with
+//              the flaps and the gear out already
 //   time       dawn, day, dusk, night (local, the game's sun)
 //   wx         cover, rain, storm, fog 0…1; vis km; base ft; temp ° more or less than usual; snow
 //              head, cross kt for the landing runway (cross: + from the right), gust kt on top
 //   air        turb 0…1 (how rough), crab ° the gear takes sideways, gear × the sink rate it takes, surface 0…1
-//   via        [[lat, lon], …] gates to fly through on the way, `snap` km: each moved to the valley floor within that
+//   where      what the place is called, for a mission without an airport
+//   via        [[lat, lon], …] gates to fly through on the way (with [lat, lon, agl, r] one has its own height and size), `snap` km: each moved to the valley floor within that
 //              distance; `step` km: more gates between them; `agl` m over the floor; `r` m: the ring's radius
 //              (fly/test/missions.html?m=<id>&route=1 works out gates that follow the real valley)
 //   events     [{ when: 'start' | { agl: ft } | { nm }, do: a key of src/pilot.js EVENTS, say }]
@@ -22,7 +24,7 @@
     ['wind', '🌬', 'Crosswind', 'From a fresh breeze to a gale'],
     ['alps', '🏔', 'Mountains', 'Valleys, snow and a runway on a slope'],
     ['sos', '🚨', 'Emergencies', 'Something just broke'],
-    ['special', '⭐', 'Special', 'Fog, a canyon and a beach'],
+    ['special', '⭐', 'Special', 'Fog, canyons, beaches and Concorde'],
   ];
   FG.data.missions = [
     { id: 'woods', group: 'wild', icon: '🌲', level: 1, mins: 5, name: 'The strip in the woods', type: 'DC-3', at: 'QBC', rw: 71,
@@ -42,6 +44,21 @@
       brief: 'The whole trip: take off from Anahim Lake up on the plateau, drop into the canyon and follow the river between the mountains, 90 km down to the strip at Bella Coola.',
       tips: ['The gates lead down the river. Keep to 120 kt in the canyon and turn early: at the river fork it bends sharply right.', 'You start 1,100 m up: the engines pull less than you are used to.'],
       bonus: [{ k: 'gates' }, { k: 'fpm', max: 400 }] },
+    { id: 'barra', group: 'wild', icon: '🐚', level: 2, mins: 4, name: 'Runway at low tide', type: 'DC-3', at: 'BRR', rw: 150,
+      start: { nm: 5 }, time: 'day', wx: { cover: 0.55, head: 12, cross: -8, gust: 6, vis: 25 }, air: { turb: 0.25 },
+      brief: 'Barra in the Outer Hebrides: the airport is the beach. Twice a day the sea covers it. Right now the tide is out, and 850 m of wet sand are yours.',
+      tips: ['Aim for the first poles: the sand is flat, but it ends in the water.', 'Full flaps under 97 kt, 80 to 85 kt over the edge of the beach.'],
+      bonus: [{ k: 'left', min: 200 }, { k: 'fpm', max: 320 }] },
+    { id: 'polar', group: 'wild', icon: '🐻', level: 2, mins: 6, name: 'Polar night', type: 'B737-800', at: 'LYR', rw: 105,
+      start: { nm: 8 }, time: 'night', wx: { cover: 1, rain: 0.35, snow: true, base: 2200, vis: 5, temp: -8, head: 7, cross: -13, gust: 8 }, air: { turb: 0.25 },
+      brief: 'Longyearbyen on Svalbard, 78 degrees north. In winter the sun never comes up, it snows sideways, and there are more polar bears than people outside the town.',
+      tips: ['Follow the ILS diamonds over the dark fjord: the lights come late.', 'Arm the spoilers (Shift + X) and use full reverse.'],
+      bonus: [{ k: 'centre', max: 6 }, { k: 'fpm', max: 360 }] },
+    { id: 'lukla', group: 'wild', icon: '🙏', level: 4, mins: 4, name: 'The gate to Everest', type: 'JU52', at: 'LUA', rw: 60,
+      start: { nm: 2.4 }, time: 'day', wx: { cover: 0.3, head: 3, cross: 2, vis: 40, temp: -4 }, air: { turb: 0.15, gear: 2.4 },
+      brief: 'Lukla, 2,850 m up in Nepal: 512 m of runway, a cliff at the near end and a wall of rock at the far one. It climbs like a ramp, and you only get one try.',
+      tips: ['Level off at the height of the threshold and pull up along the slope as you touch.', '75 kt, and power on until the wheels are down: the air is thin.'],
+      bonus: [{ k: 'zone', max: 200 }, { k: 'centre', max: 5 }] },
 
     { id: 'school', group: 'wind', icon: '🎓', level: 1, mins: 5, name: 'Crosswind school', type: 'A320', at: 'ZRH', rw: 137,
       start: { nm: 7 }, time: 'day', wx: { cover: 0.35, head: 6, cross: 18, gust: 3, vis: 30 }, air: { turb: 0.08 },
@@ -63,6 +80,16 @@
       brief: 'Keflavík, Iceland: 42 knots straight across the runway, gusting well past 50, more than the book allows. 73 metres of aircraft and nowhere else to go.',
       tips: ['You will see the runway through the side window. That is normal today.', 'Over 18° of crab at touchdown folds the gear: rudder in the flare, then keep steering, it wants to turn into the wind.'],
       bonus: [{ k: 'crab', max: 8 }, { k: 'centre', max: 12 }] },
+    { id: 'rock', group: 'wind', icon: '🐒', level: 2, mins: 5, name: 'Round the Rock', type: 'A320', at: 'GIB', rw: 267,
+      start: { nm: 7 }, time: 'day', wx: { cover: 0.35, head: 10, cross: -17, gust: 11, vis: 35 }, air: { turb: 0.55 },
+      brief: 'Gibraltar: 1,750 m of runway with the sea at both ends and a rock 400 m high right beside it. When the wind comes from the south-west, the air behind the Rock tumbles.',
+      tips: ['The bumps are worst in the last mile. Small corrections.', 'Down early: there is water behind the runway.'],
+      bonus: [{ k: 'zone', max: 500 }, { k: 'fpm', max: 400 }] },
+    { id: 'typhoon', group: 'wind', icon: '🌀', level: 4, mins: 6, name: 'Typhoon signal 8', type: 'B787-9', at: 'HKG', rw: 71,
+      start: { nm: 8 }, time: 'dusk', wx: { cover: 1, rain: 0.9, storm: 0.5, base: 1200, vis: 3.5, head: 20, cross: 33, gust: 15 }, air: { turb: 0.6 },
+      brief: 'Hong Kong, the edge of a typhoon. The harbour is closed, the ferries are tied up, and most flights went to Taipei. The Dreamliner bends its wings and hangs on.',
+      tips: ['A crab of 12° is right. Hold it down to 50 ft, then rudder.', 'Landing firmly is good today: smooth and long ends off the side.'],
+      bonus: [{ k: 'crab', max: 7 }, { k: 'centre', max: 10 }] },
 
     { id: 'foehn', group: 'alps', icon: '🏔', level: 2, mins: 6, name: 'Föhn in Innsbruck', type: 'A320', at: 'INN', rw: 261,
       start: { nm: 8 }, time: 'day', wx: { cover: 0.25, head: 6, cross: -19, gust: 11, vis: 40, temp: 8 }, air: { turb: 0.7 },
@@ -79,6 +106,17 @@
       brief: 'Courchevel: 537 m of runway between ski slopes, and it climbs as steeply as a ramp. You land uphill. There is no going around: the mountain starts where the runway ends.',
       tips: ['Fly level at the foot of the runway and pull up along the slope as you touch.', '70 kt, and keep some power on until the wheels are down.'],
       bonus: [{ k: 'zone', max: 200 }, { k: 'centre', max: 5 }] },
+    { id: 'queens', group: 'alps', icon: '🥝', level: 3, mins: 6, name: 'Evening in Queenstown', type: 'A320', at: 'ZQN', rw: 257,
+      start: { nm: 6.4 }, time: 'dusk', wx: { cover: 0.45, head: 8, cross: 13, gust: 8, vis: 30 }, air: { turb: 0.45 },
+      brief: 'New Zealand\'s ski town lies between two walls of mountains, and the runway fits just into the gap. The sun goes down right in front of you, and the lake behind the runway is already dark.',
+      tips: ['Gear and flaps early: there is no long final here, the mountains begin seven miles out.', 'The wind comes over the ridge on the right. Expect a push in the last mile.'],
+      bonus: [{ k: 'zone', max: 600 }, { k: 'fpm', max: 380 }] },
+    { id: 'paro', group: 'alps', icon: '🐉', level: 4, mins: 8, name: 'The dragon\'s valley', type: 'A320', at: 'PBH', rw: 331,
+      start: { air: [27.165, 89.519], hdg: 0, agl: 1900, kt: 155, phase: 'approach' }, time: 'day', wx: { cover: 0.25, head: 5, cross: 4, gust: 4, vis: 40 }, air: { turb: 0.2 },
+      via: [[27.2253, 89.5167], [27.2577, 89.5278], [27.2900, 89.5438], [27.3111, 89.5451], [27.3312, 89.5189], [27.3328, 89.4829], [27.3644, 89.4611, 361, 250], [27.3751, 89.4517, 85, 140]], agl: 420, r: 330, clear: 60, side: 120,
+      brief: 'Paro in Bhutan: no straight way in, peaks of 5,000 m all round, and only a few dozen pilots are allowed to land here. Fly up the valley, round the last hill, and there it is.',
+      tips: ['You start slow, with flaps and gear out: at 150 kt the turns still fit into the valley. Leave it that way.', 'The last gate is low, beside a hill: go left round it, then straighten out over the threshold.'],
+      bonus: [{ k: 'gates' }, { k: 'fpm', max: 420 }] },
 
     { id: 'glider', group: 'sos', icon: '🪂', level: 3, mins: 7, name: 'The Atlantic glider', type: 'A330-200', at: 'TER', rw: 321,
       start: { brg: 118, nm: 14, alt: 7500, kt: 230, hdg: 300 }, time: 'dawn', wx: { cover: 0.2, head: 7, cross: 4, vis: 40 },
@@ -92,6 +130,12 @@
       brief: 'A normal departure from Nice, until the left engine catches fire just off the ground. Fight the fire, fly a circuit over the sea on one engine and land again.',
       tips: ['Fire: overhead (0), ENG 1 FIRE pushbutton, then AGENT 1.', 'For the approach pick a lower speed ([ ]) or set the thrust yourself: the autothrust wants 250 kt.', 'Any runway at Nice counts, in either direction.'],
       bonus: [{ k: 'time', max: 600 }, { k: 'fpm', max: 400 }] },
+    { id: 'giant', group: 'sos', icon: '💥', level: 3, mins: 8, name: 'The wounded giant', type: 'A380-800', at: 'SIN', rw: 23,
+      start: { nm: 13 }, time: 'dusk', wx: { cover: 0.5, head: 6, cross: 7, vis: 20 },
+      events: [{ when: 'start', do: 'fail0', say: 'ENGINE 1 HAS BLOWN UP. Bring her home to Singapore.' }, { when: { nm: 6 }, do: 'failN', say: 'ENGINE 4 GIVES UP TOO. Two left: keep the speed.' }],
+      brief: 'An engine of your A380 came apart in the climb. 390 tonnes, nearly 500 people on board and 4,000 m of runway. That is a lot, and you will need most of it.',
+      tips: ['Rudder against the pull of the good side. When the second one goes, it is even again.', 'Flaps one step at a time: with two engines there is no power to waste.'],
+      bonus: [{ k: 'left', min: 900 }, { k: 'fpm', max: 450 }] },
 
     { id: 'fog', group: 'special', icon: '🌫', level: 2, mins: 7, name: 'Blind in the fog', type: 'A350-900', at: 'ZRH', rw: 137,
       start: { nm: 11 }, time: 'dawn', wx: { cover: 0, fog: 1, vis: 0.25, head: 3, cross: 2 },
@@ -99,7 +143,7 @@
       brief: 'Zurich is in the soup: you will not see the runway before the wheels are on it. The A350 can land by itself, if you set it up right.',
       tips: ['Autopilot on (U), approach mode (J), levers in CL (2).', 'Gear and flaps are still yours. At "retard" pull the levers to idle (1).'],
       bonus: [{ k: 'auto' }, { k: 'centre', max: 5 }] },
-    { id: 'canyon', group: 'special', icon: '🏜', level: 3, mins: 7, name: 'Canyon run', type: 'F-15C',
+    { id: 'canyon', group: 'special', icon: '🏜', level: 3, mins: 7, name: 'Canyon run', type: 'F-15C', where: 'Grand Canyon, Arizona',
       start: { air: [36.2451, -111.8243], hdg: 160, agl: 2300, kt: 300 }, time: 'dusk', wx: { cover: 0.1, head: 0, cross: 0, vis: 40 },
       via: [[36.2049, -111.8062], [36.1618, -111.8132], [36.1188, -111.8258], [36.0852, -111.8604], [36.0554, -111.9008], [36.0472, -111.9218], [36.0505, -111.9748], [36.0714, -112.0219], [36.0938, -112.0682],
         [36.0993, -112.1216], [36.1021, -112.1590], [36.1016, -112.2066], [36.1324, -112.2442], [36.1517, -112.2930], [36.1909, -112.3175], [36.2297, -112.3419]], snap: 0.2, agl: 650, r: 330, climb: 0.12, sink: 0.12,
@@ -111,5 +155,26 @@
       brief: 'St. Barths: a road on a hilltop right before the threshold, 650 m of runway behind it, then swimmers. Clear the hill by a few metres and drop down the other side.',
       tips: ['Cross the hill at 75 kt with full flaps, then idle and nose down.', 'Not down by the middle? Full power and round again.'],
       bonus: [{ k: 'zone', max: 260 }, { k: 'left', min: 120 }] },
+    { id: 'maho', group: 'special', icon: '🩴', level: 2, mins: 5, name: 'Low over Maho Beach', type: 'B747-400', at: 'SXM', rw: 81,
+      start: { nm: 8 }, time: 'day', wx: { cover: 0.3, head: 13, cross: 5, gust: 4, vis: 40 }, air: { turb: 0.1 },
+      brief: 'St. Maarten: a Jumbo, a beach full of people holding on to a fence, and 2,300 m of runway right behind it. Come in low, but not that low.',
+      tips: ['The 747 is slow to answer. Everything early, small and once.', 'Over the fence at 150 kt, idle, and full reverse when the nose is down.'],
+      bonus: [{ k: 'zone', max: 500 }, { k: 'left', min: 350 }] },
+    { id: 'city', group: 'special', icon: '🎡', level: 2, mins: 4, name: 'Between the towers', type: 'Q400', at: 'LCY', rw: 273,
+      start: { nm: 5 }, time: 'dusk', wx: { cover: 0.6, head: 8, cross: -11, gust: 6, vis: 15 }, air: { turb: 0.25 },
+      brief: 'London City: 1,500 m between two old docks, the towers of Canary Wharf behind the far end. The bankers on board want to be on time, and dry.',
+      tips: ['No autothrust: set the power, then trim (Home / End).', 'About 120 kt over the water, then beta and brakes.'],
+      bonus: [{ k: 'zone', max: 350 }, { k: 'centre', max: 5 }] },
+    { id: 'jfk', group: 'special', icon: '🗽', level: 3, mins: 6, name: 'Nose down for New York', type: 'CONCORDE', at: 'JFK', rw: 31,
+      start: { nm: 10 }, time: 'dusk', wx: { cover: 0.3, head: 9, cross: 12, gust: 5, vis: 30 }, air: { turb: 0.12 },
+      brief: 'Three and a half hours after London, Concorde is over New York. No flaps, the nose drooped, 160 knots, and thrust from four thirsty engines to hold her up.',
+      tips: ['She flies nose high and draggy: the levers hold the height, the stick holds the speed.', 'Touch down at 11° nose up or less, or the tail hits.'],
+      bonus: [{ k: 'fpm', max: 380 }, { k: 'centre', max: 8 }] },
+    { id: 'machloop', group: 'special', icon: '🐏', level: 4, mins: 3, name: 'The Mach Loop', type: 'F-15C', where: 'Dolgellau, Wales',
+      start: { air: [52.7400, -3.9650], hdg: 80, agl: 1500, kt: 320 }, time: 'day', wx: { cover: 0.4, head: 0, cross: 0, vis: 30 },
+      via: [[52.7461, -3.8863], [52.7488, -3.8478], [52.7349, -3.8322], [52.7198, -3.8363], [52.7092, -3.8440], [52.6928, -3.8669], [52.6735, -3.8968], [52.6600, -3.9170]], agl: 260, r: 230, climb: 0.14, sink: 0.14,
+      brief: 'The valleys of Wales where the fighters train: low, fast and always turning, with photographers sitting on the hillsides above you. Wave with a wing.',
+      tips: ['320 kt, no more. Look at the gate after the next one.', 'Bank first, then pull. In a turn at 70° you need 3 g only to hold the height.'],
+      bonus: [{ k: 'gates' }, { k: 'time', max: 125 }] },
   ];
 })();

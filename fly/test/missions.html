@@ -5,6 +5,10 @@
      server, ?m=woods,canyon picks some, ?map=1 draws the forests and gates over the satellite picture, ?route=1
      works out gates that follow a valley. -->
 <body style="font: 13px monospace; background: #fff; color: #000">Loading the game…
+<script>
+  // Nothing is kept from here: the game behind the test would save its made-up airline over yours, and the test pilot's stars.
+  Storage.prototype.setItem = function () {};
+</script>
 <script type="module">
   const base = new URL('../../', location.href);
   let page = await (await fetch(new URL('index.html', base))).text();

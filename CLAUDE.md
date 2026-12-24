@@ -16,16 +16,16 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
 
 ## Other repos
 
-- Fly it yourself lives here again, in `fly/` (see "The three modes"). github.com/noname-ch/flightgame-fly is the old
+- Fly it yourself lives here again, in `fly/` (see "The four modes"). github.com/noname-ch/flightgame-fly is the old
   separate page with this game as its `flightgame/` submodule. `fly/UPSTREAM` is its commit that `fly/` has; work done
   there comes over with `tools/fly_pull.sh` (it applies what changed there since, three-way, and moves the mark).
 - The desktop version in Rust is github.com/lianhirter-arch/flightgame-rust (this game as its `flightgame/`
   submodule). It builds in js/data, sounds/, models/ and community/liveries.json: keep their formats.
 
-## The three modes
+## The four modes
 
 - One page, `js/modes.js` (`FG.modes`): no `?play` is the main menu and Tycoon, `?play=fly` Fly it yourself,
-  `?play=missions` the missions. Only the last two load the flying (`FG.modes.early()` / `late()` in index.html write
+  `?play=missions` the missions, `?play=career` the career. Only the last three load the flying (`FG.modes.early()` / `late()` in index.html write
   its script tags where they belong). `FG.modes.flying` says so; `FG.pilot` exists only there.
 - While flying nothing is saved (`fly/src/guard.js`): the airline is only in memory, so a mission may move the clock on
   and place its own wind and weather. Going back loads the page again (`?play=tycoon&go=1`: straight on with the airline).
@@ -36,6 +36,13 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   picture is dark green, haze and fog as shells round the eye). A mission starts `FG.pilot.start` with `opts.air`:
   gusts, turbulence, crosswind down to the wheels, crab at touchdown (`pilot.js airNow`, `touchdown`). Without it the
   flying is as it was: keep it that way.
+- Career: `fly/src/data/career.js` (prices, special flights, places, jobs), `fly/src/career.js` (`FG.career`: `c` is the
+  career, kept in localStorage `flightgame.career`; `jobs()`, `mission(job, half)`, `today` sets the date for tests),
+  `fly/src/career3d.js` (beams, the balloon). A job is a mission object handed to `FG.missions.start`; when a flight is over
+  `fg-mission-over` fires with the run, and the career adds its pay to the result (`run.over.extra`, `.once`). Free flights
+  start with `opts.career`. Photo mode fires `fg-photo`. Every type in `pilot.js TYPES` needs an entry in `D.planes`.
+- Speeding up: `s.warp` (pilot.js `setWarp`, `maxWarp`): a frame is worth `dtW` seconds of flight. Anything new that runs by
+  the flight's time in `step` must use `dtW`, not `dtAll`. The hands get weaker with it, the autopilot doesn't.
 - Gates (`via`): points along the valley; `makeGates` puts them `agl` m over the ground and `clearWay` lifts them until
   the straight way from one to the next clears it. `fly/test/missions.html?m=<id>&route=1` finds such points.
 - A new mission: fly it once on the real ground before you push it (`?play=missions&m=<id>&go=1`). The start is moved in
@@ -51,6 +58,8 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   `css/style.css` and `css/themes.css` (the colour variables), `fonts/`, `img/` and `fly/src/data/missions.js`. Keep the
   variables' names and formats (`#hex`, `rgba()`), and change a menu page in both. Selected things take `--accent`, stars
   `--gold`, corners `--round`, text `--font`: no colours of a page's own.
+- `js/modes.js` counts the missions and the aircraft for the menu (`MISSIONS`, `AIRCRAFT`); `FILMS` says which modes have a
+  film (the career has only its picture so far, `img/career.webp`).
 - The menu's films (`img/<mode>.mp4`): `node tools/videos.mjs` (H.264 without B-frames, or the Rust app can't play them).
 
 ## Every push

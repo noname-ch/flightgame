@@ -21,6 +21,7 @@ const SHOTS = [
   { name: 'title', w: 1920, h: 1080, type: 'A350-900', livery: 'classic-red', ...SEA, alt: 8200, hdg: 60, bank: 7, wx: 'sea', wxo: { cover: 1 }, light: 'Sunset', yaw: 152, pitch: 89, lens: 34, len: 0.42, pad: { bottom: 0.34, left: 0.24 } },
   { name: 'fly', w: 1080, h: 540, type: 'A350-900', ...SEA, alt: 8600, hdg: 236, wx: 'sea', light: 'Golden hour', cam: 'cockpit', lens: 22 },
   { name: 'missions', w: 1080, h: 540, type: 'B777-300ER', livery: 'classic-red', ...SEA, alt: 5200, hdg: 90, bank: -7, ...APPROACH, wx: 'storm', light: 'Golden hour', yaw: 158, pitch: 102, lens: 60, len: 0.62 },
+  { name: 'career', w: 1080, h: 540, type: 'DC-3', livery: 'polished', ...SEA, alt: 6800, hdg: 236, bank: 9, gear: 0, conf: 0, wx: 'sea', light: 'Golden hour', yaw: 150, pitch: 87, lens: 60, len: 0.46, pad: { left: 0.12 } },
   // the missions, each with its own aircraft, light and weather
   { name: 'm-woods', type: 'DC-3', livery: 'polished', ...SEA, alt: 4000, hdg: 71, bank: -4, ...APPROACH, wx: 'fair', light: 'Morning', yaw: 150, pitch: 99, lens: 80, len: 0.55 },
   { name: 'm-jungle', type: 'ATR72-600', livery: 'green', ...SEA, alt: 4600, hdg: 42, bank: 5, ...APPROACH, wx: 'rain', light: 'Morning', yaw: 212, pitch: 99, lens: 80, len: 0.55 },
@@ -37,6 +38,18 @@ const SHOTS = [
   { name: 'm-fog', type: 'A350-900', livery: 'classic-blue', ...SEA, alt: 5000, hdg: 137, ...APPROACH, wx: 'sea', wxo: { cover: 1, haze: 3 }, light: 'Sunrise', yaw: 205, pitch: 86, lens: 60, len: 0.55, exposure: 0.4 },
   { name: 'm-canyon', type: 'F-15C', ...SEA, alt: 7000, hdg: 200, bank: 62, gear: 0, conf: 0, wx: 'high', light: 'Sunset', yaw: 34, pitch: 102, lens: 60, len: 0.55 },
   { name: 'm-beach', type: 'JU52', livery: 'sunset', ...SEA, alt: 4200, hdg: 88, bank: -3, ...APPROACH, wx: 'fair', light: 'Noon', yaw: 208, pitch: 99, lens: 80, len: 0.55 },
+  { name: 'm-barra', type: 'DC-3', livery: 'classic-blue', ...SEA, alt: 3900, hdg: 150, bank: 5, ...APPROACH, wx: 'broken', light: 'Morning', yaw: 206, pitch: 99, lens: 75, len: 0.55 },
+  { name: 'm-polar', type: 'B737-800', livery: 'night', ...SEA, alt: 4600, hdg: 105, bank: -5, ...APPROACH, wx: 'snow', light: 'Sunset', yaw: 156, pitch: 100, lens: 75, len: 0.6, exposure: 0.6 },
+  { name: 'm-lukla', type: 'JU52', livery: 'classic-red', ...SEA, alt: 9200, hdg: 60, bank: -9, ...APPROACH, wx: 'high', light: 'Morning', yaw: 214, pitch: 98, lens: 75, len: 0.52 },
+  { name: 'm-rock', type: 'A320', livery: 'classic-blue', ...SEA, alt: 4300, hdg: 267, bank: -10, ...APPROACH, wx: 'fair', light: 'Golden hour', yaw: 148, pitch: 100, lens: 75, len: 0.58 },
+  { name: 'm-typhoon', type: 'B787-9', livery: 'classic-red', ...SEA, alt: 4400, hdg: 83, bank: 10, ...APPROACH, wx: 'storm', wxo: { rain: 1, cover: 1 }, light: 'Sunset', yaw: 158, pitch: 102, lens: 70, len: 0.66, exposure: 0.6 },
+  { name: 'm-queens', type: 'A320', livery: 'green', ...SEA, alt: 5400, hdg: 257, bank: 8, ...APPROACH, wx: 'high', light: 'Sunset', yaw: 30, pitch: 96, lens: 60, len: 0.5 },
+  { name: 'm-paro', type: 'A320', livery: 'sunset', ...SEA, alt: 9000, hdg: 331, bank: 24, ...APPROACH, wx: 'high', light: 'Morning', yaw: 38, pitch: 88, lens: 55, len: 0.5 },
+  { name: 'm-giant', type: 'A380-800', livery: 'classic-blue', ...SEA, alt: 6000, hdg: 23, bank: 7, ...APPROACH, wx: 'broken', light: 'Sunset', yaw: 152, pitch: 98, lens: 60, len: 0.72 },
+  { name: 'm-maho', type: 'B747-400', livery: 'classic-red', ...SEA, alt: 3600, hdg: 81, bank: 2, ...APPROACH, wx: 'fair', light: 'Noon', yaw: 168, pitch: 104, lens: 60, len: 0.72 },
+  { name: 'm-city', type: 'Q400', livery: 'classic-blue', ...SEA, alt: 4200, hdg: 273, bank: -5, ...APPROACH, wx: 'broken', light: 'Sunset', yaw: 210, pitch: 99, lens: 75, len: 0.58 },
+  { name: 'm-jfk', type: 'CONCORDE', livery: 'white', ...SEA, alt: 6800, hdg: 31, bank: -6, gear: 1, conf: 0, wx: 'sea', light: 'Sunset', yaw: 142, pitch: 96, lens: 60, len: 0.68 },
+  { name: 'm-machloop', type: 'F-15C', ...SEA, alt: 5200, hdg: 320, bank: -70, gear: 0, conf: 0, wx: 'fair', light: 'Morning', yaw: 28, pitch: 88, lens: 60, len: 0.55 },
 ];
 
 const args = process.argv.slice(2), quick = args.includes('--try'), only = args.find((a) => !a.startsWith('--'));

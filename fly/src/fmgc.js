@@ -705,7 +705,7 @@
     const crz = opts.crz || 340;
     try {
       if (opts.mode === 'final' && e) F.plan = buildPlan({ to: e.code, crz, approachOnly: true, arrEnd: e });
-      else if (opts.to && opts.mode === 'runway' && e) F.plan = buildPlan({ from: e.code, to: opts.to, crz, depEnd: e });
+      else if (opts.to && opts.mode === 'runway' && e) F.plan = buildPlan({ from: e.code, to: opts.to, crz, depEnd: e, arrEnd: opts.toEnd }); // (toEnd: a mission's own runway)
       else if (opts.to && opts.mode === 'takeover') F.plan = buildPlan({ to: opts.to, crz, pos: { lat: s.lat, lon: s.lon } });
     } catch (err) { console.warn('flight plan', err); F.plan = null; }
     if (opts.mode === 'runway') {

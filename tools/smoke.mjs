@@ -178,20 +178,21 @@ try {
   await cmd('Page.navigate', { url: `${ORIGIN}/` });
   await waitFor(() => window.FG && FG.ui && FG.game && !document.getElementById('start-screen').hidden, 60000, 'the start screen');
 
-  step('first start: pick a style, main menu (three modes) → Tycoon → New game → Start, the loading screen until the map is in');
+  step('first start: pick a style, main menu (four modes) → Tycoon → New game → Start, the loading screen until the map is in');
   await evaluate(() => {
     const first = document.querySelector('[data-st=styleDone]');
     if (!first) throw new Error('no style picker on the first start');
     first.click();
     const modes = [...document.querySelectorAll('.md-card')].map((b) => b.dataset.id).join();
-    if (modes !== 'fly,tycoon,missions') throw new Error(`main menu: the modes are ${modes || 'missing'}`);
+    if (modes !== 'fly,tycoon,missions,career') throw new Error(`main menu: the modes are ${modes || 'missing'}`);
     if (FG.pilot || FG.missions) throw new Error('the flying was loaded for the main menu (js/modes.js)');
-    if (document.querySelectorAll('.md-sky img, .md-card img').length !== 4) throw new Error('main menu: its pictures are missing');
+    if (document.querySelectorAll('.md-sky img, .md-card img').length !== 5) throw new Error('main menu: its pictures are missing');
   });
   // each mode picked: its film plays, and there is something to do in it
-  for (const id of ['fly', 'missions', 'tycoon']) {
+  for (const id of ['fly', 'missions', 'career', 'tycoon']) {
     await evaluate((id) => document.querySelector(`.md-card[data-id=${id}]`).click(), id);
-    await waitFor((id) => { const v = document.querySelector('.md-sky > div:last-child video'); return v && v.src.includes(`/img/${id}.mp4`) && v.currentTime > 0.2 && v.videoWidth >= 640; }, 20000, `the menu's film of ${id} (img/${id}.mp4)`, id);
+    if (id === 'career') await waitFor(() => { const i = document.querySelector('.md-sky > div:last-child img'); return i && i.src.includes('/img/career.webp') && i.naturalWidth > 0; }, 20000, 'the menu\'s picture of the career (img/career.webp)'); // (no film yet)
+    else await waitFor((id) => { const v = document.querySelector('.md-sky > div:last-child video'); return v && v.src.includes(`/img/${id}.mp4`) && v.currentTime > 0.2 && v.videoWidth >= 640; }, 20000, `the menu's film of ${id} (img/${id}.mp4)`, id);
     const m = await evaluate((id) => ({ h: document.querySelector('.md-now h2').textContent, main: document.querySelectorAll('.md-now .md-do.main').length, on: document.querySelector('.md-card.on').dataset.id }), id);
     if (!m.h || m.main !== 1 || m.on !== id) errors.push(`main menu, ${id}: ${JSON.stringify(m)}`);
   }
@@ -1628,6 +1629,7 @@ try {
       for (const k of ['m', 's']) if (!(await fetch(`img/${k}-${m.id}.webp`)).ok) bad.push(`${m.id}: no picture (tools/pictures.mjs)`);
     }
     const n = document.querySelectorAll('.ms-item').length;
+    if (n !== FG.modes.MISSIONS) bad.push(`the menu says ${FG.modes.MISSIONS} missions, there are ${n} (js/modes.js)`);
     if (Object.keys(P.types).length !== FG.modes.AIRCRAFT) bad.push(`the menu says ${FG.modes.AIRCRAFT} aircraft, there are ${Object.keys(P.types).length} (js/modes.js)`);
     FG.missions.start('woods');
     return { n, list: FG.missions.list.length, bad, save: G.save() };
@@ -1647,6 +1649,56 @@ try {
   if (mr.type !== 'DC-3' || !mr.waits || !mr.go || !mr.moved || !/Runway/.test(mr.line)) errors.push(`mission: ${JSON.stringify(mr)}`);
   else step(`missions: ${ms.n} of them; the first: ${mr.line}`);
   await waitFor(() => !!document.getElementById('mission-screen'), 10000, 'the list after the mission');
+
+  step('career (?play=career): a DC-3 to begin with, every aircraft and special flight can be flown, a job pays, research and buying, a place and the balloon found, the speed-up');
+  await cmd('Page.navigate', { url: `${ORIGIN}/?play=career` });
+  await waitFor(() => window.FG && FG.career && document.querySelector('.ca-welcome') && FG.game.state && FG.view3d && FG.view3d.on, 90000, 'the career');
+  const ca = await evaluate(async () => {
+    const bad = [], D = FG.data.career, P = FG.pilot, C = FG.career, nap = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    for (const t of Object.keys(P.types)) if (!D.planes[t]) bad.push(`no ${t} in D.planes`);
+    for (const [t, p] of Object.entries(D.planes)) { if (!P.types[t]) bad.push(`${t} can't be flown`); if (!p.special && p.price && !D.planes[p.after]) bad.push(`${t}: comes after nothing`); if (p.special && !D.special.some((s) => s.id === p.special && s.type === t)) bad.push(`${t}: no way to win it`); }
+    for (const h of D.homes) if (!G.airportByCode[h]) bad.push(`no airport ${h}`);
+    for (const m of [...D.presents, ...D.cargo]) { const e = G.airportByCode[m.at] && P.ends(m.at).find((x) => Math.abs(((x.course - m.rw + 540) % 360) - 180) < 8); if (!e) bad.push(`${m.id}: no runway ${m.rw}° at ${m.at}`); if (m.bonus.some((b) => !FG.missions.BONUS[b.k])) bad.push(`${m.id}: its stars`); }
+    if (new Set(D.finds.map((f) => f.id)).size !== D.finds.length) bad.push('two places with one id');
+    document.querySelector('[data-do=begin]').click();
+    for (const t of Object.keys(D.planes)) { C.c = { at: 'ZRH', planes: ['DC-3', t], known: ['DC-3', t], plane: t }; const n = C.jobs().length; if (n < 4) bad.push(`${t}: ${n} jobs from Zurich`); }
+    C.c = { at: 'ZRH', planes: ['DC-3'], known: ['DC-3'], plane: 'DC-3', points: 100, money: 70000 };
+    for (const t of ['explore', 'special', 'flights', 'planes']) { C.open({ tab: t }); await nap(150); if (!document.querySelector(`.ca-p-${t}`) || !document.querySelector(`.ca-p-${t}`).children.length) bad.push(`the page ${t} is empty`); }
+    document.querySelector('[data-learn="ATR72-600"]').click(); document.querySelector('[data-buy="ATR72-600"]').click();
+    if (!C.c.planes.includes('ATR72-600') || C.c.points !== 20 || C.c.money !== 5000) bad.push(`research and buying: ${JSON.stringify([C.c.planes, C.c.points, C.c.money])}`);
+    C.c.plane = 'DC-3'; C.open({ tab: 'flights' });
+    document.querySelector('[data-job="0"][data-half]').click();
+    return bad;
+  });
+  if (ca.length) errors.push(`career: ${ca.join('; ')}`);
+  await waitFor(() => document.querySelector('#mission-ready button:not(:disabled)'), 60000, 'the job to be ready');
+  const pay = await evaluate(async () => {
+    const s = FG.pilot.state, c = FG.career.c, was = c.money, e = FG.missions.run.end;
+    document.querySelector('#mission-ready button').click();
+    await new Promise((ok) => setTimeout(ok, 300));
+    // (set down on the runway: this is about the money)
+    const [lat, lon] = FG.pilot.api.offset(e.lat, e.lon, e.course, 300);
+    Object.assign(s, { lat, lon, psi: e.course, track: e.course, onGround: true, landed: true, V: 0, gsMs: 0, h: s.groundH, gearDown: true, gear: 1, lever: 0, touch: { fpm: -120, kt: 80, crab: 0, lat, lon, at: performance.now(), on: true, rating: 'smooth' } });
+    for (let i = 0; i < 100 && !document.getElementById('mission-result'); i++) await new Promise((ok) => setTimeout(ok, 100));
+    return { got: c.money - was, at: c.at === FG.missions.run.m.at, said: !!document.querySelector('#mission-result .ca-pay'), kept: JSON.parse(localStorage.getItem('flightgame.career')).money === c.money };
+  });
+  if (!(pay.got > 1000) || !pay.at || !pay.said || !pay.kept) errors.push(`career, a job's pay: ${JSON.stringify(pay)}`);
+  await evaluate(() => document.querySelector('#mission-result [data-r=list]').click());
+  await waitFor(() => !!document.getElementById('career-screen'), 10000, 'the career after the job');
+  await evaluate(() => { FG.career.c.at = 'INN'; FG.career.startFree(); });
+  await waitFor(() => FG.pilot.active && !FG.pilot.state.loading, 60000, 'the free flight');
+  const fr = await evaluate(async () => {
+    const P = FG.pilot, s = P.state, c = FG.career.c, nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), out = {};
+    Object.assign(s, { lat: 47.4, lon: 10.985, h: s.groundH + 3000, V: 80, onGround: false, gearDown: false, gear: 0, gamma: 0, paused: true });
+    await nap(50); s.paused = false; await nap(500);
+    out.found = !!c.finds.zugspitze; out.line = document.getElementById('career-line').textContent;
+    s.h = s.groundH + 2000; s.warn = []; P.setWarp(16); out.hand = s.warp;
+    const a = { lat: s.lat, lon: s.lon }; P.step(0.05); out.fast = (G.distanceKm(a, s) * 1000) / s.V / 0.05;
+    s.h = s.groundH + 150; P.step(0.02); out.low = s.warp;
+    P.stop();
+    return out;
+  });
+  if (!fr.found || !fr.line || fr.hand !== 4 || !(fr.fast > 3 && fr.fast < 5) || fr.low !== 1) errors.push(`career, a free flight: ${JSON.stringify(fr)}`);
   await cmd('Page.navigate', { url: `${ORIGIN}/?play=tycoon&go=1` });
   await waitFor(() => window.FG && FG.modes && FG.modes.current === 'tycoon' && FG.ui && document.getElementById('start-screen').hidden && document.getElementById('loading').hidden, 60000, 'the airline again (?play=tycoon&go=1)');
   const saved2 = await evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /save/i.test(k)).map(([k, v]) => [k, v.length])));

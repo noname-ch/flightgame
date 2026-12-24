@@ -20,7 +20,9 @@
   const S = () => FG.pilot.state;
   const clock = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
   const n0 = (x) => Math.round(x).toLocaleString('en');
-  const find = (id) => LIST.find((m) => m.id === id);
+  // (or a flight made up elsewhere: the career's jobs, src/career.js, come as such an object themselves)
+  const find = (id) => (id && typeof id === 'object' ? id : LIST.find((m) => m.id === id));
+  const career = () => FG.modes.current === 'career';
 
   // ---------- the second and third star ----------
   // text: what to do; got(run): did the flight do it; say(run): the figure for the result.
@@ -55,7 +57,7 @@
   const LAST = 'flightgame.missions.last';
   try { last.id = localStorage.getItem(LAST); } catch (e) { /* */ }
   // (taken in the game with the mission's aircraft, light and weather: tools/pictures.mjs)
-  const picture = (m, small) => FG.modes.pic(`${small ? 's' : 'm'}-${m.id}`);
+  const picture = (m, small) => FG.modes.pic(m.pic || `${small ? 's' : 'm'}-${m.id}`);
   function windText(m) {
     const w = m.wx, kt = Math.round(Math.hypot(w.head || 0, w.cross || 0));
     if (!m.at) return 'calm';
@@ -71,7 +73,7 @@
     el = document.createElement('div');
     el.id = 'mission-screen';
     el.innerHTML = `<div class="ms-card" role="dialog" aria-modal="true" aria-label="Missions">
-      <header class="ms-head"><a class="st-back" href="${esc(FG.modes.url('menu'))}">‹ Menu</a><h2>Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span></header>
+      <header class="ms-head">${career() ? '<button class="st-back" data-home="1">‹ Career</button>' : `<a class="st-back" href="${esc(FG.modes.url('menu'))}">‹ Menu</a>`}<h2>Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span></header>
       <div class="ms-body"><div class="ms-list">${FG.data.missionGroups.map(([g, icon, name, sub]) => `<section><h3>${name} <small>${sub}</small></h3>
         ${LIST.filter((x) => x.group === g).map((x) => `<button class="ms-item" data-m="${x.id}"><img class="ms-thumb" src="${esc(picture(x, true))}" alt="" loading="lazy" decoding="async"><span class="ms-name"><b>${esc(x.name)}</b>
           <small><em class="ms-lv lv${x.level}">${LEVELS[x.level]}</em>${esc(short(x.type))}, ${x.mins}&nbsp;min</small></span>${starRow(best(x.id).stars)}</button>`).join('')}</section>`).join('')}</div>
@@ -84,6 +86,7 @@
       if (b.dataset.m) detail(b.dataset.m, true);
       else if (b.dataset.go) start(b.dataset.go);
       else if (b.dataset.back) el.classList.remove('picked');
+      else if (b.dataset.home) { close(); FG.career.open(); }
     });
     el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') el.classList.remove('picked'); });
     detail(m.id, false);
@@ -102,8 +105,8 @@
       <div class="ms-hero"><img src="${esc(picture(m))}" alt="" decoding="async"><div><h2>${esc(m.name)}</h2>
         <p><em class="ms-lv lv${m.level}">${LEVELS[m.level]}</em> ${esc(P().types[m.type].name)}, about ${m.mins}&nbsp;min</p></div></div>
       <p class="ms-brief">${esc(m.brief)}</p>
-      <dl class="ms-facts">${a ? fact('Airport', `${esc(a.city || a.name)} (${m.at})`) + fact('Runway', `${n0(len)} m`) : fact('Where', 'Grand Canyon, Arizona')}${fact('Wind', windText(m))}${fact('Sky', `${skyText(m.wx)}, ${TIMES[m.time] || 'day'}`)}</dl>
-      <h4>Stars</h4><ol class="ms-goals">${stars.map((t, i) => `<li class="${b.got && b.got[i] ? 'got' : ''}"><i>★</i>${esc(t)}</li>`).join('')}</ol>
+      <dl class="ms-facts">${a ? fact('Airport', `${esc(a.city || a.name)} (${m.at})`) + fact('Runway', `${n0(len)} m`) : fact('Where', esc(m.where))}${fact('Wind', windText(m))}${fact('Sky', `${skyText(m.wx)}, ${TIMES[m.time] || 'day'}`)}</dl>
+      ${career() ? `<p class="ms-pay">${FG.career.missionPay(m)}</p>` : ''}<h4>Stars</h4><ol class="ms-goals">${stars.map((t, i) => `<li class="${b.got && b.got[i] ? 'got' : ''}"><i>★</i>${esc(t)}</li>`).join('')}</ol>
       <h4>Good to know</h4><ul class="ms-tips">${m.tips.map((t) => `<li>${tip(t)}</li>`).join('')}</ul>
       <div class="ms-foot">${b.tries ? `<span>${b.tries} ${b.tries === 1 ? 'try' : 'tries'}${b.fpm ? ` · best touchdown ${b.fpm} ft/min` : ''}</span>` : '<span></span>'}<button class="primary big" data-go="${m.id}">Fly this mission</button></div>`;
     el.querySelector('#ms-detail').scrollTop = 0;
@@ -165,7 +168,7 @@
       let at = i * per + n, low = Infinity;
       for (let k = 0; k < per; k++) { const y = h[i * per + k]; if (y != null && y + Math.abs(k - n) * 2 < low) { low = y + Math.abs(k - n) * 2; at = i * per + k; } }
       const ground = h[at] ?? 0;
-      return { lat: tries[at][0], lon: tries[at][1], ground, h: ground + m.agl, r: m.r || 250, hit: false, gone: false };
+      return { lat: tries[at][0], lon: tries[at][1], ground, h: ground + (p[2] ?? m.agl), r: p[3] || m.r || 250, hit: false, gone: false };
     });
     gates.forEach((g, i) => { const a = gates[Math.max(0, i - 1)], b = gates[Math.min(gates.length - 1, i + 1)]; g.course = a === b ? 0 : G.bearing(a, b); });
     await clearWay(gates, m);
@@ -204,8 +207,10 @@
     if (busy) return;
     busy = true;
     close(); closeResult();
-    last.id = m.id;
-    try { localStorage.setItem(LAST, m.id); } catch (e) { /* */ }
+    if (LIST.includes(m)) {
+      last.id = m.id;
+      try { localStorage.setItem(LAST, m.id); } catch (e) { /* */ }
+    }
     if (P().active) S().paused = true;
     run = null; ready(false);
     if (line) line.hidden = true;
@@ -221,7 +226,7 @@
       applyWeather(m, a.lat, a.lon, e ? e.course : 0);
       const gates = await makeGates(m);
       const from = m.start;
-      const opts = { type: m.type, mission: m.id, to: from.from && from.from !== m.at ? m.at : null, crz: 100, air: { turb: 0, surface: 0.8, crab: 18, ...m.air, gust: m.wx.gust || 0 } };
+      const opts = { type: m.type, mission: m.id, to: from.from && from.from !== m.at ? m.at : null, toEnd: e, crz: m.crz || 100, air: { turb: 0, surface: 0.8, crab: 18, ...m.air, gust: m.wx.gust || 0 } };
       if (from.nm && from.brg == null) Object.assign(opts, { mode: 'final', end: e, finalNm: from.nm });
       else if (from.from) Object.assign(opts, { mode: 'runway', end: endAt(from.from, from.rw) });
       else {
@@ -232,9 +237,9 @@
         // (the speed given is what the airspeed indicator shows: faster through the thin air up there)
         const tas = from.kt / Math.sqrt(P().api.atmo(altFt * FT).rho / 1.225);
         opts.mode = 'takeover';
-        opts.state = { lat, lon, heading: from.hdg, altFt, fieldFt: (here || 0) / FT, speedKmh: tas * 1.852, phase: from.air ? 'cruise' : 'descent', lever: from.air ? 0.6 : 0.5 };
+        opts.state = { lat, lon, heading: from.hdg, altFt, fieldFt: (here || 0) / FT, speedKmh: tas * 1.852, phase: from.phase || (from.air ? 'cruise' : 'descent'), lever: from.air ? 0.6 : 0.5 };
       }
-      if (FG.flySelect) FG.flySelect.livery(null);
+      if (FG.flySelect) FG.flySelect.livery(m.livery || null);
       // (a mission that breaks an engine needs the aircraft's systems, src/systems.js, which come with the 3D deck)
       for (let i = 0; m.events && i < 60 && !FG.systems; i++) await new Promise((r) => setTimeout(r, 100));
       run = { m, opts, end: e, gates };
@@ -248,7 +253,7 @@
     }
     wait.remove();
     busy = false;
-    if (!run) open({ id: m.id });
+    if (!run) { if (LIST.includes(m)) open({ id: m.id }); else FG.career.open(); }
   }
   // A flight begins, also when the pilot's own menu starts it again: everything back to the start, and it waits for you.
   function fresh() {
@@ -368,7 +373,7 @@
     finish(true);
   }
   function finish(ok, why) {
-    const s = S(), m = run.m, b = { ...best(m.id) };
+    const s = S(), m = run.m, listed = LIST.includes(m), b = { ...best(m.id) };
     const got = [ok, ...m.bonus.map((x) => ok && !s.cks && !!BONUS[x.k].got(x, run))];
     run.over = { ok, why, got, ck: ok && s.cks > 0, stars: got.filter(Boolean).length };
     b.tries = (b.tries || 0) + 1;
@@ -376,8 +381,8 @@
     b.stars = b.got.filter(Boolean).length;
     if (ok && run.touch && (!b.fpm || Math.abs(run.touch.fpm) < b.fpm)) b.fpm = Math.abs(run.touch.fpm);
     if (ok && (!b.time || run.t < b.time)) b.time = Math.round(run.t);
-    book.m = { ...book.m, [m.id]: b };
-    keep();
+    if (listed) { book.m = { ...book.m, [m.id]: b }; keep(); }
+    window.dispatchEvent(new CustomEvent('fg-mission-over', { detail: run })); // (the career pays: src/career.js; it may add run.over.extra and .once)
     s.paused = true;
     panel();
     result();
@@ -412,7 +417,7 @@
     if (!run.ready && go) { e.preventDefault(); e.stopImmediatePropagation(); begin(); }
     else if (run.over && !e.repeat && (go || e.key === 'Escape')) {
       e.preventDefault(); e.stopImmediatePropagation();
-      if (e.key === 'Escape') leave(); else if (e.key === 'Enter') start(run.m.id);
+      if (e.key === 'Escape') leave(); else if (e.key === 'Enter') { if (run.over.once) leave(); else start(run.m); }
     }
   }, true);
 
@@ -442,7 +447,7 @@
   }
   function result() {
     closeResult();
-    const m = run.m, o = run.over, t = run.touch, i = LIST.indexOf(m), next = LIST[i + 1];
+    const m = run.m, o = run.over, t = run.touch, i = LIST.indexOf(m), next = i < 0 ? null : LIST[i + 1];
     const goals = [[first(m), o.ok ? '' : ''], ...m.bonus.map((x) => [BONUS[x.k].text(x), (o.ok && BONUS[x.k].say(x, run)) || ''])];
     const rate = t ? (Math.abs(t.fpm) < 120 ? 'like butter' : Math.abs(t.fpm) < 300 ? 'smooth' : Math.abs(t.fpm) < 600 ? 'firm' : 'hard') : '';
     const facts = !o.ok ? [] : [t && ['Touchdown', `${Math.abs(t.fpm)} ft/min, ${rate}`], t && ['Speed', `${t.kt} kt`], t && t.across != null && ['Off the centre line', `${Math.abs(t.across).toFixed(1)} m`],
@@ -455,19 +460,20 @@
       <ol class="ms-goals">${goals.map(([text, say], k) => `<li class="${o.got[k] ? 'got' : ''}"><i>★</i><span>${esc(text)}</span>${say ? `<b>${esc(say)}</b>` : ''}</li>`).join('')}</ol>
       ${o.ck ? '<p class="mr-ck">With a checkpoint only the first star counts.</p>' : ''}
       ${facts.length ? `<dl class="ms-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
-      <div class="mr-row"><button data-r="list">Missions</button>${!o.ok && S().ck ? '<button data-r="ck">⟲ Checkpoint</button>' : ''}<button data-r="again"${o.ok && next ? '' : ' class="primary"'}>Fly it again</button>${o.ok && next ? `<button class="primary" data-r="next">Next: ${esc(next.name)}</button>` : ''}</div></div>`;
+      ${o.extra || ''}
+      <div class="mr-row"><button data-r="list"${o.once ? ' class="primary"' : ''}>${career() ? 'Career' : 'Missions'}</button>${!o.ok && S().ck ? '<button data-r="ck">⟲ Checkpoint</button>' : ''}${o.once ? '' : `<button data-r="again"${o.ok && next ? '' : ' class="primary"'}>${o.ok ? 'Fly it again' : 'Try again'}</button>`}${o.ok && next ? `<button class="primary" data-r="next">Next: ${esc(next.name)}</button>` : ''}</div></div>`;
     document.body.appendChild(card);
     card.addEventListener('click', (e) => {
       const b = e.target.closest('[data-r]');
       if (!b) return;
-      if (b.dataset.r === 'again') start(m.id);
+      if (b.dataset.r === 'again') start(m);
       else if (b.dataset.r === 'next') start(next.id);
       else if (b.dataset.r === 'ck') { closeResult(); run.over = null; run.crashAt = 0; window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })); }
       else leave();
     });
   }
   function closeResult() { if (card) { card.remove(); card = null; } }
-  function leave() { closeResult(); if (P().active) P().stop(); else open(); }
+  function leave() { closeResult(); if (P().active) P().stop(); else if (career()) FG.career.open(); else open(); }
 
   // left the cockpit (also from the pilot's own menu): src/boot.js opens the missions again
   window.addEventListener('fg-pilot-stop', () => {
@@ -476,7 +482,7 @@
     if (!busy) { run = null; clearSky(); document.body.classList.remove('mission-haze'); }
   });
   setInterval(tick, 100);
-  if (FG.modes.current === 'missions') keep();
+  if (FG.modes.current !== 'fly') keep();
 
-  FG.missions = { open, close, start, list: LIST, best, BONUS, makeGates, get run() { return run; }, get screen() { return el; } };
+  FG.missions = { open, close, start, list: LIST, best, BONUS, makeGates, applyTime, get run() { return run; }, get screen() { return el; } };
 })();

@@ -3,12 +3,14 @@
 //   ?play=fly       the "Fly it yourself" start screen (src/select.js), filled from the link:
 //                   &type=A320&from=ZRH&rw=14&to=GVA&crz=340&mode=runway|final|takeover&plane=<id>&back=tycoon&go=1
 //   ?play=missions  the missions (src/missions.js): &m=<mission> picks one
+//   ?play=career    the career (src/career.js)
 // go=1 starts at once. Leaving the cockpit brings the screen back.
 (function () {
   'use strict';
   const q = new URLSearchParams(location.search);
   const code = (v) => (v || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) || undefined;
-  const missions = FG.modes.current === 'missions';
+  const missions = FG.modes.current === 'missions', career = FG.modes.current === 'career';
+  const NAME = career ? 'Career' : missions ? 'Missions' : 'Fly it yourself';
   // (from the airline game's ✈ Fly button: back means straight on with the airline)
   const airline = q.get('back') === 'tycoon';
   FG.fly = {
@@ -16,7 +18,8 @@
     backText: airline ? '‹ Your airline' : '‹ Menu',
   };
   document.body.classList.add('fly');
-  document.title = missions ? 'Flightgame · Missions' : 'Flightgame · Fly';
+  if (career) document.body.classList.add('career');
+  document.title = `Flightgame · ${missions || career ? NAME : 'Fly'}`;
 
   const opts = {
     type: q.get('type') || undefined, from: code(q.get('from')), to: code(q.get('to')),
@@ -26,11 +29,11 @@
 
   const badge = document.createElement('div');
   badge.id = 'fly-badge';
-  badge.innerHTML = `<span>${missions ? 'Missions' : 'Fly it yourself'}</span><a></a><button type="button"></button>`;
+  badge.innerHTML = `<span>${NAME}</span><a></a><button type="button"></button>`;
   const a = badge.querySelector('a');
   a.href = FG.fly.backUrl; a.textContent = FG.fly.backText;
   const again = badge.querySelector('button');
-  again.textContent = missions ? 'Missions' : 'New flight';
+  again.textContent = missions || career ? NAME : 'New flight';
   again.onclick = () => screen();
   document.body.appendChild(badge);
 
@@ -53,7 +56,8 @@
   // The mode's own screen: the missions, or the aircraft, airport and weather to fly with.
   function screen(o) {
     if (FG.pilot.active) return;
-    if (missions) FG.missions.open(o);
+    if (career) FG.career.open();
+    else if (missions) FG.missions.open(o);
     else FG.pilot.open(o || { ...opts, plane: planeId() });
   }
   when(() => FG.ui && FG.game.state, () => {
@@ -89,6 +93,6 @@
   window.addEventListener('fg-pilot-stop', () => setTimeout(() => {
     if (FG.pilot.active) return;
     const last = FG.pilot.state.startOpts || {};
-    screen(missions ? {} : { type: FG.pilot.type, from: last.end && last.end.code, to: last.to || undefined, crz: last.crz });
-  }, missions ? 150 : 400));
+    screen(missions || career ? {} : { type: FG.pilot.type, from: last.end && last.end.code, to: last.to || undefined, crz: last.crz });
+  }, missions || career ? 150 : 400));
 })();

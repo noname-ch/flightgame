@@ -4,7 +4,7 @@
 //   beside it     gear, flaps down / up, speed brakes, wheel brakes (hold)
 //   right side    the stick: put a thumb down anywhere there and move it (down = nose up, as a real stick;
 //                 let go and it centres); or tilt the phone like a steering wheel (📱 Tilt, ⊙ sets the middle)
-//   top           pause, camera, autopilot, checkpoint and retry, ⋯ more (autothrust, speed, trim, FCU, MCDU,
+//   top           pause, speed (× 1 to 16), camera, autopilot, checkpoint and retry, ⋯ more (autothrust, speed, trim, FCU, MCDU,
 //                 overhead, limiter, parking brake, ground spoilers, full screen, …) and ☰ the menu
 //   PFD button    which instruments are drawn: PFD · PFD + ND · all · none
 //
@@ -82,6 +82,7 @@
         </div>
         <div class="tc-group">
           <button data-tc="pause" title="Pause">⏸</button>
+          <button data-tc="warp" title="Speed the flight up">⏩ ×1</button>
           <button data-tc="cam" title="Camera">🎥</button>
           <button data-tc="ap" title="Autopilot on / off" hidden>AP</button>
           <button data-tc="ck-save" title="Save a checkpoint">⚑</button>
@@ -217,6 +218,7 @@
         case 'mid': tilt.mid = null; break; // (the next reading is the middle)
         case 'pause': press('p'); break;
         case 'cam': press('c'); break;
+        case 'warp': if (P().setWarp) P().setWarp('next'); break;
         case 'ap': press('u'); break;
         case 'ck-save': press('z'); break;
         case 'ck-back': press('Backspace'); break;
@@ -331,6 +333,8 @@
     q('.tc-rud').hidden = !s.air; // (a mission: the crab wants kicking straight, src/pilot.js airNow)
     q('[data-tc=pause]').textContent = s.paused ? '▶' : '⏸';
     q('[data-tc=pause]').classList.toggle('lit', !!s.paused);
+    q('[data-tc=warp]').textContent = `⏩ ×${s.warp || 1}`;
+    q('[data-tc=warp]').classList.toggle('lit', s.warp > 1);
     q('[data-tc=ck-back]').disabled = !s.ck;
     const fm = !!(FG.fmgc && FG.fmgc.on);
     const ap = q('[data-tc=ap]');

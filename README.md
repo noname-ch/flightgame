@@ -4,12 +4,14 @@
 
 What we could build next: see [ROADMAP.md](ROADMAP.md).
 
-An aviation game in the browser with three modes, picked in the main menu:
+An aviation game in the browser with four modes, picked in the main menu:
 
 - **Fly it yourself**: 22 aircraft flown by hand, from any airport in the world (see [fly/README.md](fly/README.md)).
 - **Tycoon**: build an airline from a single plane (this page).
-- **Missions**: fifteen flights with a goal and three stars each: a strip in the woods, a gale across the runway, both
+- **Missions**: 27 flights with a goal and three stars each: a strip in the woods, a gale across the runway, both
   engines out ([Missions](#missions)).
+- **Career**: begin with an old DC-3, fly jobs for money, research and buy aircraft, win the special ones, and find what is
+  hidden on the map ([Career](#career)).
 
 Tycoon is a small airline management game, in a dark theme. Its start screen lets you
 continue your saved airline or found a new one: pick its name, the mode, the difficulty, your home
@@ -137,7 +139,7 @@ also has four styles of the same engines (Standard; Deep: darker and heavier; Op
 Soft: muffled, for long sessions) and **▶ Preview**, a whole jet, turboprop or piston flight in about 40 s heard from
 a chase camera, also while paused, so you can compare them (a style picked during the preview changes it at once).
 
-**Main menu**: the very first start asks for a style. The main menu has the three modes along the bottom; the one picked
+**Main menu**: the very first start asks for a style. The main menu has the four modes along the bottom; the one picked
 fills the screen with a film from the game and says what there is to do in it: a flight to choose, the missions, or for
 *Tycoon* *Continue*, *New airline*, *Load* (the last save in this browser, or a `.json` save file; ⋯ → *Save to file*
 makes one, and the desktop version, [flightgame-rust](https://github.com/lianhirter-arch/flightgame-rust), reads and writes
@@ -501,13 +503,16 @@ Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fl
 
 The main menu's third mode (`?play=missions`): real airports, their real ground, and an aircraft that suits the job.
 
-- **Wilderness**: a DC-3 onto Bella Coola's strip in the forest, an ATR through a jungle storm, and the whole trip down
-  the Atnarko canyon through gates.
+- **Wilderness**: a DC-3 onto Bella Coola's strip in the forest, an ATR through a jungle storm, the whole trip down
+  the Atnarko canyon through gates, the beach runway of Barra, Svalbard in the polar night, and Lukla in a Ju 52.
 - **Crosswind**: from 18 knots at Zurich (how a crab works) over Wellington and Madeira to 42 knots, gusting past 50,
-  in a 777 at Keflavík.
-- **Mountains**: Föhn in Innsbruck, snow in Samedan, Courchevel's 537 m of slope in a Ju 52.
-- **Emergencies**: an A330 with both engines out over the Atlantic, an engine fire just after take-off.
-- **Special**: an A350 landing itself in thick fog, an F-15 through the Grand Canyon, St. Barths' beach runway.
+  in a 777 at Keflavík; the air behind the Rock of Gibraltar, and a typhoon in Hong Kong.
+- **Mountains**: Föhn in Innsbruck, snow in Samedan, Courchevel's 537 m of slope in a Ju 52, Queenstown at sunset, and
+  the winding valley to Paro in Bhutan.
+- **Emergencies**: an A330 with both engines out over the Atlantic, an engine fire just after take-off, an A380 that
+  loses two of its four.
+- **Special**: an A350 landing itself in thick fog, an F-15 through the Grand Canyon and round the Mach Loop in Wales,
+  St. Barths' beach runway, a Jumbo low over Maho Beach, London City, and Concorde to New York.
 
 The first star is for landing in one piece and stopping on the runway, the second and third are each mission's own (a
 soft touchdown, the first metres of the runway, the nose straight, the time). The best result of each is kept in the
@@ -517,6 +522,30 @@ how you are on the glide path. Checkpoints (Z, Backspace) work for practising, b
 The wind is rougher here than in free flying: it gusts, it shakes the aircraft and it blows on down to the ground. The
 rudder (Q E, or the buttons on a phone) turns the nose out of the crab in the flare; more than 18° sideways at touchdown
 folds the gear, and on the ground the wind goes on pushing the tail round.
+
+## Career
+
+The main menu's fourth mode (`?play=career`). You begin with a DC-3 and CHF 8'000 at an airport you pick.
+
+- **Flights**: six jobs at a time from where you are: cargo, guests, VIPs (a soft landing), patients (against the clock).
+  Fly the whole way, or only the landing for 45 % of the pay. Each is flown like a mission, with three stars: three pay
+  half as much again. A landing under 150 ft/min, a strong crosswind and a short runway pay 10 % more each, the first
+  landing at an airport a little extra. A crash costs a repair, never the aircraft. The missions pay here too, once for
+  each star, in borrowed aircraft.
+- **Aircraft**: flying earns research points as well. Points research an aircraft, money buys it: propellers, Airbus,
+  Boeing and four engines, each line from the small ones up.
+- **Special aircraft** can't be bought: the Ju 52 (presents to five snowy airports, every winter from 1 December to
+  6 January), the F-15C (the canyon mission in time), the Global 7500 (ten VIP jobs in a row without a hard landing), the
+  747 (five heavy cargo flights, once you own a wide-body) and Concorde (fly over five places where a real one stands).
+- **Explore**: 64 real places pay when you fly close to them: mountains, sights, volcanoes, Concordes on display, and
+  hidden ones you only get a hint for and have to look for from low down. A picture of one in photo mode (F9) pays half as
+  much again, a whole collection a big bonus. Every day a balloon waits near where you are. In a **Free flight** the line
+  at the top points to the next place (a beam of light stands over it); a ticket takes you to the other end of the world.
+
+It is kept in this browser (localStorage `flightgame.career`), apart from your airline.
+
+**⏩ Speed** (also `>` and `<`) makes a flight run 2, 4, 8 or 16 times as fast, in all three flying modes: up to 4 by hand,
+more with the autopilot (U). Near the ground and with a warning it goes back to normal by itself.
 
 ## Photo mode
 
@@ -545,6 +574,8 @@ on as it was. Code: `js/photo.js` (the mode) and `js/photo3d.js` (the renderer).
 
 ## Extending
 
+- **Career**: `fly/src/data/career.js`: what each aircraft costs and earns, the special flights, the places to find (name,
+  coordinates, how close, how low), the jobs and what they pay.
 - **Missions**: `fly/src/data/missions.js`, one entry each (its head says what every field does): the aircraft, the
   airport and runway, where it starts, the weather, gates, what breaks and when, the two extra stars.
 

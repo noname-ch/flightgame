@@ -111,6 +111,10 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 
 Recent milestones, newest first (see `git log` for the rest):
 
+- Career, the main menu's fourth mode (fly/src/career.js): jobs for money and research points, a research tree of 17
+  aircraft, five more to win (a Christmas event, a canyon run, VIPs, heavy cargo, museum Concordes), 64 real places and a
+  daily balloon to find. Twelve more missions, 27 now. A speed-up button (× 2 to × 16) in every flight. Next: a film for its
+  menu card, and the Rust app.
 - Real landing gear doors on the A320 family and the A350 (js/gearrig.js): cut out of the plane's skin, with hinges,
   hydraulic cylinders, folding stays, lock links and wheel bays, after Airbus' drawings and photos. Next: the A321, then
   the other types.

@@ -560,6 +560,7 @@
     document.getElementById('ph-over').appendChild(flash);
     setTimeout(() => flash.remove(), 500);
     FG.ui.toast(`Picture saved: ${w} × ${h}`);
+    window.dispatchEvent(new CustomEvent('fg-photo', { detail: { w, h } })); // (the career pays for some: fly/src/career.js)
     return { blob, w, h, name: a.download };
   }
   // The canvas inside the frame, with the credits the map data asks for.
