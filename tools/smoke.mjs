@@ -1695,10 +1695,17 @@ try {
     s.h = s.groundH + 2000; s.warn = []; P.setWarp(16); out.hand = s.warp;
     const a = { lat: s.lat, lon: s.lon }; P.step(0.05); out.fast = (G.distanceKm(a, s) * 1000) / s.V / 0.05;
     s.h = s.groundH + 150; P.step(0.02); out.low = s.warp;
+    // watched again (F10, fly/src/replay.js) over the same place: nothing is found or paid a second time
+    const found = c.finds.zugspitze; delete c.finds.zugspitze;
+    const was = JSON.stringify(c);
+    s.h = s.groundH + 2500; out.replay = FG.replay.watch({ t: 0 });
+    await nap(900); out.over = s.lat > 47.3 && P.replaying;
+    FG.replay.close(); out.same = JSON.stringify(c) === was; out.back = P.active && !P.replaying;
+    c.finds.zugspitze = found;
     P.stop();
     return out;
   });
-  if (!fr.found || !fr.line || fr.hand !== 4 || !(fr.fast > 3 && fr.fast < 5) || fr.low !== 1) errors.push(`career, a free flight: ${JSON.stringify(fr)}`);
+  if (!fr.found || !fr.line || fr.hand !== 4 || !(fr.fast > 3 && fr.fast < 5) || fr.low !== 1 || !fr.replay || !fr.over || !fr.same || !fr.back) errors.push(`career, a free flight: ${JSON.stringify(fr)}`);
   await cmd('Page.navigate', { url: `${ORIGIN}/?play=tycoon&go=1` });
   await waitFor(() => window.FG && FG.modes && FG.modes.current === 'tycoon' && FG.ui && document.getElementById('start-screen').hidden && document.getElementById('loading').hidden, 60000, 'the airline again (?play=tycoon&go=1)');
   const saved2 = await evaluate(() => JSON.stringify(Object.entries(localStorage).filter(([k]) => /save/i.test(k)).map(([k, v]) => [k, v.length])));

@@ -421,7 +421,8 @@
     if (!ready()) return;
     if (ac.state === 'suspended') ac.resume().catch(() => {});
     if (s.startAt !== startAt) { startAt = s.startAt; fam = familyOf(s.spec); preload(fam); prev = null; silence(); realSet(s.type, s.spec); stallT = ovsT = cfgT = mwT = creakT = bankT = 0; mwSeen = ''; }
-    const idle = s.paused || s.menu;
+    const idle = s.paused || s.menu || s.quiet; // (quiet: a replay running fast, or just moved to another moment)
+    if (s.quiet) prev = null;
     T(out.gain, idle ? 0 : 0.9 * (FG.sound.volume ?? 0.6), 0.1);
     if (idle) { silence(); return; }
     const F = FAM[fam], sp = s.spec, now = performance.now(), dt = 0.05;
@@ -495,7 +496,8 @@
     // fire: a burning wing, a burning wreck
     const pose = P.pose ? P.pose() : null;
     const fw = pose && pose.fire ? Math.max(...(pose.fire.wing || [0]), ...(pose.fire.eng || []).map((f) => f * 0.45), (pose.fire.apu || 0) * 0.3, pose.fire.slide || 0) : 0;
-    const burning = s.burnAt && now - s.burnAt < 240000 ? clamp(1 - (now - s.burnAt) / 240000, 0.3, 1) : 0;
+    const burnt = s.burnAt == null ? Infinity : (P.clock ? P.clock(now) : now) - s.burnAt; // (a replay: by its own clock)
+    const burning = burnt < 240000 ? clamp(1 - burnt / 240000, 0.3, 1) : 0;
     const fire = Math.max(fw, burning);
     T(L.fire.g.gain, (has('fire') ? 0.2 : 0.5) * fire, 0.3);
     if (R.fire) T(R.fire.g.gain, 1.3 * fire, 0.3);

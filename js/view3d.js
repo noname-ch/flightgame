@@ -1845,6 +1845,7 @@ function updateTrails(layer, globe, mpp, centerW, now) {
   if (trail.globe !== globe) { trail.parts = []; trail.next = 0; trail.src.clear(); trail.globe = globe; }
   const e = v.pilotE, pose = e && e.pose;
   // (real seconds since the last frame, up to one: a slow frame lets out the trail it left behind, aged as it should be)
+  if (trail.last != null && (now < trail.last - 1 || now > trail.last + 3000)) { trail.parts = []; trail.next = 0; trail.src.clear(); trail.last = null; } // (a replay moved to another moment)
   const dt = trail.last == null ? 0 : Math.min(1, Math.max(0, (now - trail.last) / 1000));
   trail.last = now;
   if (e && pose && e.obj.userData.liv && pilotOn()) {
@@ -2066,7 +2067,8 @@ function updateBlasts(layer, map, globe, mpp, centerW, now) {
     if (!st) { st = { parts: blastParts(b), age: 0, last: now }; blastState.set(b, st); }
     const dt = Math.min(0.1, Math.max(0, (now - st.last) / 1000));
     st.last = now;
-    if ((FG.ui && FG.ui.speed > 0) || b.real) st.age += dt; // (real: the hand-flown plane's, in real time)
+    if (b.clock != null) st.age = b.clock; // (a replay says how old it is: fly/src/replay.js)
+    else if ((FG.ui && FG.ui.speed > 0) || b.real) st.age += dt; // (real: the hand-flown plane's, in real time)
     const secs = b.secs || BLAST_SECS;
     const burning = st.age <= secs;
     if (burning) alive = true;
@@ -2173,9 +2175,10 @@ function updateDebris(layer, globe, now) {
   let k = 0, moving = false, origin = null;
   for (const b of list.slice().reverse()) {
     let st = debrisState.get(b);
-    if (!st) { st = { parts: debrisParts(b, liv), last: now }; debrisState.set(b, st); }
-    const dt = Math.min(0.05, Math.max(0, (now - st.last) / 1000));
-    st.last = now;
+    // (a replay says how long ago it was, b.clock: run on to there, from the start again when it went back)
+    if (!st || (b.clock != null && b.clock < st.t - 0.001)) { st = { parts: debrisParts(b, liv), last: now, t: 0 }; debrisState.set(b, st); }
+    const dt = b.clock != null ? Math.min(40, b.clock - st.t) : Math.min(0.05, Math.max(0, (now - st.last) / 1000));
+    st.last = now; st.t += dt;
     const unit = frameAt(b.lat, b.lon, b.altM * TERRAIN_EXAG, globe);
     const { east, north, up, pos } = tmp;
     basis.makeBasis(east, north, up);
@@ -2944,7 +2947,8 @@ const planeLayer = {
       if (!alive.has(id)) { this.world.remove(v.planes[id].obj); delete v.planes[id]; }
     }
     this.drawPilot(globe, now, livery);
-    const played = photoOn() ? animNow() : now; // (a photo: smoke, fire and debris hang where they are)
+    // (a photo: smoke, fire and debris hang where they are; a replay: they go by its clock)
+    const played = pilotOn() && FG.pilot.replaying ? FG.pilot.clock(now) : photoOn() ? animNow() : now;
     if (this.track && (cine || photoOn() || !(sel && v.planes[sel] && G.plane(sel) && G.plane(sel).status === 'flying'))) this.track.visible = false;
     if (updateBlasts(this, map, globe, mpp, centerW, played)) animating = true;
     if (updateDebris(this, globe, played)) animating = true;
@@ -2978,6 +2982,7 @@ const planeLayer = {
   // The plane the player flies by hand (Fly it yourself, flightgame-fly): real size, posed from its own physics, hidden from the cockpit.
   drawPilot(globe, now, livery) {
     let e = v.pilotE;
+    if (FG.pilot && FG.pilot.clock) now = FG.pilot.clock(now); // (a replay: propellers, wings and wheels move by its clock)
     if (!pilotOn()) {
       if (e) { this.world.remove(e.obj); v.pilotE = null; }
       return;
@@ -3052,6 +3057,8 @@ function pilotPieces(layer, e, pose, globe, now, liv) {
       const kind = { wing: 1, elev: 2, rud: 3, body: 4 }[q.part.kind] || 3;
       pc = { obj: planeModel(e.type, liv), keep: new THREE.Vector4(kind, q.part.side || 0, q.part.cut || 0, q.part.out || 0),
         at: { lat: pose.lat, lon: pose.lon, alt: e.altM, heading: e.att.heading, pitch: e.att.pitch, bank: e.att.bank, lift: e.obj.userData.lift || 0 }, mid: null };
+      // (a replay may come in long after it broke off: it says where the plane was then)
+      if (q.at) { Object.assign(pc.at, q.at, { alt: pilotAlt(q.at, e) }); if (q.down) pc.sink = 1; }
       pc.obj.matrixAutoUpdate = false;
       pc.obj.visible = false;
       e.pieces.set(q.id, pc);
@@ -3504,6 +3511,8 @@ function wingTick(map, p, e, pose) {
 const altOf = (map, p, pose, e) => (p ? drawnAlt(map, p, pose, e.obj.userData.len, 1, e.obj.userData.lift) : pilotAlt(pose, e));
 // The hand-flown plane `km` on along its heading and flight path (for the fly-by camera).
 function pilotAhead(pose, km) {
+  const known = FG.pilot.ahead && FG.pilot.ahead(km); // (a replay: where it will really be)
+  if (known) return { ...pose, ...known };
   const [lat, lon] = offsetLL(pose.lat, pose.lon, Math.sin(pose.heading * DEG) * km * 1000, Math.cos(pose.heading * DEG) * km * 1000);
   const up = Math.tan(((pose.pilot && pose.pilot.gamma) || 0) * DEG) * km * 1000;
   return { ...pose, lat, lon, altMSL: pose.altMSL + up, altM: Math.max(0, pose.altM + up) };
@@ -3524,8 +3533,30 @@ function pilotTick() {
   if (v.cam === 'cockpit') cockpitTick(map, e, pose);
   else if (v.cam === 'wing') wingTick(map, null, e, pose);
   else if (v.cam === 'flyby') flybyTick(map, null, e, pose);
+  else if (v.cam === 'spot') spotTick(map, e, pose);
   else chaseTick(map, null, e, pose);
 }
+// Spotter camera (replays): someone standing beside the runway with a long lens (FG.pilot.spot(): { lat, lon, up: m above
+// the ground }), turning with the plane and zooming so that it stays about as big. Away from any runway: the fly-by.
+function spotTick(map, e, pose) {
+  const c = FG.pilot.spot && FG.pilot.spot();
+  const lens = (deg) => { if (map.setVerticalFieldOfView && Math.abs(map.getVerticalFieldOfView() - deg) > 0.01) map.setVerticalFieldOfView(deg); };
+  if (!c) { if (v.fov0 != null) lens(v.fov0); flybyTick(map, null, e, pose); return; }
+  const alt = pilotAlt(pose, e), h = map.queryTerrainElevation([c.lon, c.lat]);
+  const eye = (h != null && isFinite(h) ? h : pose.altMSL - pose.altM) + c.up;
+  const dist = Math.max(10, Math.hypot(G.distanceKm(pose, c) * 1000, alt - eye));
+  const cv = map.getCanvas(), aspect = Math.max(0.6, (cv.clientWidth || 1) / (cv.clientHeight || 1));
+  lens(Math.max(2.5, Math.min(52, 2 * Math.atan(e.obj.userData.len / (0.9 * dist * aspect)) / DEG)));
+  const o = map.calculateCameraOptionsFromTo(new maplibregl.LngLat(c.lon, c.lat), eye, new maplibregl.LngLat(pose.lon, pose.lat), alt);
+  map.jumpTo({ ...o, roll: 0 });
+}
+// A replay moved to another moment: nothing of the drawn plane eases, bounces or smokes on from where it was.
+v.pilotJump = () => {
+  const e = v.pilotE;
+  if (!e) return;
+  Object.assign(e, { att: null, flex: null, flexV: 0, ctl: null, oleo: null, rev: null, lastFrame: null });
+  if (e.smoke) e.smoke.visible = false;
+};
 // Cockpit camera: the captain's eyes (about 4.6 m behind the nose, 7.6 m above the wheels on an A350), looking
 // FG.pilot.LOOK_DOWN° under the nose; it pitches and rolls with the plane. The plane itself is not drawn.
 const EYE = { back: 4.6, up: 7.6 };
@@ -3607,7 +3638,9 @@ function pilotCam(mode) {
   if (!v.on) setOn(true);
   if (mode === 'wing2') { v.wingSide = -v.wingSide; mode = 'wing'; }
   if (v.follow && v.cam === mode) { if (mode === 'flyby') v.flyby = null; } else setFollow(true, mode);
-  wideFov(mode === 'cockpit');
+  if (v.fov0 != null && mode !== 'cockpit') wideFov(false);
+  if (mode === 'spot') { if (map && map.getVerticalFieldOfView) v.fov0 = map.getVerticalFieldOfView(); } // (it zooms: spotTick)
+  else wideFov(mode === 'cockpit');
   if (mode === 'cockpit') { v.look.yaw = 0; v.look.pitch = 0; }
   if (v.map) v.map.triggerRepaint();
 }

@@ -54,6 +54,14 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   for a small quick one). A new mission needs a shot there. They were drawn without map tiles, so they look up at the sky
   or fly over clouds; with a graphics card and the internet they may show the ground too. `tycoon` comes from
   `tools/pictures.html` (the real 2D map). `FG.modes.pic(name)` gives a picture's address.
+- Replays (`fly/src/replay.js` `FG.replay`, the list `fly/src/flights.js`): `pilot.js step` calls `rec` after each frame flown. Curves
+  (`OWN`, `MORE`: numbers of the flight's state) go into typed arrays, everything that changes now and then into a tree (`slowly`:
+  `NOW`, damage, warnings, `FG.systems.S`, `FG.fmgc.F`) of which only the changes are kept. Playing, `s.rp` is set and `place(t)` fills
+  the state in instead of the physics, so whatever draws or sounds from `s`, `FG.systems.S` or `FG.fmgc.F` works by itself. Something
+  new that is drawn or heard from another place needs a line in `OWN`, `MORE` or `NOW`; a new thing worth a mark on the timeline a line in
+  `edges` or a call of `FG.replay.event`. Code that acts while flying (keys, timers) must stay still when `FG.pilot.replaying`.
+  Looks that run by the clock take `FG.pilot.clock(now)` (view3d.js does), so they stop, slow down and go back with it.
+  `G.replayTime` is the game time of the sun and weather then. Raise `FORMAT` when old recordings can't be played any more.
 - One look, two apps: the Rust app's menu (its `src/home.rs`, `src/style.rs`) is this one again and builds in
   `css/style.css` and `css/themes.css` (the colour variables), `fonts/`, `img/` and `fly/src/data/missions.js`. Keep the
   variables' names and formats (`#hex`, `rgba()`), and change a menu page in both. Selected things take `--accent`, stars

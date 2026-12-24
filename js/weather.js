@@ -29,6 +29,7 @@
   function puffs(box, t, max, towers, keep) {
     const out = [];
     if (!G.state) return out;
+    if (G.replayTime != null) t = G.replayTime;
     const n = Math.min(85, box.n);
     const s = Math.max(-85, box.s);
     const span = Math.min(360, box.e - box.w);

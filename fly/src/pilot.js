@@ -13,6 +13,10 @@
 // the stick and the roll input, picks the autothrust mode (s.athrMode) and the managed speed; it draws the FMA and
 // the ND next to the PFD. The missions (src/missions.js) start flights with opts.air: rougher air and a real
 // crosswind down to the wheels (airNow, touchdown).
+//
+// Every flight is recorded as it is flown (src/replay.js, FG.replay). Watching one again, the recording takes the
+// flight's state over (s.rp): it fills `s` in from what was recorded instead of the physics, so the plane, the
+// cameras, the instruments, the cockpit and the sounds are the same as they were (replayEnter, replayLeave).
 (function () {
   'use strict';
   const G = FG.game;
@@ -350,10 +354,12 @@
   // the autothrust works with the levers in CL (or between idle and CL: then that is the most it gives), in the air
   const athrOn = () => s.athr && !s.onGround && !s.afloor && s.lever > 0.01 && s.lever < 0.87;
   function say(text, level = 'info', ms = 3500) {
+    if (FG.replay) FG.replay.said(text, level, ms);
     s.msgs = s.msgs.filter((m) => m.text !== text);
     s.msgs.push({ text, level, until: performance.now() + ms });
   }
   function speak(text) {
+    if (FG.replay) FG.replay.spoke(text);
     if (FG.cocksnd && FG.cocksnd.say(text)) return; // (in this aircraft's own recorded voice, or a sound: src/cocksnd.js)
     if (!FG.sound || !FG.sound.on || !window.speechSynthesis) return;
     try {
@@ -439,19 +445,13 @@
   const heightsAt = (pts) => (FG.flat ? FG.flat.heightsAt(pts, 12) : Promise.resolve(pts.map(() => null)));
 
   // ---------- start ----------
-  // opts: { type, mode: 'runway' | 'final' | 'takeover', end (a runwayEnds() entry), plane (takeover) }
-  function start(opts) {
-    const v = FG.view3d;
-    if (!v) { toast('The 3D view is not available here.'); return; }
-    const type = TYPES[opts.type] ? opts.type : 'A320';
+  // What every flight starts from (start; and a replay, before the recording fills it in).
+  function blank(type, opts) {
     const sp = TYPES[type];
-    useType(sp);
-    if (opts !== s.startOpts) s.ck = null; // (a checkpoint belongs to its flight: kept when it starts again)
-    const n1At = (v) => Array(sp.engines).fill(v);
-    Object.assign(s, {
+    return {
       active: true, loading: true, startOpts: opts, type, spec: sp, startAt: performance.now(), warn: [], m3: null, m2T: 0, closure: 0, gpA: null,
       lat: 0, lon: 0, h: 0, groundH: 0, V: 0, gamma: 0, psi: 0, theta: 0, phi: 0, alpha: 0,
-      load: 0, onGround: true, landed: false, n1: n1At(IDLE_N1), lever: 0, rev: 0, gearDown: true, gear: 1,
+      load: 0, onGround: true, landed: false, n1: Array(sp.engines).fill(IDLE_N1), lever: 0, rev: 0, gearDown: true, gear: 1,
       conf: sp.toConf, flapPos: sp.toConf, sb: 0, gs: 0, armed: sp.groundSpoilers, brake: 0, parking: false, afloor: false,
       stick: 0, roll: 0, rud: 0, crashed: null, touch: null, tail: false, paused: false, calls: {}, near: null,
       hideId: opts.plane ? opts.plane.id : null, mass: sp.toMass, prevAgl: null, ghReal: null, ghAt: 0,
@@ -459,7 +459,19 @@
       dmg: noDamage(), pieces: [], tumble: null, wreck: null, gone: false, flut: 0, overT: 0, dmgRoll: 0, ailAuth: 1,
       belly: false, burnAt: null, fire: null, scrape: 0, dive: false, rough: 0,
       air: opts.air || null, airT: 0, warp: 1, beta: 0, slip: 0, hwPrev: null, gustKt: 0, bump: [0, 0], cks: 0,
-    });
+    };
+  }
+  // opts: { type, mode: 'runway' | 'final' | 'takeover', end (a runwayEnds() entry), plane (takeover) }
+  function start(opts) {
+    const v = FG.view3d;
+    if (!v) { toast('The 3D view is not available here.'); return; }
+    if (FG.replay) FG.replay.end(); // (the flight before this one is kept)
+    const type = TYPES[opts.type] ? opts.type : 'A320';
+    const sp = TYPES[type];
+    useType(sp);
+    if (opts !== s.startOpts) s.ck = null; // (a checkpoint belongs to its flight: kept when it starts again)
+    const n1At = (v) => Array(sp.engines).fill(v);
+    Object.assign(s, blank(type, opts));
     s.msgs = [];
     if (G.blasts) for (let i = G.blasts.length - 1; i >= 0; i--) if (G.blasts[i].id === 'fly') G.blasts.splice(i, 1); // (the last crash's fires)
     if (G.debris) G.debris = G.debris.filter((b) => b.id !== 'fly');
@@ -531,6 +543,7 @@
       : s.mode === 'final' ? `${s.finalNm} NM final for runway ${e.code} ${e.name}, ${sp.name}. ${sp.gear === 'fixed' ? '' : 'Gear (G), '}${CONF.length > 1 ? 'flaps (F), ' : ''}about ${sp.finalKt} kt, follow the ILS.` : 'You have control.', 'info', 7000);
     if (s.mode === 'air') speak('You have control');
     if (FG.fmgc) FG.fmgc.begin(opts);
+    if (FG.replay) FG.replay.begin(opts);
   }
   // Mountains on the approach (Innsbruck's runway 08: ten miles out on its centre line the ground is 2,000 m up):
   // the start used to be inside them. The 3° path must clear the ground by 150 m all the way in: else the final starts
@@ -562,6 +575,7 @@
   }
   function stop() {
     if (!s.active) return;
+    if (FG.replay) { FG.replay.drop(); FG.replay.end(); if (!s.active) return; } // (out of a replay first; the flight is kept)
     showMenu(false);
     s.active = false;
     bindKeys(false);
@@ -573,6 +587,44 @@
   }
   function restart() { showMenu(false); if (s.startOpts) start(s.startOpts); }
 
+  // ---------- replays (src/replay.js) ----------
+  // The recording `rp` takes the state over, for an aircraft of `type`. Gives back what replayLeave() needs to put the
+  // flight under way back as it was (null: there was none). The replay only puts new objects into `s`, so a flat copy of it
+  // holds the flight.
+  function replayEnter(rp, type, opts) {
+    let was = null;
+    if (s.active) {
+      showMenu(false);
+      was = { state: { ...s }, fm: FG.fmgc ? FG.fmgc.snapshot() : null, plan: FG.fmgc ? FG.fmgc.F.plan : null, sys: FG.systems ? FG.systems.snapshot() : null };
+      bindKeys(false);
+    }
+    useType(TYPES[type]);
+    Object.assign(s, blank(type, opts), { rp, loading: false, msgs: [], help: false, ck: null });
+    s.keys.clear();
+    showHud(true);
+    return was;
+  }
+  function replayLeave(was) {
+    s.rp = null;
+    if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) { /* */ }
+    if (!was) { // (from the list of flights: nothing was being flown)
+      s.active = false; s.quiet = false; s.msgs = []; s.pieces = [];
+      showHud(false);
+      if (FG.view3d) FG.view3d.pilotCam(null);
+      if (FG.fmgc) FG.fmgc.end();
+      return;
+    }
+    for (const k of Object.keys(s)) if (!(k in was.state)) delete s[k];
+    Object.assign(s, was.state);
+    s.rp = null; s.last = null; s.near = null;
+    useType(s.spec);
+    if (FG.fmgc && was.fm) { FG.fmgc.F.plan = was.plan; FG.fmgc.restore(was.fm); }
+    if (FG.systems && was.sys) FG.systems.restore(was.sys);
+    bindKeys(true);
+    showHud(true);
+    FG.view3d.pilotCam(s.cam);
+  }
+
   // ---------- checkpoints ----------
   // Z keeps the flight as it is now; Backspace puts it back there (paused, P to go on), as often as it takes.
   const CK = ['trimNudge', 'brakeT', 'lat', 'lon', 'h', 'groundH', 'V', 'gamma', 'psi', 'theta', 'phi', 'alpha', 'onGround', 'landed', 'n1', 'lever',
@@ -582,12 +634,13 @@
     if (s.loading || s.crashed) { say('No checkpoint while crashed', 'amber', 2000); return; }
     const st = {};
     for (const k of CK) st[k] = s[k];
-    s.ck = { fm: FG.fmgc ? FG.fmgc.snapshot() : null, sys: FG.systems ? FG.systems.snapshot() : null, state: structuredClone(st), at: performance.now(), where: s.onGround ? 'on the ground' : `${Math.round(s.h / FT / 10) * 10} ft, ${Math.round(ias())} kt` };
+    s.ck = { rt: FG.replay ? FG.replay.now : 0, fm: FG.fmgc ? FG.fmgc.snapshot() : null, sys: FG.systems ? FG.systems.snapshot() : null, state: structuredClone(st), at: performance.now(), where: s.onGround ? 'on the ground' : `${Math.round(s.h / FT / 10) * 10} ft, ${Math.round(ias())} kt` };
     say(`⚑ Checkpoint saved (${s.ck.where}) · Backspace: back here`, 'info', 3000);
   }
   function toCheckpoint() {
     showMenu(false);
     if (!s.ck) { restart(); say('No checkpoint yet (Z saves one): started again', 'amber', 3000); return; }
+    if (FG.replay) FG.replay.back(s.ck.rt); // (this try is kept on its own; the recording goes on from the checkpoint)
     Object.assign(s, structuredClone(s.ck.state));
     if (FG.fmgc && s.ck.fm) FG.fmgc.restore(s.ck.fm);
     if (FG.systems && s.ck.sys) FG.systems.restore(s.ck.sys);
@@ -723,6 +776,7 @@
   const clearKeys = () => s.keys.clear();
   // Photo mode (F9, the game's js/photo.js): the flight waits, paused or not as it was afterwards.
   function hold(on) {
+    if (s.rp) { s.rp.hold(on); return; }
     if (on) { if (s.menu) showMenu(false); s.keys.clear(); s.heldPaused = s.paused; s.paused = true; }
     else if (s.heldPaused != null) { s.paused = s.heldPaused; s.heldPaused = null; s.keys.clear(); }
   }
@@ -1925,6 +1979,7 @@
   // ---------- each frame (view3d calls it from its render loop) ----------
   function step(dtAll) {
     if (!s.active) return;
+    if (s.rp) { s.rp.step(); if (s.rp) draw(s.warn); return; } // (a replay: src/replay.js)
     const now = performance.now();
     if (s.warp > 1) {
       const [max, why] = maxWarp();
@@ -1985,8 +2040,11 @@
     }
     if (FG.systems) for (let left = going ? dtW : dtAll; left > 0; left -= 0.25) FG.systems.step(Math.min(left, 0.25));
     s.warn = s.crashed ? [] : warnings(); // (src/cocksnd.js sounds them)
+    if (FG.replay && !s.paused && !s.menu) FG.replay.rec(dtW); // (sped up, a frame is worth more)
     draw(s.warn);
   }
+  // The clock the looks run by: a replay's own (it stands still, slows down and runs back with it).
+  const tnow = () => (s.rp ? s.rp.clock() : performance.now());
 
   // How hard each engine and the APU burn (0 … 1): grows in a few seconds, less once the fuel is cut (src/systems.js).
   function sysFire() {
@@ -2022,7 +2080,7 @@
     const phase = s.onGround ? (s.V < 30 * KT ? 'taxi-out' : s.landed ? 'landing' : 'takeoff')
       : a < 900 && vs < -1 ? 'approach' : vs > 2 ? 'climb' : vs < -2 ? 'descent' : 'cruise';
     const kmh = s.V * 3.6;
-    const tb = performance.now() / 1000, bf = s.paused || s.menu || s.crashed ? 0 : s.buffet;
+    const tb = tnow() / 1000, bf = (s.paused && !s.rp) || s.menu || s.crashed ? 0 : s.buffet;
     const shakeP = bf * (0.5 * Math.sin(tb * 37) + 0.3 * Math.sin(tb * 23 + 1.3));
     const shakeR = bf * (0.6 * Math.sin(tb * 29 + 0.7) + 0.4 * Math.sin(tb * 17 + 2.1));
     const tu = s.tumble, wr = s.wreck;
@@ -2032,14 +2090,15 @@
       bank: tu ? tu.bank : wr ? wr.bank : s.phi + s.sway.r + shakeR, pitch: tu ? tu.pitch : wr ? wr.pitch : s.theta + s.sway.p + shakeP, flying: true,
       // what broke off (js/view3d.js drawPilot, js/livery.js PARTS) and the parts falling away or lying about
       dmg: { cut: s.dmg.cut, elev: s.dmg.elevOff, rud: s.dmg.rud ? 1 : 0, body: s.dmg.body },
-      pieces: s.pieces.map((q) => ({ id: q.id, part: q.part.kind === 'body' ? { ...q.part, out: q.part.flags || 0 } : q.part, d: q.d, rot: q.rot, age: q.age,
+      pieces: s.pieces.map((q) => ({ id: q.id, at: q.at, // (at: where the plane was when it broke off, in a replay)
+        part: q.part.kind === 'body' ? { ...q.part, out: q.part.flags || 0 } : q.part, d: q.d, rot: q.rot, age: q.age,
         down: q.d[2] <= q.g0 - q.h0 + 0.05, burn: q.burn, fire: q.fire > 0 ? clamp(q.fire / 8, 0.25, 1) : 0 })),
       // burning fuel (js/view3d.js fire trails): out of each torn or worn-through wing, and from under the wreck sliding along
       // ... and an engine's fire (eng: one per engine; apu: out of the tail), smaller once its fuel is cut
       fire: s.gone ? null : { eng: sysFire().eng, apu: sysFire().apu, wing: s.dmg.leak.map((l) => (l > 0 ? clamp(l / 10, 0.3, 1) : 0)), cut: s.dmg.cut, slide: s.wreck && s.wreck.v > 1 ? s.wreck.fire : 0 },
       gone: s.gone, // (destroyed on impact: nothing left to draw)
       belly: !!(s.crashed && s.belly), // (the gear folded: on its belly)
-      burn: s.burnAt ? clamp((performance.now() - s.burnAt) / 90000, 0.05, 0.8) : 0, // (charred by the fire round it)
+      burn: s.burnAt != null ? clamp((tnow() - s.burnAt) / 90000, 0.05, 0.8) : 0, // (charred by the fire round it)
       st: { phase, speedKmh: kmh, altFt: s.h / FT, fieldFt: s.groundH / FT, ground: s.onGround, windKt: s.wind ? s.wind.kt : 0, windFrom: s.wind ? s.wind.from : 0, gusty: !!(s.wind && s.wind.gusty), airFrac: 0 },
       pilot: { gear: s.gear, flap: confAt(s.flapPos).flap, ail: s.roll, elev: s.onGround ? s.stick : s.stick * 0.7, rud: s.onGround ? s.rud : s.rud, rev: s.rev, n1: s.n1.reduce((x, y) => x + y, 0) / s.n1.length, gamma: s.gamma / DEG, vs,
         nz: (s.load || 0) + bf * 0.25 * Math.sin(tb * 13), stall: s.stallAmt || 0,
@@ -2056,7 +2115,7 @@
       hud = document.createElement('div');
       hud.id = 'pilot-hud';
       hud.innerHTML = `<canvas></canvas>
-        <div class="pl-bar"><button data-pl="ck-save" title="Save a checkpoint here (Z)">⚑ Checkpoint</button><button data-pl="ck-back" title="Back to the checkpoint (Backspace)">⟲ Retry</button><button data-pl="limiter" title="Protections and limits on / off (L)">🛡 Limiter on</button><button data-pl="warp" title="Speed the flight up (> faster, < slower)">⏩ Speed × 1</button><button data-pl="cam" title="Camera (C)">🎥 Camera</button><button data-pl="photo" title="Photo mode (F9)">📷 Photo</button><button data-pl="help" title="Keys (H)">⌨ Keys</button><button data-pl="exit" title="Menu (Esc)">☰ Menu</button></div>`;
+        <div class="pl-bar"><button data-pl="ck-save" title="Save a checkpoint here (Z)">⚑ Checkpoint</button><button data-pl="ck-back" title="Back to the checkpoint (Backspace)">⟲ Retry</button><button data-pl="limiter" title="Protections and limits on / off (L)">🛡 Limiter on</button><button data-pl="warp" title="Speed the flight up (> faster, < slower)">⏩ Speed × 1</button><button data-pl="cam" title="Camera (C)">🎥 Camera</button><button data-pl="photo" title="Photo mode (F9)">📷 Photo</button><button data-pl="replay" title="Watch this flight again (F10)">🎬 Replay</button><button data-pl="help" title="Keys (H)">⌨ Keys</button><button data-pl="exit" title="Menu (Esc)">☰ Menu</button></div>`;
       document.body.appendChild(hud);
       cv = hud.querySelector('canvas');
       ctx = cv.getContext('2d');
@@ -2066,6 +2125,7 @@
         if (b.dataset.pl === 'exit') showMenu(!s.menu);
         if (b.dataset.pl === 'help') s.help = !s.help;
         if (b.dataset.pl === 'photo') photo();
+        if (b.dataset.pl === 'replay' && FG.replay) FG.replay.watch();
         if (b.dataset.pl === 'limiter') toggleLimiter();
         if (b.dataset.pl === 'warp') setWarp('next');
         if (b.dataset.pl === 'ck-save') saveCheckpoint();
@@ -2134,11 +2194,13 @@
   function draw(warn) {
     if (!hud || hud.hidden) return;
     const dpr = window.devicePixelRatio || 1;
-    const W = window.innerWidth, H = window.innerHeight;
+    const W = window.innerWidth;
+    let H = window.innerHeight;
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     if (s.loading) { banner(W / 2, H / 2, 'Loading the ground…', '#fff', 22); return; }
+    if (s.rp) H -= s.rp.inset(); // (the replay's timeline is under them)
     const fm = !!(FG.fmgc && FG.fmgc.on);
     const k = Math.min(1, W / (fm ? 1010 : 900), H / (fm ? 680 : 620));
     // (in a 3D flight deck the head-up display only while looking ahead, and the screens are in the panel: the big
@@ -2160,6 +2222,7 @@
       headUp(W, H);
       ctx.restore();
     }
+    if (s.rp && !s.rp.inst) return; // (a replay: only the picture, until the instruments are asked for)
     const tl = FG.touch && FG.touch.on ? FG.touch.layout() : null;
     if (tl && (!deck || s.inst)) {
       // on a phone (src/touch.js): the PFD (and the FMA) bottom left between the thrust lever and the stick, the ND
@@ -2182,7 +2245,7 @@
         ctx.restore();
         x += (w + gap) * kt;
       }
-    } else if (!deck || s.inst) {
+    } else if (!deck || s.inst || s.rp) {
       // PFD bottom left, engines and config bottom right; with the FMGC the FMA above the PFD and the ND beside it
       ctx.save(); ctx.translate(12, H - 12 - 270 * k); ctx.scale(k, k); pfd(); ctx.restore();
       if (fm) {
@@ -2192,7 +2255,7 @@
       ctx.save(); ctx.translate(W - 12 - 250 * k, H - 12 - 270 * k); ctx.scale(k, k); ecam(); ctx.restore();
     }
     // warnings, messages
-    const now = performance.now();
+    const now = tnow();
     s.msgs = s.msgs.filter((m) => m.until > now);
     let y = tl ? tl.top + 22 : fm ? 150 : 70;
     const flash = Math.floor(now / 400) % 2 === 0;
@@ -2205,14 +2268,14 @@
       const t = s.touch;
       const col = t.rating === 'butter' || t.rating === 'smooth' ? '#30d158' : t.rating === 'firm' ? '#ffd60a' : '#ff453a';
       banner(W / 2, H * 0.32, `Touchdown ${t.fpm} ft/min · ${t.kt} kt · ${t.rating}${t.on ? '' : ' · not on a runway!'}`, col, 22);
-      if (s.ck) banner(W / 2, H * 0.32 + 30, tl ? '⟲ try it again from the checkpoint' : 'Backspace: try it again from the checkpoint', '#e8f0ff', 14);
+      if (s.ck && !s.rp) banner(W / 2, H * 0.32 + 30, tl ? '⟲ try it again from the checkpoint' : 'Backspace: try it again from the checkpoint', '#e8f0ff', 14);
     }
     if (s.crashed) {
       banner(W / 2, H * 0.4, `💥 CRASH — ${s.crashed}`, '#ff3b30', 28);
-      banner(W / 2, H * 0.4 + 44, tl ? (s.ck ? '⟲ back to the checkpoint · ☰ menu: start again' : '☰ menu: start again')
-        : s.ck ? 'Backspace: back to the checkpoint · Enter: start again · Esc: menu' : 'Enter: try again · Esc: menu', '#fff', 16);
+      if (!s.rp) banner(W / 2, H * 0.4 + 44, tl ? (s.ck ? '⟲ back to the checkpoint · ☰ menu: start again' : '☰ menu: start again')
+        : s.ck ? 'Backspace: back to the checkpoint · Enter: start again · F10: watch it again · Esc: menu' : 'Enter: try again · F10: watch it again · Esc: menu', '#fff', 16);
     }
-    if (s.paused) banner(W / 2, H * 0.45, tl ? 'PAUSED · ▶ to go' : 'PAUSED (P)', '#fff', 26);
+    if (s.paused && !s.rp) banner(W / 2, H * 0.45, tl ? 'PAUSED · ▶ to go' : 'PAUSED (P)', '#fff', 26);
     if (s.help) helpBox(W, H);
   }
   function banner(x, y, text, color, size) {
@@ -2662,6 +2725,7 @@
         <button data-pm="ck-save"${s.crashed ? ' disabled' : ''}>⚑ Save a checkpoint here <kbd>Z</kbd></button>
         <button data-pm="restart">↺ Start this flight again <kbd>R</kbd></button>
         <button data-pm="photo">📷 Photo mode <kbd>F9</kbd></button>
+        <button data-pm="replay"${FG.replay && FG.replay.now > 2 ? '' : ' disabled'}>🎬 Watch this flight again <kbd>F10</kbd></button>
         <button data-pm="leave">✕ Leave the cockpit <kbd>Q</kbd></button>
         ${FG.touch ? `<button data-pm="touch">📱 Touch controls: ${FG.touch.on ? 'on' : 'off'}</button>` : ''}
       </div>
@@ -2675,6 +2739,7 @@
       else if (b && b.dataset.pm === 'restart') restart();
       else if (b && b.dataset.pm === 'leave') stop();
       else if (b && b.dataset.pm === 'photo') { showMenu(false); photo(); }
+      else if (b && b.dataset.pm === 'replay') FG.replay.watch();
       else if (b && b.dataset.pm === 'ck-back') toCheckpoint();
       else if (b && b.dataset.pm === 'ck-save') { saveCheckpoint(); showMenu(false); }
       else if (b && b.dataset.pm === 'touch') { FG.touch.set(!FG.touch.on); b.textContent = `📱 Touch controls: ${FG.touch.on ? 'on' : 'off'}`; }
@@ -2871,6 +2936,8 @@
     get cam() { return s.cam; },
     get hideId() { return s.hideId; },
     get ready() { return s.active && !s.loading; },
+    // a replay (src/replay.js): the clock the looks run by, where the plane will be, where someone stands watching it
+    get replaying() { return !!s.rp; }, clock: (now) => (s.rp ? s.rp.clock() : now), ahead: (km) => (s.rp ? s.rp.ahead(km) : null), spot: () => (s.rp ? s.rp.spot() : null), replayEnter, replayLeave,
     get LOOK_DOWN() { return lookDownOf(); },
     get warp() { return s.warp; }, setWarp, maxWarp: () => maxWarp()[0], // (the ⏩ button)
     panel,

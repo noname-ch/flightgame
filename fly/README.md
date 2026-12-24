@@ -161,6 +161,32 @@ brakes. Warnings: CONFIG at take-off, OVERSPEED, FLAP/GEAR SPEED, SINK RATE, PUL
 STRIKE, OFF THE RUNWAY; with sound on, the radio height callouts and RETARD. Touchdowns are rated by their sink
 rate; over 1,100 ft/min, gear up, a wing down or nose first is a crash (Enter tries again).
 
+## Replays
+
+Every flight is recorded while you fly it. **F10** (or 🎬 Replay, or the Esc menu) plays it again, from the start, or after a
+crash from its last seconds; F10 or Esc brings you back to the flight, which waited. **My flights** (main menu, the start
+screens) has the last 12 flights and those you saved.
+
+The timeline along the bottom shows the height flown over the ground, and marks for what happened: lift-off, touchdowns with
+their sink rate, gear, autopilot, warnings, parts breaking off, crashes, a mission's gates and stars, and small ones for flaps,
+speed brakes and the like. Drag along it to any moment, or click a mark to see it from three seconds before.
+
+| | |
+|---|---|
+| Space | play, pause |
+| ← → (with Shift) | 5 (10) seconds back or on; `,` `.` picture by picture; Home, End |
+| ↑ ↓ | faster, slower: ¼×, ½×, 1× to 16× |
+| [ ] | the event before, the next one |
+| V O N B T A | cameras: chase (drag to turn round the plane, scroll to zoom), cockpit, wing (again: the other one), fly-by, from beside the runway with a long lens, auto (cuts between them by what happens); C the next one |
+| I | the instruments as they were |
+| F9 | photo mode at this moment |
+| S | save it, so that it stays |
+| H | hides the timeline and everything else, for filming |
+
+The plane, its instruments, the 3D cockpit, the lights, the sounds and callouts (from ½× to 2×), the parts falling, the fires, the
+sun and the weather are as they were. Other planes in the sky are not recorded. Going back to a checkpoint keeps the try before
+it as a flight of its own, if it had touched down or crashed.
+
 ## The cockpit
 
 **FCU** (top, as on the A320 glareshield, left to right):
@@ -546,6 +572,8 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 | `src/fmgc.js` | Autopilot, flight directors, autothrust modes, flight plan, autoland, autobrake; draws the FMA, FD bars and ND. |
 | `src/fcu.js` | The glareshield panel. |
 | `src/mcdu.js` | The MCDU. |
+| `src/replay.js` | Replays (`FG.replay`): records every flight, keeps it (IndexedDB), plays it again with its timeline. |
+| `src/flights.js` | My flights (`FG.flights`): the list of recorded flights. |
 | `src/missions.js` | The missions (`FG.missions`): the list, the scene, the goals, the stars. `src/data/missions.js` says what each is. |
 | `src/mission3d.js` | Their gates, the beam over the runway, the forests, haze and fog. |
 | `src/career.js` | The career (`FG.career`): money, the research tree, jobs, places to find, its screen. `src/data/career.js` has the numbers and the places. |

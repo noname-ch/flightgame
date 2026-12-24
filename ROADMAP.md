@@ -111,6 +111,8 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 
 Recent milestones, newest first (see `git log` for the rest):
 
+- Replays (F10 while flying, *My flights* in the menu): every flight and mission is recorded and can be watched again from
+  any camera, paused, in slow motion or up to 16×, with a timeline of what happened; the last 12 stay, saved ones for good.
 - Career, the main menu's fourth mode (fly/src/career.js): jobs for money and research points, a research tree of 17
   aircraft, five more to win (a Christmas event, a canyon run, VIPs, heavy cargo, museum Concordes), 64 real places and a
   daily balloon to find. Twelve more missions, 27 now. A speed-up button (× 2 to × 16) in every flight. Next: a film for its

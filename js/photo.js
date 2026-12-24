@@ -123,7 +123,7 @@
     ph.nearKey = key;
     return (ph.near = best);
   }
-  const gameTime = () => (FG.ui.time != null ? FG.ui.time : G.state.time);
+  const gameTime = () => (G.replayTime != null ? G.replayTime : FG.ui.time != null ? FG.ui.time : G.state.time);
   const localNow = () => { const t = gameTime(); return ((G.localTime(nearest().code, t) % DAY) + DAY) % DAY; };
   const doyNow = () => G.dayOfYear(gameTime()); // (0 = 1 January)
   function sunTime() {

@@ -2677,8 +2677,8 @@
       return;
     }
     if (what === 'play') { // (the flying modes are this page again with ?play=)
-      showLoading(id === 'missions' ? 'Getting the missions ready…' : id === 'career' ? 'Getting your career ready…' : 'Getting your aircraft ready…');
-      FG.modes.go(id);
+      showLoading(id === 'flights' ? 'Getting your flights…' : id === 'missions' ? 'Getting the missions ready…' : id === 'career' ? 'Getting your career ready…' : 'Getting your aircraft ready…');
+      if (id === 'flights') FG.modes.go('fly', { flights: 1 }); else FG.modes.go(id);
       return;
     }
     if (what === 'start') { enterGame('Founding your airline…', startNewGame); return; }

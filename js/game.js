@@ -412,6 +412,7 @@
   // (the photo mode, js/photo.js, sets the sun to another time while the game stands still: G.sunTime)
   function sunPoint(t) {
     if (Game.sunTime != null) t = Game.sunTime;
+    else if (Game.replayTime != null) t = Game.replayTime; // (a flight watched again: fly/src/replay.js)
     const u = utcOf(t);
     const doy = dayOfYear(t) + ((u % DAY) + DAY) % DAY / DAY;
     const g = 2 * Math.PI * (doy - 1) / 365;
@@ -478,7 +479,9 @@
   // (a thunderstorm or a storm event), fog, tempC, dewC, qnh (hPa), visKm, baseFt (cloud base), surface wind
   // (windFrom °, windKt, gustKt), name, icon, live (real weather). `lite`: only cover, rain and storm (the cloud
   // layers draw thousands of these). elevM: the ground's height there (for the temperature).
+  // (Game.replayTime: a flight watched again has the sky it was flown under, whatever the clock says now)
   function weatherAt(lat, lon, t, lite, elevM = 0) {
+    if (Game.replayTime != null) t = Game.replayTime;
     let w = WX.sample(lat, lon, t, ctxFor(), lite, elevM);
     if (Game.photoWx) w = { ...w, ...(Game.photoWx.at ? Game.photoWx.at(lat, lon) : Game.photoWx) }; // (the weather picked in the photo mode, looks only)
     if (lite) return w;
@@ -496,6 +499,7 @@
   // [{ lat, lon, r (km), s (strength, from WX.STORMY on with lightning), k (how grown, 0-1), top (m) }].
   function stormCells(box, t) {
     if (Game.photoWx) return Game.photoWx.cells || [];
+    if (Game.replayTime != null) t = Game.replayTime;
     return WX.cells(box, t, ctxFor());
   }
   // Wind at a height (ft above sea level): the surface wind near the ground, turning to the winds aloft and getting

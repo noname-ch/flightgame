@@ -73,7 +73,7 @@
     el = document.createElement('div');
     el.id = 'mission-screen';
     el.innerHTML = `<div class="ms-card" role="dialog" aria-modal="true" aria-label="Missions">
-      <header class="ms-head">${career() ? '<button class="st-back" data-home="1">‹ Career</button>' : `<a class="st-back" href="${esc(FG.modes.url('menu'))}">‹ Menu</a>`}<h2>Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span></header>
+      <header class="ms-head">${career() ? '<button class="st-back" data-home="1">‹ Career</button>' : `<a class="st-back" href="${esc(FG.modes.url('menu'))}">‹ Menu</a>`}<h2>Missions</h2><span class="ms-total">★ ${book.stars || 0} of ${3 * LIST.length}</span>${FG.flights ? '<button data-flights="1">My flights</button>' : ''}</header>
       <div class="ms-body"><div class="ms-list">${FG.data.missionGroups.map(([g, icon, name, sub]) => `<section><h3>${name} <small>${sub}</small></h3>
         ${LIST.filter((x) => x.group === g).map((x) => `<button class="ms-item" data-m="${x.id}"><img class="ms-thumb" src="${esc(picture(x, true))}" alt="" loading="lazy" decoding="async"><span class="ms-name"><b>${esc(x.name)}</b>
           <small><em class="ms-lv lv${x.level}">${LEVELS[x.level]}</em>${esc(short(x.type))}, ${x.mins}&nbsp;min</small></span>${starRow(best(x.id).stars)}</button>`).join('')}</section>`).join('')}</div>
@@ -84,6 +84,7 @@
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.m) detail(b.dataset.m, true);
+      else if (b.dataset.flights) { close(); FG.flights.open(); }
       else if (b.dataset.go) start(b.dataset.go);
       else if (b.dataset.back) el.classList.remove('picked');
       else if (b.dataset.home) { close(); FG.career.open(); }
@@ -301,7 +302,7 @@
   function tick() {
     if (!run) return;
     const s = S();
-    if (!s.active) return;
+    if (!s.active || s.rp) return; // (s.rp: a replay, src/replay.js)
     if (s.startAt !== run.startAt) { closeResult(); fresh(); return; } // (started again from the menu, or Enter after a crash)
     if (!run.ready) {
       const b = box && box.querySelector('button');
@@ -353,6 +354,7 @@
   function pass(g, hit) {
     g.hit = hit; g.gone = true;
     run.next++;
+    if (FG.replay) FG.replay.event('gate', hit ? `Gate ${run.next}` : `Missed gate ${run.next}`, { gate: run.next - 1, minor: !hit });
     P().api.say(hit ? `Gate ${run.next} of ${run.gates.length}` : `Missed gate ${run.next}`, hit ? 'info' : 'amber', 1600);
     if (hit && navigator.vibrate) try { navigator.vibrate(12); } catch (e) { /* */ }
   }
@@ -384,8 +386,20 @@
     if (listed) { book.m = { ...book.m, [m.id]: b }; keep(); }
     window.dispatchEvent(new CustomEvent('fg-mission-over', { detail: run })); // (the career pays: src/career.js; it may add run.over.extra and .once)
     s.paused = true;
+    if (FG.replay) FG.replay.event(ok ? 'done' : 'fail', ok ? `Mission flown, ${run.over.stars} of 3 stars` : `${why}`, ok ? { stars: run.over.stars } : {});
     panel();
     result();
+  }
+  // A mission's flight watched again (src/replay.js): what is drawn into the world is as it was, from what was recorded.
+  // Gives back what was there, for show(null, was).
+  function show(rec, was) {
+    if (!rec) { run = was ? was.run : null; document.body.classList.toggle('mission-haze', !!(was && was.haze)); return null; }
+    const now = { run, haze: document.body.classList.contains('mission-haze') }, m = rec.job || find(rec.id); // (job: made up for the career)
+    if (!m) { run = null; return now; }
+    run = { m, end: endOf(m), gates: rec.gates.map((g) => ({ ...g })), next: 0, over: null, ready: true, replay: true };
+    if (run.end && run.end.h == null && rec.endH != null) run.end.h = rec.endH;
+    document.body.classList.toggle('mission-haze', !!(m.wx.vis && m.wx.vis < 8));
+    return now;
   }
 
   // ---------- over the flight: "take the controls", the goal line, the result ----------
@@ -412,7 +426,7 @@
   }
   // ahead of the pilot's own keys: Space or Enter begins; Enter flies it again, Escape goes back to the missions
   window.addEventListener('keydown', (e) => {
-    if (!run || !P().active || (e.target.matches && e.target.matches('input, select, textarea'))) return;
+    if (!run || !P().active || S().rp || (e.target.matches && e.target.matches('input, select, textarea'))) return;
     const go = e.key === 'Enter' || e.key === ' ';
     if (!run.ready && go) { e.preventDefault(); e.stopImmediatePropagation(); begin(); }
     else if (run.over && !e.repeat && (go || e.key === 'Escape')) {
@@ -461,12 +475,13 @@
       ${o.ck ? '<p class="mr-ck">With a checkpoint only the first star counts.</p>' : ''}
       ${facts.length ? `<dl class="ms-facts">${facts.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
       ${o.extra || ''}
-      <div class="mr-row"><button data-r="list"${o.once ? ' class="primary"' : ''}>${career() ? 'Career' : 'Missions'}</button>${!o.ok && S().ck ? '<button data-r="ck">⟲ Checkpoint</button>' : ''}${o.once ? '' : `<button data-r="again"${o.ok && next ? '' : ' class="primary"'}>${o.ok ? 'Fly it again' : 'Try again'}</button>`}${o.ok && next ? `<button class="primary" data-r="next">Next: ${esc(next.name)}</button>` : ''}</div></div>`;
+      <div class="mr-row"><button data-r="list"${o.once ? ' class="primary"' : ''}>${career() ? 'Career' : 'Missions'}</button>${FG.replay && FG.replay.now > 2 ? '<button data-r="replay">Watch it again</button>' : ''}${!o.ok && S().ck ? '<button data-r="ck">⟲ Checkpoint</button>' : ''}${o.once ? '' : `<button data-r="again"${o.ok && next ? '' : ' class="primary"'}>${o.ok ? 'Fly it again' : 'Try again'}</button>`}${o.ok && next ? `<button class="primary" data-r="next">Next: ${esc(next.name)}</button>` : ''}</div></div>`;
     document.body.appendChild(card);
     card.addEventListener('click', (e) => {
       const b = e.target.closest('[data-r]');
       if (!b) return;
       if (b.dataset.r === 'again') start(m);
+      else if (b.dataset.r === 'replay') FG.replay.watch();
       else if (b.dataset.r === 'next') start(next.id);
       else if (b.dataset.r === 'ck') { closeResult(); run.over = null; run.crashAt = 0; window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true, cancelable: true })); }
       else leave();
@@ -484,5 +499,5 @@
   setInterval(tick, 100);
   if (FG.modes.current !== 'fly') keep();
 
-  FG.missions = { open, close, start, list: LIST, best, BONUS, makeGates, applyTime, get run() { return run; }, get screen() { return el; } };
+  FG.missions = { open, close, start, show, find, list: LIST, best, BONUS, makeGates, applyTime, get run() { return run; }, get screen() { return el; } };
 })();

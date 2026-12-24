@@ -37,6 +37,15 @@
     get: (key) => run('readonly', (s) => s.get(key)),
     set: (key, value) => run('readwrite', (s) => s.put(value, key)).then(() => undefined),
     del: (key) => run('readwrite', (s) => s.delete(key)).then(() => undefined),
+    // Several at once, all of them or none: { key: value }, and the keys of entries to delete. Resolves to whether the
+    // browser took it (the others never say).
+    setAll: (put, del = []) => run('readwrite', (s) => {
+      for (const [k, x] of Object.entries(put)) s.put(x, k);
+      for (const k of del) s.delete(k);
+      const n = s.count();
+      if (s.transaction.commit) s.transaction.commit(); // (now: the page may be on its way out)
+      return n;
+    }).then((n) => n !== undefined),
     // Every entry whose key starts with `prefix`: { key: value }.
     all(prefix) {
       const range = IDBKeyRange.bound(prefix, `${prefix}￿`);

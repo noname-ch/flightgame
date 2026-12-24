@@ -2,6 +2,7 @@
 // mode's own screen:
 //   ?play=fly       the "Fly it yourself" start screen (src/select.js), filled from the link:
 //                   &type=A320&from=ZRH&rw=14&to=GVA&crz=340&mode=runway|final|takeover&plane=<id>&back=tycoon&go=1
+//                   &flights=1 your recorded flights (src/flights.js)
 //   ?play=missions  the missions (src/missions.js): &m=<mission> picks one
 //   ?play=career    the career (src/career.js)
 // go=1 starts at once. Leaving the cockpit brings the screen back.
@@ -34,7 +35,7 @@
   a.href = FG.fly.backUrl; a.textContent = FG.fly.backText;
   const again = badge.querySelector('button');
   again.textContent = missions || career ? NAME : 'New flight';
-  again.onclick = () => screen();
+  again.onclick = () => { if (FG.flights) FG.flights.close(); screen(); };
   document.body.appendChild(badge);
 
   function when(test, then, every = 150) {
@@ -56,10 +57,12 @@
   // The mode's own screen: the missions, or the aircraft, airport and weather to fly with.
   function screen(o) {
     if (FG.pilot.active) return;
+    if (FG.flights && FG.flights.isOpen) return;
     if (career) FG.career.open();
     else if (missions) FG.missions.open(o);
     else FG.pilot.open(o || { ...opts, plane: planeId() });
   }
+  FG.fly.screen = screen; // (back from the list of flights)
   when(() => FG.ui && FG.game.state, () => {
     enterWorld();
     when(() => FG.view3d && FG.view3d.setOn, () => {
@@ -73,7 +76,8 @@
           const go = document.querySelector('#pilot-start [data-ps="go"]');
           if (go) go.click();
         });
-      } else screen(missions ? { id: q.get('m') } : undefined);
+      } else if (q.get('flights') === '1') FG.flights.open();
+      else screen(missions ? { id: q.get('m') } : undefined);
     });
   });
   // No 3D here (no WebGL 2, or its files did not come): say so, instead of an empty page.

@@ -81,7 +81,7 @@
   // What there is to do in a mode. o: { game: { name, line } or null (the saved airline), mp: multiplayer is there }
   function doing(id, o) {
     const b = (st, data, text, main, sub) => `<button class="md-do${main ? ' main' : ''}" data-st="${st}"${data ? ` data-id="${data}"` : ''}><b>${text}</b>${sub ? `<span>${sub}</span>` : ''}</button>`;
-    if (id === 'fly') return b('play', 'fly', 'Choose a flight', true);
+    if (id === 'fly') return b('play', 'fly', 'Choose a flight', true) + b('play', 'flights', 'My flights');
     if (id === 'career') return b('play', 'career', career() ? 'Continue your career' : 'Start your career', true, career() ? `${FG.game.fmtMoney(career().money)}, ${career().planes} aircraft` : '');
     if (id === 'missions') return b('play', 'missions', stars() && stars().stars ? 'Fly a mission' : 'Fly your first mission', true);
     return (o.game ? b('continue', '', 'Continue', true, `${o.game.name}, ${o.game.line}`) : '') + b('page', 'new', 'New airline', !o.game) +
@@ -115,12 +115,12 @@
     go(mode, params) { location.href = url(mode, params); },
     early() {
       if (!flying) return;
-      document.write(`<link rel="stylesheet" href="fly/css/fly.css${V}"><link rel="stylesheet" href="fly/css/missions.css${V}">${current === 'career' ? `<link rel="stylesheet" href="fly/css/career.css${V}">` : ''}`);
+      document.write(`<link rel="stylesheet" href="fly/css/fly.css${V}"><link rel="stylesheet" href="fly/css/missions.css${V}"><link rel="stylesheet" href="fly/css/replay.css${V}">${current === 'career' ? `<link rel="stylesheet" href="fly/css/career.css${V}">` : ''}`);
       script('guard');
     },
     late() {
       if (!flying) return;
-      for (const f of ['pilot', 'touch', 'cocksnd', 'select', 'data/navdata', 'oans', 'fmgc', 'fcu', 'mcdu', 'data/missions', 'missions', 'boot']) script(f);
+      for (const f of ['pilot', 'touch', 'cocksnd', 'select', 'data/navdata', 'oans', 'fmgc', 'fcu', 'mcdu', 'data/missions', 'missions', 'replay', 'flights', 'boot']) script(f);
       script('cockpit3d', true);
       script('mission3d', true);
       if (current === 'career') { script('data/career'); script('career'); script('career3d', true); }

@@ -220,7 +220,7 @@
     keep();
   }
   function tick() {
-    if (!c || !P() || !P().active) { if (line) line.hidden = true; seen.last = null; return; }
+    if (!c || !P() || !P().active || P().replaying) { if (line) line.hidden = true; seen.last = null; return; } // (a replay earns nothing)
     const s = S();
     if (s.loading || s.menu) return;
     if (s.startAt !== seen.startAt) Object.assign(seen, { startAt: s.startAt, last: null, crashed: false, landed: false, warm: null, touch: null });
@@ -258,7 +258,7 @@
   }
   // a picture in photo mode of something found (within 12 km of it): half its reward once more
   window.addEventListener('fg-photo', () => {
-    if (!c || !P().active) return;
+    if (!c || !P().active || P().replaying) return;
     const s = S(), f = D.finds.filter((x) => c.finds[x.id] && !c.photos[x.id]).map((x) => ({ x, km: G.distanceKm(x, s) })).filter((x) => x.km < 12).sort((a, b) => a.km - b.km)[0];
     if (!f) return;
     c.photos[f.x.id] = 1;
@@ -359,7 +359,7 @@
         <div class="ca-go"><button class="primary" data-job="${i}"><b>${money(j.pay)}</b><span>Whole flight</span></button><button data-job="${i}" data-half="1"><b>${money(round(j.pay * D.half))}</b><span>Only the landing</span></button></div></article>`;
     }).join('');
     return `<div class="ca-here"><div><b>${esc(city(c.at))}</b><span>${esc(ap(c.at).name || '')}, ${esc(c.at)}</span></div>${chooser}
-        <div class="ca-acts"><button data-do="free">Free flight</button><button data-do="missions">Missions <span class="ca-n">★ ${Object.values(c.missions).reduce((a, b) => a + b, 0)}/${3 * FG.missions.list.length}</span></button></div></div>
+        <div class="ca-acts"><button data-do="free">Free flight</button>${FG.flights ? '<button data-do="flights">My flights</button>' : ''}<button data-do="missions">Missions <span class="ca-n">★ ${Object.values(c.missions).reduce((a, b) => a + b, 0)}/${3 * FG.missions.list.length}</span></button></div></div>
       ${start && start !== c.at ? `<p class="ca-note">The ${esc(short(c.plane))} needs ${n0(D.planes[c.plane].runway)} m of runway: it waits for you in ${esc(city(start))}.</p>` : ''}
       <div class="ca-jobs">${rows || '<p class="ca-note">No airport in reach takes this aircraft. Pick another one, or buy a ticket under Explore.</p>'}</div>
       <p class="ca-foot">Three stars pay half as much again. A landing under 150 ft/min, a strong crosswind and a short runway pay 10 % more each. A crash costs a repair, ${money(D.planes[c.plane].earn * D.repair)} for the ${esc(short(c.plane))}. <button class="link" data-do="new">Other jobs</button></p>`;
@@ -498,6 +498,7 @@
     else if (d.do === 'new') { c.seed = (c.seed + 1) % 1e9; keep(); draw(); }
     else if (d.do === 'free') startFree();
     else if (d.do === 'missions') { close(); FG.missions.open(); }
+    else if (d.do === 'flights') { close(); FG.flights.open(); }
     else if (d.do === 'museum') { tab = 'explore'; openSet = 'museum'; draw(); }
   }
   function change(e) {

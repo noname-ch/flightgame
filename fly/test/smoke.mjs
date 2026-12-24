@@ -385,6 +385,63 @@ try {
       const dive = await crashCase({ h: 40, V: 120, gamma: -0.35, theta: -18, alpha: 2, phi: 0, lever: 0.8, gearDown: false, gear: 0 }, 300);
       if (!dive.gone || !dive.blasts.includes('pool') || dive.pieces.length < 2) errors.push(`crashes: a fast dive into the ground did not go up in a fireball: ${JSON.stringify(dive)}`);
       await evaluate(() => { FG.pilot.stop(); const el = document.getElementById('pilot-start'); if (el && el.querySelector('[data-ps=no]')) el.querySelector('[data-ps=no]').click(); });
+      // replays (src/replay.js, src/flights.js): an A320 flown for a minute and crashed, watched again
+      step('replay: F10 plays the flight just flown: the timeline with its events, pause, speed, every camera, the plane where it was then; back to the flight as it was; kept in the list, played from there, saved, renamed, deleted');
+      await startA320();
+      await waitFor(() => FG.pilot.active && !FG.pilot.state.loading, 20000, 'the A320 for the replay step');
+      const flown = await evaluate(() => {
+        const s = FG.pilot.state, hud = document.getElementById('pilot-hud');
+        hud.hidden = true; // (drawing each step would take minutes here)
+        Object.assign(s, { onGround: false, h: s.groundH + 900, V: 120, gamma: 0, theta: 4, alpha: 4, lever: 0.6, gearDown: true, gear: 1 });
+        const fly = (n, k) => { for (let i = 0; i < n; i++) { if (k) k(i); FG.pilot.step(1 / 30); } };
+        fly(300); s.gearDown = false; fly(300); s.phi = 25; fly(300);
+        const at = { t: FG.replay.now, lat: s.lat, lon: s.lon, h: s.h, psi: s.psi, phi: s.phi, V: s.V };
+        fly(300); Object.assign(s, { h: s.groundH + 60, gamma: -0.3, theta: -15 }); fly(200);
+        hud.hidden = false;
+        return { at, crashed: s.crashed, now: FG.replay.now, kinds: FG.replay.live.events.map((e) => e.k), n: FG.replay.live.n, pieces: FG.replay.live.pieces.length };
+      });
+      if (!flown.crashed || !flown.kinds.includes('gear') || !flown.kinds.includes('crash') || flown.n < 200 || !flown.pieces) errors.push(`replay: the flight was not recorded: ${JSON.stringify(flown)}`);
+      await key('F10');
+      const seen = await evaluate(async (at) => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms)), s = FG.pilot.state, R = FG.replay, q = (x) => document.querySelector(`#replay ${x}`);
+        const out = { on: !!R.on, marks: document.querySelectorAll('#replay .rp-ev').length, crash: !!q('.rp-ev.crash'), speeds: document.querySelectorAll('#replay [data-speed]').length };
+        if (!out.on) return out;
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true })); // (pause)
+        R.go(at.t); FG.pilot.step(0);
+        const t0 = R.on.t; await wait(500); out.stood = R.on.t === t0 && !R.on.playing;
+        out.off = { m: G.distanceKm(at, s) * 1000, h: Math.abs(s.h - at.h), psi: Math.abs(s.psi - at.psi), phi: Math.abs(s.phi - at.phi), V: Math.abs(s.V - at.V) };
+        out.cams = ['cockpit', 'wing', 'flyby', 'spot', 'chase'].map((c) => { R.camera(c); return s.cam === c && FG.view3d.cam === c; });
+        R.speed(8); await wait(100); const a = R.on.t; await wait(900); out.ran = R.on.t - a;
+        R.go(R.on.r.time); FG.pilot.step(0); out.end = { crashed: !!s.crashed, pieces: s.pieces.length, blasts: G.blasts.filter((b) => b.id === 'fly' && b.clock != null).length };
+        out.n = R.live.n;
+        return out;
+      }, flown.at);
+      if (!seen.on || !seen.crash || seen.marks < 2 || seen.speeds !== 7 || !seen.stood || !(seen.ran > 1) || seen.cams.includes(false) || !seen.end.crashed || !seen.end.pieces || !seen.end.blasts) errors.push(`replay: ${JSON.stringify(seen)}`);
+      else if (seen.off.m > 1 || seen.off.h > 0.5 || seen.off.psi > 0.2 || seen.off.phi > 0.3 || seen.off.V > 0.2) errors.push(`replay: the plane is not where it was: ${JSON.stringify(seen.off)}`);
+      await key('Escape');
+      const again = await evaluate(() => { const s = FG.pilot.state; return { on: !!FG.replay.on, active: FG.pilot.active, crashed: !!s.crashed, rp: !!s.rp, n: FG.replay.live.n, bar: !!document.getElementById('replay'), time: G.replayTime }; });
+      if (again.on || !again.active || !again.crashed || again.rp || again.n < flown.n || again.bar || again.time != null) errors.push(`replay: not back in the flight as it was: ${JSON.stringify(again)}`);
+      await evaluate(() => FG.pilot.stop());
+      if (!await waitFor(async () => (await FG.replay.list()).length > 0, 60000)) errors.push('replay: the flight was not kept');
+      else {
+        await evaluate(() => { const el = document.querySelector('#pilot-start [data-ps=no]'); if (el) el.click(); FG.flights.open(); });
+        await waitFor(() => !!document.querySelector('#flights .fl-item [data-do=play]'), 20000, 'the list of flights');
+        await evaluate(() => document.querySelector('#flights [data-do=play]').click());
+        await waitFor(() => !!FG.replay.on && !document.getElementById('flights'), 20000, 'the flight played from the list');
+        await sleep(500);
+        await key('Escape');
+        const kept = await evaluate(async () => {
+          const out = { list: !!document.getElementById('flights'), active: FG.pilot.active }, id = (await FG.replay.list())[0].id;
+          await FG.replay.save(id, true); await FG.replay.rename(id, 'A test');
+          const x = (await FG.replay.list()).find((y) => y.id === id);
+          out.saved = x.saved; out.name = x.name;
+          for (const y of await FG.replay.list()) await FG.replay.remove(y.id);
+          out.left = (await FG.replay.list()).length;
+          FG.flights.close();
+          return out;
+        });
+        if (!kept.list || kept.active || !kept.saved || kept.name !== 'A test' || kept.left) errors.push(`replay: the list of flights: ${JSON.stringify(kept)}`);
+      }
       // every other type: starts on the runway with its own engines and spools up at take-off thrust
       step('fly it yourself: each of the twenty-two aircraft starts, is drawn and spools up');
       const types = await evaluate(() => Object.keys(FG.pilot.types));

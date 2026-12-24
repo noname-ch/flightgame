@@ -22,7 +22,7 @@
   let flyLivery = null;
   const ownLivery = FG.livery;
   FG.livery = function (p) {
-    if (p == null && flyLivery && FG.pilot && FG.pilot.active) { const l = FG.liveries.find(flyLivery); if (l) return l; }
+    if (p == null && flyLivery && FG.pilot && FG.pilot.active) { const l = typeof flyLivery === 'object' ? flyLivery : FG.liveries.find(flyLivery); if (l) return l; }
     return ownLivery.apply(this, arguments);
   };
 
@@ -104,6 +104,7 @@
         ${FG.fly && FG.fly.backUrl ? `<a class="st-back" href="${esc(FG.fly.backUrl)}">${esc(FG.fly.backText)}</a>` : ''}
         <h2>Fly it yourself</h2>
         <span class="fs-sub">Each aircraft flies in its own way, in real time, in the game's world.</span>
+        ${FG.flights ? '<button class="fs-flights" data-fs-flights="1">My flights</button>' : ''}
       </header>
       <div class="fs-body">
         <section class="fs-planes">
@@ -408,6 +409,7 @@
       else if (b.dataset.rw) { pick.end = ends[Number(b.dataset.rw)]; el.querySelectorAll('[data-rw]').forEach((x) => x.classList.toggle('on', x === b)); weather(); }
       else if (b.dataset.time) { pick.time = b.dataset.time; clock(); }
       else if (b.dataset.wind) { pick.wind = b.dataset.wind; runways(true); }
+      else if (b.dataset.fsFlights) { close(); FG.flights.open(); }
       else if (b.dataset.fsScenery && FG.scenery) FG.scenery.open({ code: pick.code });
     });
     el.addEventListener('change', (e) => {
@@ -443,5 +445,6 @@
     setTimeout(() => { if (mapObj) mapObj.invalidateSize(); }, 50);
   }
 
-  FG.flySelect = { open, picture, livery(id) { flyLivery = id || null; } }; // (livery: what the hand-flown plane wears, for src/missions.js)
+  // livery: what the hand-flown plane wears, by its id or a livery itself (src/missions.js, src/replay.js)
+  FG.flySelect = { open, picture, livery(l) { flyLivery = l || null; }, get wears() { return flyLivery; } };
 })();

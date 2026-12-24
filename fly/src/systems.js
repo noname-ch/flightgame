@@ -107,7 +107,7 @@
     click: () => tone([2400], 0.012, 0, 0.05, 'square'),
   };
   function crc(on) {
-    if (on && !crcTimer) { snd.crc(); crcTimer = setInterval(() => { if (!s.active || s.paused || s.menu) return; snd.crc(); }, 620); }
+    if (on && !crcTimer) { snd.crc(); crcTimer = setInterval(() => { if (!s.active || s.paused || s.menu || s.rp) return; snd.crc(); }, 620); }
     else if (!on && crcTimer) { clearInterval(crcTimer); crcTimer = null; }
   }
 

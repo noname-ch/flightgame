@@ -355,7 +355,7 @@
   // ---------- on and off with the flight ----------
   let wasOn = false, padNow = 0;
   function apply() {
-    const on = !!(P() && P().active && wanted());
+    const on = !!(P() && P().active && !P().replaying && wanted());
     T.on = on;
     if (on && !ui) build();
     if (ui) ui.hidden = !on;
@@ -374,7 +374,7 @@
     // outside the cockpit the plane sits higher on the screen, above the instruments and between the thumbs
     const map = FG.view3d && FG.view3d.map, s = S();
     if (map && map.setPadding && !T.noPad) {
-      const want = on && s && s.cam !== 'cockpit' ? Math.round(window.innerHeight * (window.innerHeight > window.innerWidth ? 0.25 : 0.3)) : 0;
+      const want = s && s.rp && s.active && s.cam !== 'cockpit' ? Math.round(s.rp.inset() * 0.6) : on && s && s.cam !== 'cockpit' ? Math.round(window.innerHeight * (window.innerHeight > window.innerWidth ? 0.25 : 0.3)) : 0;
       const pad = map.getPadding ? map.getPadding().bottom || 0 : padNow;
       if (Math.abs(pad - want) > 1 && (want || padNow)) { map.setPadding({ top: 0, left: 0, right: 0, bottom: want }); padNow = want; }
     }

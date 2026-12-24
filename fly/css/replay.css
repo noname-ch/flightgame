@@ -1,0 +1,117 @@
+/* Replays (src/replay.js): the timeline at the bottom, over the picture. The list of flights: src/flights.js. */
+body.replaying #pilot-hud .pl-bar, body.replaying #touch-ui, body.replaying #fcu, body.replaying #mcdu, body.replaying #fly-radio, body.replaying .fly-page,
+body.replaying #mission-line, body.replaying #mission-ready, body.replaying #mission-result, body.replaying #pilot-menu { display: none !important; }
+body.replaying #view3d .maplibregl-ctrl-top-left, body.replaying #view3d .maplibregl-ctrl-top-right, body.photo-mode #replay { display: none; }
+body.replaying #view3d .maplibregl-ctrl-bottom-right, body.replaying #view3d .maplibregl-ctrl-bottom-left { bottom: var(--rp-h, 0px); }
+
+#replay { position: fixed; inset: 0; z-index: 2200; pointer-events: none; font: 500 13px/1.3 var(--font); color: #eef2f8; font-variant-numeric: tabular-nums; }
+#replay button {
+  pointer-events: auto; min-height: 32px; padding: 0 11px; border: 0; border-radius: calc(var(--round) * 0.7); background: transparent; color: #dbe3ee;
+  font: inherit; font-weight: 600; cursor: pointer; box-shadow: none; text-shadow: none; white-space: nowrap; touch-action: manipulation;
+}
+#replay button:hover { background: rgba(255, 255, 255, 0.14); filter: none; transform: none; }
+#replay button.on { background: rgba(255, 255, 255, 0.92); color: #10141c; }
+#replay button:focus-visible, .rp-line:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+#replay svg { display: block; fill: currentColor; }
+
+/* what is being watched, and how it is flying */
+.rp-top { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); left: calc(14px + env(safe-area-inset-left, 0px)); display: flex; flex-direction: column; gap: 6px; max-width: calc(100% - 190px); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.75); }
+.rp-what { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 10px; }
+.rp-what b { font-size: 17px; }
+.rp-what span, .rp-figs { color: rgba(255, 255, 255, 0.84); }
+.rp-figs { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 13px; }
+.rp-figs b { font-size: 15px; color: #fff; }
+#replay .rp-close { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px)); min-height: 36px; background: rgba(12, 15, 22, 0.72); color: #fff; }
+#replay .rp-close:hover { background: rgba(48, 55, 70, 0.9); }
+
+/* what happened just now */
+.rp-now { position: absolute; left: 50%; bottom: calc(var(--rp-h, 120px) + 10px); transform: translate(-50%, 6px); max-width: 88%; padding: 7px 16px; border-radius: 999px; background: rgba(12, 15, 22, 0.8); color: #fff; font-weight: 600; font-size: 15px; text-align: center; opacity: 0; transition: opacity 0.18s, transform 0.18s; }
+.rp-now.on { opacity: 1; transform: translate(-50%, 0); }
+.rp-now.crash, .rp-now.warn, .rp-now.damage, .rp-now.fail { background: #a3231b; }
+
+.rp-bar { position: absolute; left: 0; right: 0; bottom: 0; padding: 8px calc(16px + env(safe-area-inset-right, 0px)) calc(10px + env(safe-area-inset-bottom, 0px)) calc(16px + env(safe-area-inset-left, 0px)); background: linear-gradient(transparent, rgba(8, 10, 16, 0.72) 38%, rgba(8, 10, 16, 0.9)); pointer-events: auto; }
+.rp-line { position: relative; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: 6px; }
+.rp-track { position: relative; height: 46px; border-radius: 6px; overflow: hidden; background: rgba(255, 255, 255, 0.09); }
+.rp-track canvas { display: block; position: absolute; left: 0; top: 0; }
+.rp-done { position: absolute; left: 0; top: 0; bottom: 0; width: 0; overflow: hidden; }
+.rp-head { position: absolute; bottom: -3px; left: 0; width: 3px; height: 52px; margin-left: -1.5px; border-radius: 2px; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.rp-head::after { content: ""; position: absolute; left: 50%; bottom: -4px; width: 13px; height: 13px; margin-left: -6.5px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+.rp-line.drag .rp-head::after { transform: scale(1.25); }
+.rp-evs { position: relative; }
+#replay .rp-ev { position: absolute; display: grid; place-items: center; width: 22px; height: 22px; min-height: 0; margin: 0 0 3px -11px; padding: 0; border-radius: 50%; background: #e8edf5; color: #10141c; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5); }
+#replay .rp-ev:hover { background: #fff; transform: scale(1.18); z-index: 2; }
+#replay .rp-ev.crash, #replay .rp-ev.damage, #replay .rp-ev.fail { background: #d9372c; color: #fff; }
+#replay .rp-ev.warn { background: #ffb020; }
+#replay .rp-ev.done, #replay .rp-ev.gate { background: var(--gold); }
+#replay .rp-ev.gear, #replay .rp-ev.ap { background: #aeb9c8; }
+#replay .rp-tick { position: absolute; bottom: 0; width: 11px; height: 15px; min-height: 0; margin-left: -5.5px; padding: 0; border-radius: 3px; }
+#replay .rp-tick::after { content: ""; position: absolute; left: 4.5px; bottom: 1px; width: 2px; height: 8px; background: rgba(255, 255, 255, 0.75); }
+.rp-tip { position: absolute; bottom: calc(100% + 4px); transform: translateX(-50%); padding: 5px 10px; border-radius: 7px; background: rgba(12, 15, 22, 0.94); color: #fff; font-size: 13px; white-space: nowrap; pointer-events: none; z-index: 3; }
+.rp-tip[hidden] { display: none; }
+
+.rp-row { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; margin-top: 10px; }
+.rp-go, .rp-more, .rp-seg { display: flex; align-items: center; gap: 2px; }
+.rp-go button { padding: 0 9px; }
+#replay .rp-play { width: 42px; min-height: 42px; margin: 0 4px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #10141c; }
+#replay .rp-play:hover { background: #dfe6f0; }
+#replay .rp-play svg { width: 18px; height: 18px; }
+.rp-time { margin-left: 8px; color: rgba(255, 255, 255, 0.78); white-space: nowrap; }
+.rp-time b { color: #fff; }
+.rp-seg { padding: 2px; border-radius: calc(var(--round) * 0.9); background: rgba(255, 255, 255, 0.1); }
+.rp-seg button { min-height: 30px !important; }
+.rp-speeds button { padding: 0 8px !important; }
+#replay .rp-one { display: none; }
+#replay.bare .rp-top, #replay.bare .rp-close, #replay.bare .rp-bar, #replay.bare .rp-now { display: none; }
+
+/* less room: the speed and the camera on one button each, that goes to the next */
+@media (max-width: 1180px) { .rp-ten { display: none; } .rp-cams button { padding: 0 8px !important; } }
+@media (max-width: 1040px) { body.replaying .wx-chip { display: none; } .rp-speeds, .rp-cams { display: none; } #replay .rp-one { display: block; min-width: 64px; background: rgba(255, 255, 255, 0.13); } .rp-ten { display: block; } }
+@media (max-width: 640px) {
+  .rp-row { flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+  .rp-go { width: 100%; justify-content: center; }
+  .rp-more { gap: 4px; }
+  #replay .rp-more button { padding: 0 9px; min-height: 38px; background: rgba(255, 255, 255, 0.13); }
+  #replay .rp-more button.on { background: rgba(255, 255, 255, 0.92); }
+  .rp-what b { font-size: 15px; }
+  .rp-top { max-width: calc(100% - 150px); }
+  .rp-figs { gap: 0 12px; }
+}
+@media (max-height: 480px) {
+  .rp-track { height: 32px; } .rp-head { height: 38px; }
+  .rp-row { margin-top: 6px; }
+  .rp-now { font-size: 13px; padding: 5px 13px; }
+}
+
+/* ---------- the list of flights ---------- */
+#flights { position: fixed; inset: 0; z-index: 3700; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(8, 10, 16, 0.53); }
+#flights > .ms-card { position: relative; z-index: 1; height: min(720px, 100%); width: min(1040px, 100%); }
+#flights > .md-sky::after { background: rgba(8, 10, 16, 0.53); }
+.fl-list { flex: 1; min-height: 0; overflow-y: auto; margin: 0; padding: 4px 20px 16px; list-style: none; }
+.fl-item { display: grid; grid-template-columns: 132px minmax(0, 1fr) 190px auto; align-items: center; gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.fl-item:last-child { border-bottom: 0; }
+.fl-item.new { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.fl-pic { width: 132px; height: 62px; object-fit: contain; }
+.fl-text b { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fl-text input { width: 100%; font-size: 15px; font-weight: 700; padding: 3px 7px; border: 1px solid var(--accent); border-radius: 6px; }
+.fl-text span { color: var(--muted); font-size: 13px; }
+.fl-text .bad { color: var(--neg); } .fl-text .good { color: var(--pos); }
+.fl-line { width: 190px; height: 44px; }
+.fl-line path:first-child { fill: color-mix(in srgb, var(--muted) 26%, transparent); }
+.fl-line path:last-child { fill: none; stroke: var(--text); stroke-width: 1.5; vector-effect: non-scaling-stroke; opacity: 0.8; }
+.fl-do { display: flex; align-items: center; gap: 6px; }
+.fl-do button.primary { min-width: 84px; }
+.fl-do button[data-do=save] { min-width: 62px; }
+.fl-do .kept { color: var(--gold); border-color: var(--gold); }
+.fl-do .sure { background: var(--neg); border-color: var(--neg); color: #1a0b0b; }
+.fl-none { margin: auto; max-width: 400px; padding: 40px 24px; text-align: center; }
+.fl-none h3 { margin: 0 0 6px; font-size: 18px; }
+.fl-none p { margin: 0 0 18px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.fl-note { margin: 0; padding: 10px 20px 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; }
+.fs-head .fs-flights { margin-left: auto; }
+@media (max-width: 900px) { .fl-item { grid-template-columns: 96px minmax(0, 1fr) auto; } .fl-line { display: none; } .fl-pic { width: 96px; } }
+@media (max-width: 760px), (max-height: 480px) { #flights { padding: 0; } #flights > .ms-card { height: 100%; } .fl-list { padding: 0 calc(14px + env(safe-area-inset-right, 0px)) 14px calc(14px + env(safe-area-inset-left, 0px)); } }
+@media (max-width: 640px) { .fl-item { grid-template-columns: 84px minmax(0, 1fr); } .fl-pic { width: 84px; height: 46px; } .fl-do { grid-column: 1 / -1; margin-top: 6px; } .fl-do button { min-height: 40px; flex: 1; } }
+
+/* one button more beside the flight, one line more in its menu: on a low screen they come closer together */
+#pilot-menu .ps-card { max-height: 100%; overflow-y: auto; }
+@media (max-height: 660px) { body.fly #pilot-hud .pl-bar { gap: 4px; } body.fly #pilot-hud .pl-bar button { padding: 3px 9px; font-size: 12px; } }
