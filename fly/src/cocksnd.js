@@ -427,7 +427,8 @@
     const F = FAM[fam], sp = s.spec, now = performance.now(), dt = 0.05;
     const inside = s.cam === 'cockpit';
     T(fxTone.frequency, inside ? 1800 : 12000, 0.2);
-    T(spk.gain, inside ? 0.9 : 0.45, 0.2);
+    const Q5 = inside && FG.a350sys && FG.a350sys.on ? FG.a350sys : null; // (AUX on the A350's radio panels: the warnings quieter, never silent)
+    T(spk.gain, (inside ? 0.9 : 0.45) * (Q5 ? 0.25 + 0.75 * Q5.volume('AUX') : 1), 0.2);
     const kt = s.crashed ? 0 : (P.api && P.api.ias ? P.api.ias() : s.V / KT);
     const q = (kt / 250) ** 2; // (the dynamic pressure, about 1 at 250 kt)
     const air = !s.onGround && !s.crashed;
@@ -493,7 +494,7 @@
     L.scrape.am.gain.setTargetAtTime(0.4 + Math.random(), ac.currentTime, 0.02);
     // fire: a burning wing, a burning wreck
     const pose = P.pose ? P.pose() : null;
-    const fw = pose && pose.fire ? Math.max(...(pose.fire.wing || [0]), pose.fire.slide || 0) : 0;
+    const fw = pose && pose.fire ? Math.max(...(pose.fire.wing || [0]), ...(pose.fire.eng || []).map((f) => f * 0.45), (pose.fire.apu || 0) * 0.3, pose.fire.slide || 0) : 0;
     const burning = s.burnAt && now - s.burnAt < 240000 ? clamp(1 - (now - s.burnAt) / 240000, 0.3, 1) : 0;
     const fire = Math.max(fw, burning);
     T(L.fire.g.gain, (has('fire') ? 0.2 : 0.5) * fire, 0.3);

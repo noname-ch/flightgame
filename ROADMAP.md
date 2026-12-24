@@ -134,6 +134,8 @@ Recent milestones, newest first (see `git log` for the rest):
 - Fly it yourself (P, ✈ Fly): an A350-900/-1000 flown by hand in 3D (fly/): Airbus normal law, engines that
   spool, flaps, gear, spoilers, brakes, reversers; PFD, engine and config displays, ILS, GPWS warnings and callouts;
   touchdowns rated; chase, cockpit (HUD), wing and fly-by cameras; start on a runway, on final or take over your A350.
+- The A350's and A380's flight deck works, all seven hundred buttons (fly/src/a350sys.js): engine, APU and cargo fires seen from
+  outside too, smoke, generators, circuit breakers, hydraulics, flight control computers, fuel jettison, cabin, radios, printer.
 - Fly it yourself with ten aircraft, each flying in its own way: A350-900/-1000 and A320 (Airbus law), 737-800 and
   747-400 (conventional: stays trimmed, can stall), Concorde (delta wing, reheat, Mach 2), Dash 8-400 and ATR 72
   (turboprops, no autothrust), DC-3 and Ju 52 (classics: wings level themselves, a wing drops in a stall).

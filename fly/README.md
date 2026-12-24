@@ -251,8 +251,8 @@ system with a home screen and apps, worked with the mouse or a finger:
 
 Every panel of theirs is a plate of its own with a gap round it and its screws (`src/a350panels.js`: sixty of them, laid
 out after photos of the real overhead, pedestal, glareshield and dashboard), its seven hundred buttons, guards, knobs and toggles 3D ones
-that go down, open or turn when they are clicked (the wheel turns knobs). Those the A320 has too work the systems. The
-others do nothing yet, but they are remembered, ready for something to use them:
+that go down, open or turn when they are clicked (the wheel turns knobs). Every one does something: those the A320 has
+too work its systems, the others the A350's own (`src/a350sys.js`, below). All are remembered, for other code to use:
 
 ```js
 FG.buttons.on('ovh.fctl.prim-1', (s, id) => { /* s.on, s.at, s.n: latched, its position, how often */ });
@@ -276,8 +276,42 @@ The pedestal, from the front (its state is `FG.a350`):
   the gravity gear extension under its frame, the lights, pitch and rudder trim, the cockpit door, the printer and the
   handset.
 
-Each version keeps its own on the screens and on the overhead (0) and pedestal (9) pages (`src/panels.js` LAYOUTS;
-the built deck has them in 3D too):
+**The A350's and the A380's own systems** (`src/a350sys.js`; `FG.a350sys`). Failures come from the tablet's Events, the
+failure buttons on the overhead page (0) or by surprise; the ECAM names them and lists what to do, and what you do works:
+
+- **Engine and APU fire:** flames and smoke at the engine or the tail, seen from outside too. FIRE button (fuel, bleed,
+  generators and hydraulic pumps off), then AGENT 1 and 2. The APU: MASTER, START, its bleed starts engines and feeds the
+  packs, its generator the buses; APU TEST tries its fire detection. On the ground it stops and puts out its own fire.
+- **Smoke:** a cargo hold (FWD or AFT ISOL, its AGENT; two bottles for both), the avionics (EXTRACT, CAB FANS, BUS ISOL, or
+  the smoke gets so thick that you can't see out), a lavatory (LAVATORY).
+- **Electrics:** four generators and their loads (too much on one sheds the galleys), each with its drive to disconnect for
+  good, BUS 1 and 2, AC ESS FEED, TR 1, four batteries, EXT 1 and 2, GALLEY, REMOTE, the emergency generator. The circuit
+  breakers at the back really pull: the screens of CDS go dark and start again, a radio, a pump or a computer is gone.
+- **Hydraulics:** green and yellow, each with a pump on both engines (A380: green on 1 and 2, yellow on 3 and 4), each pump
+  to disconnect for good, four electric ones, leaks.
+- **Flight controls:** three PRIM and three SEC computers. No PRIM: DIRECT LAW and no autopilot; each of the
+  six has its share of the spoilers; without FCDC the screens don't say what they do. The rudder trim and pitch trim switches trim.
+- **Fuel:** the pumps, both X FEEDs, both CTR FEEDs, JETTISON (in the air, down to what an hour needs), FUEL PNL (refuels at
+  the stand).
+- **Air:** both packs' flow, the cockpit's, the cabin's and the holds' temperatures (COND shows them), HOT AIR, X BLEED, CAB
+  FANS, RAM AIR, the cabin's altitude and climb by hand (ALT MODE, V/S MODE), avionics cooling (no BLOWER and OVBD VLV: the
+  screens overheat), WINDOW HT (without it the windows mist over).
+- **Cabin and crew:** the calls answer, EVAC with its horn, the oxygen masks, the cockpit door (they ring: OPEN or LOCK), PA,
+  the handset, the purser, the voice recorder.
+- **Screens and radios:** HF, TEL, INT, CAB and PA on the radio panels with a volume each (you hear
+  through the radio panel and the loudspeaker of the seat you are in, through the third panel when that one is off), the Morse of a navaid, VIDEO (fin and
+  gear cameras), the taxi camera in place of the ND, the vertical display and the weather radar on the ND (ELEVN, GAIN, VD AZIM),
+  MAILBOX and a note pad, METRIC ALT, TRUE or magnetic north, the standby instruments' keys, FMS switching, the OIS on the
+  middle screen, a printer whose paper you can read, the reading lamps.
+- **EMER DESCENT:** the autopilot dives to 10,000 ft with the speed brakes out. **RAIN RPLNT** and the wipers clear the
+  windshield.
+
+`FG.a350sys.D` says what each button is (a latched one, one that is only pushed, a selector, a knob), what it lights and what
+it does; `FG.a350sys.val(id)` is where it stands. A checkpoint has all of it.
+
+The overhead page (0) of the A350s and the A380 is their real overhead, painted flat from the same plates. The A330s and A340s
+keep their own on the screens and on the overhead (0) and pedestal (9) pages (`src/panels.js` LAYOUTS; the built deck has them
+in 3D too):
 
 | Deck | Types | What it has of its own |
 |---|---|---|
@@ -505,6 +539,7 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 | `src/fgdeck.js` | FlightGear's A320-family flight deck (`cockpits/A320-family.fgck`): the pack read, its rules, animations and controls played. |
 | `src/systems.js` | Lights, signs, APU, engine masters, fire and extinguishers, the E/WD's memo (`FG.systems`); other systems plug in. |
 | `src/aircraft.js` | Electrics, hydraulics, fuel, air and pressure, ice, ADIRS, GPWS, the small panels, the SD's pages. |
+| `src/a350sys.js` | What the A350's and A380's own buttons do (`FG.a350sys`): circuit breakers, smoke, generators, flight control computers, cabin, printer … |
 | `src/radio.js` | Radios (RMP), ATIS and ATC calls, VOR/ADF receivers, transponder and TCAS (`FG.radio`). |
 | `src/panels.js` | The panels as modules and the decks' layouts (`FG.panels`); the 2D pages 0 and 9. |
 | `src/data/navdata.js` | VORs, DMEs, NDBs and airport frequencies from OurAirports (public domain): `tools/build_navdata.py`. |
@@ -522,7 +557,8 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 ## Testing
 
     node fly/test/smoke.mjs                    # the page, the start screen, the wind, every type (about 3 min)
-    node fly/test/systems.mjs                  # the A320's FlightGear deck: real clicks, an engine fire fought, a relight (SHOTS=dir: screenshots)
+    node fly/test/systems.mjs                  # the A320's FlightGear deck: real clicks, an engine fire fought, a relight (SHOTS=dir: screenshots);
+                                               # every button of the A350 and A380, their failures (test/a350-test.js); MAX_MIN=20 on a slow computer
     python fly/test/run.py [FROM TO [TYPE]]    # e.g. python fly/test/run.py LHR DUB B747-400
 
 This flies a whole flight headless in Chrome (no 3D, flat ground) as fast as the CPU allows:

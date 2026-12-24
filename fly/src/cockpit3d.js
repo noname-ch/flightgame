@@ -39,7 +39,8 @@ const { canvas, texture, panelArt, tools, LIT, annTest, annDim, surface, deckOf 
 const { makePlates } = await import(`./a350panels.js${V}`);
 const { cabin, load: cabinLoad, makeCabin } = await import(`./a350cabin.js${V}`);
 const { tablet, paint: paintTablet, click: tapTablet, tipAt } = await import(`./tablet.js${V}`);
-import(`./systems.js${V}`).then(() => Promise.all([import(`./aircraft.js${V}`), import(`./radio.js${V}`)])).catch((e) => console.warn('systems', e));
+let sysLoaded = false; // (the A350's plates want src/a350sys.js there when they are made)
+import(`./systems.js${V}`).then(() => Promise.all([import(`./aircraft.js${V}`), import(`./radio.js${V}`)])).then(() => import(`./a350sys.js${V}`)).catch((e) => console.warn('systems', e)).finally(() => { sysLoaded = true; });
 
 // ---------- the decks' sizes ----------
 const DECKS = {
@@ -685,8 +686,14 @@ export function buildA350(nEng, cab) {
   const dome = new THREE.PointLight(0xffe2b8, 0, 4, 1); dome.position.set(0, -0.4, 0.42);
   const flood = new THREE.PointLight(0xfff0d8, 0, 1.6, 1.2); flood.position.set(0, 0.60, F.bot[1] - 0.03);
   root.add(hemi, sun, sun.target, amb, dome, flood);
+  // a lamp for each pilot; mist on the windows (a shell round the deck: only seen through the glass, ahead and at the
+  // sides); smoke (a veil close before the eye)
+  const lamps = [0, 1].map(() => { const l = new THREE.PointLight(0xffe9c8, 0, 1.5, 1.4); l.visible = false; root.add(l); return l; });
+  const veil = (geo) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, toneMapped: false })); m.visible = false; m.renderOrder = 4; root.add(m); return m; };
+  const mist = [[0, 0.80], [-1, 1.1], [1, 1.1]].map(([q, half]) => { const g = new THREE.CylinderGeometry(3, 3, 4, 24, 1, true, -half, 2 * half); g.rotateX(Math.PI / 2); g.rotateZ(Math.PI - q * 1.9); return veil(g); });
+  const haze = veil(new THREE.SphereGeometry(0.12, 16, 10)); haze.renderOrder = 9;
   const scene = new THREE.Scene(); scene.add(root);
-  return { kind, nEng, eyeX: D.EYE_X, D, shell: true, cabin: C, scene, root, screens, levers, sticks: [], lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood };
+  return { kind, nEng, lamps, mist, haze, eyeX: D.EYE_X, D, shell: true, cabin: C, scene, root, screens, levers, sticks: [], lit, panels, plates, clickables, wipers, hemi, sun, amb, dome, flood };
 }
 
 // ---------- the real A320-family flight deck (FlightGear's, src/fgdeck.js) ----------
@@ -1452,6 +1459,25 @@ function isnd(c, W, H, st) {
   c.strokeStyle = '#ffd60a'; c.lineWidth = 5; c.beginPath(); c.moveTo(W / 2, cy - r - 12); c.lineTo(W / 2, cy - r + 10); c.moveTo(W / 2, cy - 22); c.lineTo(W / 2, cy + 26); c.moveTo(W / 2 - 24, cy); c.lineTo(W / 2 + 24, cy); c.moveTo(W / 2 - 10, cy + 20); c.lineTo(W / 2 + 10, cy + 20); c.stroke();
   c.fillStyle = '#30d158'; c.font = '600 18px system-ui, sans-serif'; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(`${String(Math.round(h) % 360).padStart(3, '0')}°`, 8, 16);
 }
+// The A350's two standby instruments with what their keys set (src/a350sys.js): the horizon (0) or the compass (1), or the
+// other way round (DISPLAY CYCLE), their bugs, landing scales, altimeter setting and brightness, ten seconds dark on RST.
+function standby(c, W, H, st, k0) {
+  const Q = X5(), k = Q && Q.X.swap ? 1 - k0 : k0;
+  if (!Q) { (k ? isnd : isis)(c, W, H, st); return; }
+  const f = Q.X.sfd[k], off = Q.X.t[`sfd${k0}`] || 0, f2 = Q.X.sfd[k0];
+  if (off > 0) { c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H); c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 26px system-ui, sans-serif'; c.fillStyle = '#ffb000'; c.fillText(`${k ? 'HDG' : 'ATT'} ${Math.ceil(off)} S`, W / 2, H / 2); }
+  else {
+    const alt = st.h + (f.std ? 0 : f.set) * 8.23; // (a hectopascal: 27 ft)
+    (k ? isnd : isis)(c, W, H, k ? { ...st, psi: Q.heading(st.psi || 0) } : { ...st, h: alt });
+    c.textBaseline = 'middle'; c.textAlign = 'center'; const cyan = '#4fd6ff';
+    if (!k) {
+      c.font = '600 18px system-ui, sans-serif'; c.fillStyle = cyan; c.fillText(f.std ? 'STD' : `${1013 + f.set}`, W / 2, H - 14);
+      if (f.bug) { const kt = (st.V || 0) / 0.514444, ft = alt / 0.3048, y1 = Math.max(12, Math.min(H - 12, H / 2 - (f.spd - kt) * 2)), y2 = Math.max(12, Math.min(H - 12, H / 2 - (f.alt - ft) * 0.05)); c.strokeStyle = cyan; c.lineWidth = f.pick ? 2 : 4; c.beginPath(); c.moveTo(0, y1); c.lineTo(W * 0.22, y1); c.stroke(); c.lineWidth = f.pick ? 4 : 2; c.beginPath(); c.moveTo(W * 0.78, y2); c.lineTo(W, y2); c.stroke(); c.font = '600 15px system-ui, sans-serif'; c.fillText(String(f.spd), W * 0.11, 14); c.fillText(String(f.alt), W * 0.89, 14); }
+    } else if (f.bug) { const a = (f.hdg - Q.heading(st.psi || 0)) * Math.PI / 180, r = W * 0.38, cy = H * 0.55; c.save(); c.translate(W / 2, cy); c.rotate(a); c.fillStyle = cyan; c.beginPath(); c.moveTo(0, -r); c.lineTo(-8, -r - 14); c.lineTo(8, -r - 14); c.fill(); c.restore(); c.font = '600 18px system-ui, sans-serif'; c.fillText(String(f.hdg || 360).padStart(3, '0'), W - 26, 16); }
+    if (f.ls) { const M = FM(), l = M && M.ils ? M.ils() : null, dots = (x, y, dx, dy) => { c.strokeStyle = '#e8eef8'; c.lineWidth = 1.5; for (const d of [-2, -1, 1, 2]) { c.beginPath(); c.arc(x + d * dx, y + d * dy, 3, 0, 7); c.stroke(); } }; dots(W / 2, H - 32, 20, 0); dots(W * 0.74, H / 2, 0, 20); c.fillStyle = '#ff6ef2'; const lim = (v) => Math.max(-2.3, Math.min(2.3, v)); if (l) { const x = W / 2 + lim(-l.loc / 0.8) * 20; c.fillRect(x - 5, H - 37, 10, 10); if (l.gs != null) c.fillRect(W * 0.74 - 5, H / 2 + lim(l.gs / 0.35) * 20 - 5, 10, 10); } }
+  }
+  if (f2.brt < 0.99) { c.fillStyle = `rgba(0,0,0,${(1 - f2.brt) * 0.9})`; c.fillRect(0, 0, W, H); }
+}
 // The A340-300's standby instruments: three round electromechanical ones, the horizon over the airspeed and the
 // altimeter (the ISIS replaced them on the later A330s and A340s).
 function stby3(c, W, H, st) {
@@ -1665,6 +1691,26 @@ function taxiCamScreen(c, W, H, P) {
   }, 'NOSE GEAR');
   if (!groundOf(P)) { c.fillStyle = '#ffb000'; c.textAlign = 'center'; c.fillText('NO AIRPORT DATA', W / 2, H * 0.3); }
 }
+// The A350's VIDEO: the camera on the fin: the taxi cameras' picture on the ground, in the air the horizon, the sky's
+// colour and the fuselage under it (LANDSCAPE CAMERA on the overhead switches it).
+function videoScreen(c, W, H, P) {
+  const st = P.state, Q = X5(), brt = Q.val('ped.eng-ecam.video-brt');
+  if (!Q.val('ovh.cabin.commercial')) { c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H); c.font = `600 ${Math.round(H * 0.045)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffb000'; c.fillText('CAMERA OFF', W / 2, H * 0.45); c.fillStyle = '#8d96a0'; c.fillText('OVHD: LANDSCAPE CAMERA', W / 2, H * 0.53); return; }
+  if (st.onGround) taxiCamScreen(c, W, H, P);
+  else {
+    const B = bodyOf(P), G = FG.game, d = G && G.daylight ? G.daylight(st.lat, st.lon, G.state.time) : 1, w = SYS() && SYS().wx ? SYS().wx() : null, dull = w ? w.cover * 0.6 : 0.2, mix = (a, b, k) => a.map((v, i) => Math.round(v + (b[i] - v) * k)), rgb = (v) => `rgb(${v.join()})`;
+    const sky = mix(mix([8, 12, 26], [84, 142, 206], d), [120, 128, 138], dull * d), low = mix(mix([14, 18, 30], [196, 214, 230], d), [150, 155, 160], dull * d), land = mix([8, 10, 9], [84, 100, 66], d);
+    c.save(); c.beginPath(); c.rect(0, 0, W, H); c.clip(); c.translate(W / 2, H * 0.42); c.rotate(-(st.phi || 0) * Math.PI / 180);
+    const hy = (st.theta || 0) * H / 55 - H * 0.10, g = c.createLinearGradient(0, hy - H * 0.8, 0, hy); g.addColorStop(0, rgb(sky)); g.addColorStop(1, rgb(low)); c.fillStyle = g; c.fillRect(-W * 2, -H * 2, W * 4, H * 2 + hy); const q = c.createLinearGradient(0, hy, 0, hy + H * 0.9); q.addColorStop(0, rgb(mix(land, low, 0.55))); q.addColorStop(1, rgb(land)); c.fillStyle = q; c.fillRect(-W * 2, hy, W * 4, H * 3); c.restore();
+    // (the aircraft from its fin: the fuselage ahead, the wings)
+    const lit = (k) => rgb(mix([18, 20, 24], [214, 219, 224], Math.max(0.08, d) * k)); const f = Math.max(-0.3, Math.min(0.3, ((st.load || 1) - 1) * 0.2));
+    c.fillStyle = lit(0.86); for (const q2 of [-1, 1]) { c.beginPath(); c.moveTo(W / 2 + q2 * W * 0.07, H * 0.66); c.lineTo(W / 2 + q2 * W * 0.52, H * (0.80 - 0.05 * f)); c.lineTo(W / 2 + q2 * W * 0.52, H * (0.835 - 0.05 * f)); c.lineTo(W / 2 + q2 * W * 0.09, H * 0.80); c.fill(); }
+    c.fillStyle = lit(1); c.beginPath(); c.moveTo(W / 2 - W * 0.028, H * 0.52); c.quadraticCurveTo(W / 2, H * 0.485, W / 2 + W * 0.028, H * 0.52); c.lineTo(W / 2 + W * 0.13, H); c.lineTo(W / 2 - W * 0.13, H); c.fill();
+    c.fillStyle = 'rgba(0,0,0,.18)'; c.beginPath(); c.moveTo(W / 2 + W * 0.008, H * 0.50); c.lineTo(W / 2 + W * 0.028, H * 0.52); c.lineTo(W / 2 + W * 0.13, H); c.lineTo(W / 2 + W * 0.05, H); c.fill(); void B;
+    c.font = `600 ${Math.round(H * 0.035)}px system-ui, sans-serif`; c.fillStyle = '#e8eef8'; c.textAlign = 'left'; c.textBaseline = 'top'; c.fillText('FIN CAMERA', 8, 6);
+  }
+  if (brt < 0.98) { c.fillStyle = `rgba(0,0,0,${(1 - brt) * 0.85})`; c.fillRect(0, 0, W, H); }
+}
 // The A330neo's OANS button: the airport map (src/oans.js) on both NDs at its trackball's range, whatever their
 // RANGE knobs say; each ND heading up or north up as its MODE knob says.
 function oansScreen(c, W, H, P, side) {
@@ -1686,8 +1732,9 @@ function oansScreen(c, W, H, P, side) {
 const OIS_TABS = ['MAP', 'T.O PERF', 'LDG PERF', 'CHECKLIST'];
 const OIS_RANGES = [0.2, 0.5, 1, 2, 5, 10, 20, 40, 80, 160, 320];
 const OIS_TOP = 0.21; // (the part of the screen kept clear at its top)
+if (FG.a350) FG.a350.oisNext = (side) => { const o = oisSt[side]; o.tab = OIS_TABS[(OIS_TABS.indexOf(o.tab) + 1) % OIS_TABS.length]; }; // (the keyboards' OIS key)
 if (FG.a350) FG.a350.checklist = (side) => { oisSt[side].tab = 'CHECKLIST'; }; // (the keyboards' C/L MENU key)
-const oisSt = [0, 1].map(() => ({ tab: 'MAP', terr: false, nd: { mode: 'PLAN', range: 10, zoom: 1, arpt: true, opt: 'ARPT', needle: ['OFF', 'OFF'] } }));
+const oisSt = (FG.a350 || {}).ois = [0, 1].map(() => ({ tab: 'MAP', terr: false, nd: { mode: 'PLAN', range: 10, zoom: 1, arpt: true, opt: 'ARPT', needle: ['OFF', 'OFF'] } }));
 function oisRange(o, d) {
   const k = OIS_RANGES.findIndex((r) => r >= o.nd.range - 1e-6);
   const to = OIS_RANGES[Math.max(0, Math.min(OIS_RANGES.length - 1, (k < 0 ? 7 : k) + d))];
@@ -1716,6 +1763,9 @@ function oisButtons(W, H, side) {
   return b;
 }
 function ois(c, W, H, st, side) {
+  const Q = X5(), v = Q ? Q.view.ois(side) : null;
+  if (v && v.efb) { oisTablet(c, W, H, side); return; } // (OIS at EFB: what the tablet shows)
+  if (v) side = v.from; // (VIEW OFFSIDE: the other pilot's)
   const o = oisSt[side];
   c.fillStyle = '#0b1016'; c.fillRect(0, 0, W, H);
   c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -1757,21 +1807,30 @@ function ois(c, W, H, st, side) {
     c.fillStyle = val === '✓' ? '#30d158' : '#4fd6ff'; c.textAlign = 'right'; c.fillText(val, W * 0.94, yy); c.textAlign = 'left';
   });
 }
+function oisTablet(c, W, H, side) {
+  c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
+  const t = tablet.canvas, y0 = H * OIS_TOP * 0.55, k = Math.min(W / 1200, (H - y0) / 836);
+  if (t && X5().view.efb(side)) c.drawImage(t, (W - 1200 * k) / 2, y0, 1200 * k, 836 * k);
+  else { c.font = `600 ${Math.round(H * 0.05)}px system-ui, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#ffb000'; c.fillText('EFB NOT CONNECTED', W / 2, H / 2); }
+}
 // A click on an OIS: its button under the place clicked (the face's uv: u across, v up)
-function oisPanel(side, cv) {
+function oisPanel(side0, cv) {
   return {
     hit(uv) {
-      const x = uv.x * cv.width, y = (1 - uv.y) * cv.height;
+      const x = uv.x * cv.width, y = (1 - uv.y) * cv.height, v = X5() ? X5().view.ois(side0) : null, side = v ? v.from : side0;
+      if (v && v.efb) { const y0 = cv.height * OIS_TOP * 0.55, q = Math.min(cv.width / 1200, (cv.height - y0) / 836), a = (x - (cv.width - 1200 * q) / 2) / (1200 * q), b = (y - y0) / (836 * q); return a > 0 && a < 1 && b > 0 && b < 1 && X5().view.efb(side0) ? { c: { tip: () => tipAt(a, b) || 'Tablet', click: () => tapTablet(a, b) }, fx: 0, fy: 0 } : null; }
       const k = oisButtons(cv.width, cv.height, side).find((q) => q.click && x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h);
       return k ? { c: { tip: k.tip, click: k.click }, fx: 0, fy: 0 } : null;
     },
     paint() { paintedAt = 0; },
   };
 }
-// The A350's lower screen: a multifunction display (MFD) for each pilot. FMS: the flight management pages (src/mcdu.js:
+// The A350's lower screen: a multifunction display (MFD) for each pilot; CAPT or F/O OIS ON CENTER puts that information
+// screen there instead. MAIL: the messages; NOTE: the pilot's own notes. FMS: the flight management pages (src/mcdu.js:
 // the keyboards on the pedestal type into them, a click on a line's left or right half is its line select key). SURV:
 // the transponder, TCAS and terrain warnings, their buttons to click. The keyboards' keys choose (src/a350panels.js).
-const MFD_TOP = 0.115, MFD_TABS = [['FMS', 'FMS'], ['SURV', 'SURV']];
+const MFD_TOP = 0.115, MFD_TABS = [['FMS', 'FMS'], ['SURV', 'SURV'], ['MAIL', 'MAIL'], ['NOTE', 'NOTE']];
+const MFD_TIPS = { FMS: 'the flight management pages', SURV: 'transponder, TCAS and terrain', MAIL: 'the messages from air traffic control and the airline', NOTE: 'your own notes, typed on the keyboard' };
 const rad = () => { const x = SYS(); return x && x.S && x.S.radio ? x.S.radio.xpdr : null; };
 const surv = () => { // [group, x, y, w, label, on, click, tip] (0 … 1 of a half)
   const X = rad(), y = SYS(), b = [];
@@ -1788,7 +1847,8 @@ const surv = () => { // [group, x, y, w, label, on, click, tip] (0 … 1 of a ha
 let gpwsAt = null;
 const gpwsCtl = () => { if (!gpwsAt) { gpwsAt = {}; if (FG.panels && FG.panels.MODULES && FG.panels.MODULES.gpws) for (const q of FG.panels.MODULES.gpws({ kind: 'a350', nEng: 2 }).controls) for (const t of ['GPWS TERR', 'GPWS SYS', 'G/S MODE', 'FLAP MODE']) if (String(typeof q.tip === 'function' ? q.tip() : q.tip || '').startsWith(t)) gpwsAt[t] = q; } return gpwsAt; };
 function mfd(c, W, H) {
-  const A = FG.a350 || { mfd: ['FMS', 'SURV'] }, w = W / 2;
+  const A = FG.a350 || { mfd: ['FMS', 'SURV'] }, w = W / 2, Q = X5();
+  if (Q && Q.X.oisCtr) { const s = P_().state; ois(c, W, H, { mass: s.mass, h: s.h, onGround: s.onGround, name: s.spec && s.spec.name, vr: s.spec && s.spec.vr }, Q.X.oisCtr - 1); return; }
   for (const side of [0, 1]) {
     c.save(); c.translate(side * w, 0); c.beginPath(); c.rect(0, 0, w, H); c.clip();
     c.fillStyle = '#0a0d11'; c.fillRect(0, 0, w, H);
@@ -1796,10 +1856,20 @@ function mfd(c, W, H) {
     c.textBaseline = 'middle'; c.textAlign = 'center';
     // the bar with its menus
     c.fillStyle = '#59626d'; c.fillRect(0, 0, w, H * 0.05);
-    f(fs); c.fillStyle = '#f2f5f8'; c.fillText(page === 'SURV' ? 'SURV' : `FMS ${side + 1}`, w * 0.5, H * 0.026);
+    f(fs); c.fillStyle = '#f2f5f8'; const fms = Q ? Q.view.fms(side) : { n: side + 1, ok: true };
+    c.fillText(page === 'FMS' ? `FMS ${fms.n}` : page === 'MAIL' ? 'MAILBOX' : page === 'NOTE' ? 'NOTES' : 'SURV', w * 0.5, H * 0.026);
     MFD_TABS.forEach(([id, l], i) => { const x = w * (0.02 + i * 0.24), on = page === id; c.fillStyle = on ? '#0a0d11' : '#39414b'; c.fillRect(x, H * 0.056, w * 0.225, H * 0.048); c.strokeStyle = '#8d96a0'; c.lineWidth = 1.5; c.strokeRect(x, H * 0.056, w * 0.225, H * 0.048); c.fillStyle = on ? '#ffffff' : '#c3ccd5'; c.fillText(l, x + w * 0.1125, H * 0.081); });
     c.fillStyle = '#8d96a0'; c.fillRect(0, H * 0.106, w, 2);
-    if (page === 'FMS') {
+    if (page === 'FMS' && !fms.ok) {
+      f(fs * 1.4); c.fillStyle = '#ffb000'; c.fillText(`FMS ${fms.n} FAULT`, w / 2, H * 0.42); f(fs); c.fillStyle = '#4fd6ff'; c.fillText(`FMS SWITCH: BOTH ON ${fms.n === 1 ? 2 : 1}`, w / 2, H * 0.5);
+    } else if (page === 'MAIL' || page === 'NOTE') {
+      const X = Q ? Q.X : null, mono = (k, b = 600) => { c.font = `${b} ${Math.round(k)}px ui-monospace, Consolas, monospace`; }, x0 = w * 0.05, n = Math.floor((w * 0.9) / (fs * 0.9 * 0.602));
+      c.textAlign = 'left'; let y = H * 0.155; const put = (t, col) => { mono(fs * 0.9); c.fillStyle = col; c.fillText(t, x0, y); y += fs * 1.25; };
+      const fold = (t) => { const o = []; for (const row of String(t).split('\n')) { let l = ''; for (const q of row.split(' ')) { const z = l ? `${l} ${q}` : q; if (z.length > n && l) { o.push(l); l = q; } else l = z; while (l.length > n) { o.push(l.slice(0, n)); l = l.slice(n); } } o.push(l); } return o; };
+      if (page === 'NOTE') { const l = fold(`${X ? X.note[side] : ''}${Math.floor(performance.now() / 500) % 2 ? '_' : ' '}`); if (X && !X.note[side]) { put('TYPE ON THE KEYBOARD', '#8d96a0'); put('NOTE PAD: BACK   ESC: CLEAR', '#8d96a0'); y += fs * 0.6; } l.slice(-18).forEach((t) => put(t, '#e8eef8')); }
+      else if (!X || !X.mail.length) put('NO MESSAGE', '#30d158');
+      else for (const m of X.mail) { if (y > H * 0.93) break; const hm = `${String(Math.floor((m.at % 1440) / 60)).padStart(2, '0')}${String(Math.floor(m.at % 60)).padStart(2, '0')}Z`; put(`${hm} ${m.from}`, m.from === 'ATC' ? '#4fd6ff' : '#30d158'); fold(m.text).forEach((t) => { if (y < H * 0.97) put(t, '#e8eef8'); }); y += fs * 0.5; }
+    } else if (page === 'FMS') {
       if (FG.mcdu && FG.mcdu.draw) { c.save(); c.translate(0, H * MFD_TOP); FG.mcdu.draw(c, w, H * (1 - MFD_TOP)); c.restore(); }
       // (the box where the keyboard's words stand)
       const row = H * (1 - MFD_TOP) / 14.2, y = H * MFD_TOP + row * 13.05; c.strokeStyle = '#4fd6ff'; c.lineWidth = 1.5; c.strokeRect(w * 0.015, y, w * 0.97, row * 1.08);
@@ -1826,8 +1896,10 @@ function mfdPanel(cv) {
       if (!A) return null;
       const say = (tip, click) => ({ c: { tip, click: () => { click(); paintedAt = 0; } }, fx: 0, fy: 0 });
       void W; void H;
-      if (y > 0.05 && y < 0.106) { const i = Math.floor((x - 0.02) / 0.24); return MFD_TABS[i] ? say(`MFD: ${MFD_TABS[i][0] === 'FMS' ? 'the flight management pages' : 'transponder, TCAS and terrain'}`, () => { A.mfd[side] = MFD_TABS[i][0]; }) : null; }
+      if (X5() && X5().X.oisCtr) return oisPanel(X5().X.oisCtr - 1, cv).hit(uv);
+      if (y > 0.05 && y < 0.106) { const i = Math.floor((x - 0.02) / 0.24); return MFD_TABS[i] ? say(`MFD: ${MFD_TIPS[MFD_TABS[i][0]]}`, () => { A.mfd[side] = MFD_TABS[i][0]; if (MFD_TABS[i][0] === 'MAIL' && X5()) for (const m of X5().X.mail) m.ack = 1; }) : null; }
       if (A.mfd[side] === 'SURV') { const k = surv().find((q) => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + 0.052); return k ? say(k.tip, k.click) : null; }
+      if (A.mfd[side] !== 'FMS') return null;
       // (the page's six pairs of lines: src/mcdu.js draw)
       const row = (y - MFD_TOP) / (1 - MFD_TOP) * 14.2, n = Math.floor((row - 1.25) / 2) + 1;
       return n >= 1 && n <= 6 ? say(`Flight management: line ${n}, ${x < 0.5 ? 'left' : 'right'}`, () => { if (FG.mcdu) FG.mcdu.press('lsk', `${x < 0.5 ? 'L' : 'R'}${n}`); }) : null;
@@ -1836,7 +1908,9 @@ function mfdPanel(cv) {
   };
 }
 // The PFD with the FMA above it (the FMGC's), in W × H.
-function pfdScreen(c, W, H, P) {
+function pfdScreen(c, W, H, P, side = 0) {
+  const Q = X5();
+  P.state.pfdOf = Q ? { vv: Q.view.vv(side), metric: Q.view.metric(), ls: Q.view.ils() } : null; // (what this side's EFIS panel shows on it: src/pilot.js pfd)
   c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
   const M = FM();
   const h = M ? 48 + 270 : 270, k = Math.min(W / 400, H / h);
@@ -1845,15 +1919,46 @@ function pfdScreen(c, W, H, P) {
   c.restore();
   // (the PFD itself through FG.pilot.panel, into the part under the FMA)
   c.save(); c.translate(0, M ? (H - h * k) / 2 + 48 * k : 0); P.panel(c, 'pfd', W, M ? 270 * k : H); c.restore();
+  P.state.pfdOf = null;
 }
+// The A350's own switches (src/a350sys.js), when its deck is the one flown.
+const X5 = () => (FG.a350sys && FG.a350sys.on ? FG.a350sys : null);
 // The ND: the FMGC's (flight plan, modes, ranges) when it is on, else the plain one.
 function ndScreen(c, W, H, P, side = 0) {
+  const Q = X5();
+  if (Q && Q.view.taxi(side)) { taxiCamScreen(c, W, H, P); return; } // (the EFIS panel's TAXI)
   { const x = SYS(); if (D.oans && FG.oans && x && x.S.misc && x.S.misc.oans) { oansScreen(c, W, H, P, side); return; } }
   const M = FM();
   if (!M) { P.panel(c, 'nd', W, H); return; }
   c.fillStyle = '#000'; c.fillRect(0, 0, W, H);
-  const k = Math.min(W, H) / 324;
-  c.save(); c.translate((W - 324 * k) / 2, (H - 324 * k) / 2); c.scale(k, k); M.drawNd(c, side); c.restore();
+  const k = Math.min(W, H) / 324, vd = Q && H - 324 * k > 60; // (the A350's tall ND: the vertical display under the map)
+  c.save(); c.translate((W - 324 * k) / 2, vd ? 0 : (H - 324 * k) / 2); c.scale(k, k); M.drawNd(c, side); c.restore();
+  if (vd) { c.save(); c.translate(0, 324 * k); verticalDisplay(c, W, H - 324 * k, P, side, M); c.restore(); }
+}
+// The vertical display: the ground along the way ahead (VD AZIM turns it aside) and how the aircraft goes over it.
+const vdAt = [0, 1].map(() => ({ at: 0, busy: false, h: null, range: 0, key: '' }));
+function verticalDisplay(c, W, H, P, side, M) {
+  const st = P.state, Q = X5(), A = P.api, nd = (M.F.nds && M.F.nds[side]) || {}, range = Math.max(10, nd.range || 40), az = Q.view.azim(side), V = vdAt[side], N = 36, now = performance.now();
+  const key = `${range}|${az}`;
+  if (FG.flat && FG.flat.heightsAt && !V.busy && (now - V.at > 4000 || key !== V.key)) {
+    V.busy = true; V.at = now; V.key = key;
+    const a = ((st.track ?? st.psi) + az) * Math.PI / 180, pts = Array.from({ length: N + 1 }, (_, i) => { const d = (range * 1852 * i) / N; return [st.lat + (d * Math.cos(a)) / 111320, st.lon + (d * Math.sin(a)) / (111320 * Math.cos(st.lat * Math.PI / 180))]; });
+    FG.flat.heightsAt(pts, range > 80 ? 8 : 10).then((h) => { V.h = h; V.range = range; }, () => {}).finally(() => { V.busy = false; });
+  }
+  const x0 = W * 0.13, x1 = W * 0.97, y0 = H * 0.90, y1 = H * 0.10, alt = st.h / A.FT, top = Math.max(4000, Math.ceil((alt * 1.35 + 1500) / 2000) * 2000), Y = (ft) => y0 - ((y0 - y1) * Math.max(-200, ft)) / top, X = (nm) => x0 + ((x1 - x0) * nm) / range;
+  c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H); c.strokeStyle = '#59626d'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 1); c.lineTo(W, 1); c.moveTo(x0, y1); c.lineTo(x0, y0); c.lineTo(x1, y0); c.stroke();
+  c.save(); c.beginPath(); c.rect(x0, 2, x1 - x0, y0 - 2); c.clip();
+  if (V.h && V.range === range) {
+    c.beginPath(); c.moveTo(x0, y0); let worst = 0; V.h.forEach((h, i) => { const ft = (h ?? 0) / A.FT; if (h != null && ft > alt - 500) worst = Math.max(worst, ft > alt ? 2 : 1); c.lineTo(X((range * i) / N), Y(ft)); }); c.lineTo(x1, y0); c.closePath();
+    c.fillStyle = worst === 2 ? '#8f2a22' : worst ? '#8a6a1c' : '#5b4227'; c.fill(); c.strokeStyle = '#b98a52'; c.lineWidth = 1.5; c.stroke();
+  }
+  // where it goes: the flight path angle; the altitude picked
+  c.strokeStyle = '#30d158'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, Y(alt)); c.lineTo(x1, Y(alt + (Math.tan(st.onGround ? 0 : st.gamma || 0) * range * 1852) / A.FT)); c.stroke();
+  if (M.F.fcu) { c.strokeStyle = '#4fd6ff'; c.lineWidth = 1.5; c.setLineDash([5, 5]); c.beginPath(); c.moveTo(x0, Y(M.F.fcu.alt)); c.lineTo(x1, Y(M.F.fcu.alt)); c.stroke(); c.setLineDash([]); }
+  c.restore();
+  c.fillStyle = '#ffd60a'; c.beginPath(); c.moveTo(x0 + 12, Y(alt)); c.lineTo(x0 - 4, Y(alt) - 6); c.lineTo(x0 - 4, Y(alt) + 6); c.fill();
+  c.font = `600 ${Math.round(H * 0.105)}px ui-monospace, monospace`; c.textBaseline = 'middle'; c.textAlign = 'right'; c.fillStyle = '#c9d2da'; for (const f of [0, 0.5, 1]) c.fillText(String(Math.round((top * f) / 100)), x0 - 8, Y(top * f));
+  c.textAlign = 'left'; c.fillStyle = az ? '#ffb000' : '#8d96a0'; c.fillText(az ? `VD ${Math.abs(az)}° ${az < 0 ? 'L' : 'R'}` : 'VD', x0 + 8, H * 0.09 + 4); c.textAlign = 'right'; c.fillStyle = '#4fd6ff'; c.fillText(`${range} NM`, x1, H * 0.09 + 4);
 }
 // The E/WD: N1 for each engine, the flaps, and the warnings, cautions and memo (src/systems.js) below.
 const ECOL = { red: '#ff3b30', amber: '#ffb000', cyan: '#4fd6ff', green: '#30d158', white: '#e8eef8' };
@@ -1878,13 +1983,15 @@ function ewdScreen(c, W, H, P) {
     c.fillStyle = '#4fd6ff'; c.beginPath(); c.arc(cx + Math.cos(ta) * (r + W * 0.012), cy + Math.sin(ta) * (r + W * 0.012), W * 0.008, 0, 7); c.fill();
     c.font = `600 ${Math.round(W * (n > 2 ? 0.04 : 0.05))}px ui-monospace, monospace`;
     c.fillStyle = off ? '#ffb000' : '#30d158';
-    c.fillText(off && s.n1[i] < 2 ? 'XX' : s.n1[i].toFixed(1), cx + r * 0.15, cy + r * 0.55);
+    const alive = X5() && X5().view.fadec(i); // (FADEC GND PWR: its numbers there with the engine off)
+    if (alive && off) c.fillStyle = '#30d158';
+    c.fillText(off && s.n1[i] < 2 && !alive ? 'XX' : s.n1[i].toFixed(1), cx + r * 0.15, cy + r * 0.55);
     if (e && e.fire) { c.fillStyle = '#ff3b30'; c.font = `700 ${Math.round(W * 0.035)}px system-ui, sans-serif`; c.fillText('FIRE', cx, cy - r * 0.35); }
     if (e && e.start) { c.fillStyle = '#e8eef8'; c.font = `600 ${Math.round(W * 0.03)}px system-ui, sans-serif`; c.fillText('AVAIL', cx, cy - r * 0.35); }
     c.fillStyle = '#e8eef8'; c.font = `${Math.round(W * 0.032)}px system-ui, sans-serif`; c.fillText(String(i + 1), cx, cy + r * 1.15);
   }
   c.fillStyle = '#4fd6ff'; c.font = `600 ${Math.round(W * 0.034)}px system-ui, sans-serif`;
-  c.fillText(s.spec.gauge || 'N1 %', W / 2, H * 0.19 + r * 1.15);
+  c.fillText(s.spec.gauge || 'N1 %', n === 2 ? W * 0.4 : W / 2, H * 0.19 + r * 1.15);
   // thrust limit and the flaps
   c.textAlign = 'right'; c.font = `600 ${Math.round(W * 0.04)}px system-ui, sans-serif`;
   c.fillStyle = '#4fd6ff'; c.fillText(P.api.detentName(s.lever), W * 0.97, H * 0.05);
@@ -1898,13 +2005,15 @@ function ewdScreen(c, W, H, P) {
   // the lower half: warnings and memo
   c.strokeStyle = '#e8eef8'; c.lineWidth = 2; c.beginPath(); c.moveTo(W * 0.03, H * 0.54); c.lineTo(W * 0.97, H * 0.54); c.stroke();
   const lines = sys ? sys.ecamLines() : [];
-  const fs = Math.round(H * 0.048);
+  const Q5 = X5(), left = Q5 ? Q5.ecamView(lines, 8) : lines.slice(0, 8);
+  // (as large as the longest line leaves room for: half a screen is narrow)
+  const fs = Math.round(Math.min(H * 0.048, (W * 0.93) / (0.602 * Math.max(24, ...left.map((l) => l[0].length)))));
   c.font = `600 ${fs}px ui-monospace, Consolas, monospace`; c.textAlign = 'left';
-  const left = lines.slice(0, 8);
-  left.forEach(([t, col], i) => {
+  left.forEach(([t, col, marked], i) => {
+    const y = H * 0.59 + i * H * 0.0535;
+    if (marked) { c.strokeStyle = ECOL.cyan; c.lineWidth = 2; c.strokeRect(W * 0.02, y - fs * 0.56, W * 0.96, fs * 1.1); } // (the ECAM's marker)
     if (!col) return;
     c.fillStyle = ECOL[col] || ECOL.white;
-    const y = H * 0.59 + i * fs * 1.12;
     c.fillText(t, W * 0.04, y);
     if (col === 'red' && /FIRE/.test(t)) { c.strokeStyle = ECOL.red; c.lineWidth = 1.5; c.beginPath(); c.moveTo(W * 0.04, y + fs * 0.55); c.lineTo(W * 0.04 + c.measureText(t).width, y + fs * 0.55); c.stroke(); }
   });
@@ -1914,6 +2023,7 @@ function ewdScreen(c, W, H, P) {
 function sdScreen(c, W, H, P) {
   const s = P.state, sys = SYS();
   if (D.taxiCam && sys && sys.S.misc && sys.S.misc.taxiCam && s.onGround) { taxiCamScreen(c, W, H, P); return; }
+  if (X5() && X5().view.video()) { videoScreen(c, W, H, P); return; }
   // the page: the ECAM control panel's, or the one the systems call up (src/aircraft.js sdPage)
   const pg = sys && sys.sdPage ? sys.sdPage() : sys && sys.S.eng.some((e) => e.fire || e.start || !e.run) ? 'ENG' : sys && (sys.S.apu.n > 1 || sys.S.apu.fire) ? 'APU' : 'WHEEL';
   const engPage = pg === 'ENG', apuPage = pg === 'APU';
@@ -1959,7 +2069,7 @@ function sdScreen(c, W, H, P) {
 }
 
 // After a screen is drawn: dark without power, the failure flags of a pilot's IR (src/aircraft.js), its brightness.
-const SCREEN_IDS = { ewdsd: ['ewd', 'sd'], mfd: ['mcdu1', 'mcdu2'], stby3: ['isis'], pfd: ['pfd'], nd: ['nd'], 'pfdnd-c': ['pfd', 'nd'], 'pfdnd-f': ['pfd', 'nd'], ewd: ['ewd'], sd: ['sd'], isis: ['isis'], isnd: ['isis'], ois: ['sd'], 'ois-f': ['sd'] };
+const SCREEN_IDS = { ewdsd: ['ewd', 'sd'], mfd: ['mcdu1', 'mcdu2'], stby3: ['isis'], pfd: ['pfd'], nd: ['nd'], 'pfdnd-c': ['pfd', 'nd'], 'pfdnd-f': ['pfd', 'nd'], ewd: ['ewd'], sd: ['sd'], isis: ['isis'], isnd: ['isis'], ois: ['sd'], 'ois-c': ['ois1'], 'ois-f': ['ois2'] };
 function finish(c, W, H, sc) {
   const sys = SYS();
   if (!sys || !sys.screenOn) return;
@@ -1998,7 +2108,7 @@ function paintScreens(now, P) {
       // PFD outboard, ND inboard
       const pfdLeft = sc.kind === 'pfdnd-c';
       c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
-      c.save(); c.translate(pfdLeft ? 0 : W / 2, 0); pfdScreen(c, W / 2, H, P); c.restore();
+      c.save(); c.translate(pfdLeft ? 0 : W / 2, 0); pfdScreen(c, W / 2, H, P, sc.side); c.restore();
       c.save(); c.translate(pfdLeft ? W / 2 : 0, 0); ndScreen(c, W / 2, H, P, sc.side); c.restore();
       c.fillStyle = '#1a1d21'; c.fillRect(W / 2 - 2, 0, 4, H);
     } else if (sc.kind === 'pfd') pfdScreen(c, W, H, P);
@@ -2009,8 +2119,7 @@ function paintScreens(now, P) {
     } else if (sc.kind === 'mfd') mfd(c, W, H);
     else if (sc.kind === 'ewd') ewdScreen(c, W, H, P);
     else if (sc.kind === 'sd') sdScreen(c, W, H, P);
-    else if (sc.kind === 'isis') isis(c, W, H, info);
-    else if (sc.kind === 'isnd') isnd(c, W, H, info);
+    else if (sc.kind === 'isis' || sc.kind === 'isnd') standby(c, W, H, info, sc.kind === 'isnd' ? 1 : 0);
     else if (sc.kind === 'stby3') stby3(c, W, H, info);
     else ois(c, W, H, info, sc.kind === 'ois-f' ? 1 : 0);
     finish(c, W, H, sc);
@@ -2204,7 +2313,7 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   if ((real || (grafted && !shelled)) && !fg.pack) fgLoad();
   if (shelled && !cabin.data) shellLoad();
   // (the A350's real deck needs its cabin; without it the simple one, with the A320's modules)
-  const shell = shelled ? cabin.data : null;
+  const shell = shelled && sysLoaded ? cabin.data : null;
   const key = `${real && fg.pack ? 'fg-' : shell ? 's-' : grafted && fg.pack ? 'g-' : ''}${kind}${nEng}`;
   if (!pits[key]) pits[key] = real && fg.pack ? buildFg(kind, nEng) : shell ? buildA350(nEng, shell) : grafted && fg.pack ? graft(build(kind, nEng, true)) : build(kind, nEng);
   const was = pit;
@@ -2246,6 +2355,17 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   else pit.sun.intensity = 0;
   pit.dome.intensity = L ? { OFF: 0, DIM: 1.2, BRT: 3.2 }[L.dome] : 2.5 * (1 - d);
   pit.flood.intensity = L ? 2.2 * L.flood : 0;
+  if (pit.lamps) { // (the A350's own lamps: src/a350sys.js)
+    const V5 = X5(), q = V5 ? V5.view.lamps() : { storm: 0, dome: 0, side: [[0, 0, 0], [0, 0, 0]] };
+    if (q.dome > 0.04 && L && L.dome !== 'OFF') pit.dome.intensity = 3.2 * q.dome;
+    if (q.storm) { pit.dome.intensity = 4.2; pit.flood.intensity = 2.6; }
+    pit.lamps.forEach((l, i) => { // (one lamp a side, where the brightest of its three switches has it: the lap, the console, the footwell)
+      const v = q.side[i], k = v[0] >= v[1] && v[0] >= v[2] ? 0 : v[1] >= v[2] ? 1 : 2, x = i ? 1 : -1;
+      l.intensity = [1.6, 1.4, 1.5][k] * Math.max(...v); l.visible = l.intensity > 0; l.position.set(x * [0.62, 0.98, 0.53][k], [0.10, 0.05, 0.62][k], [0.34, 0.10, -0.62][k]);
+    });
+    const fog = V5 ? V5.view.fog() : [0, 0, 0], m = 0.2 + 0.75 * d; pit.mist.forEach((b, i) => { b.material.opacity = Math.min(0.92, fog[i]); b.visible = fog[i] > 0.01; b.material.color.setRGB(m * 0.9, m * 0.95, m); });
+    const sm = V5 ? V5.view.smoke() : 0; pit.haze.visible = sm > 0.01; pit.haze.material.opacity = 0.75 * sm; pit.haze.material.color.setScalar(0.12 + 0.45 * d + 0.15 * pit.dome.intensity / 4);
+  }
   const glow = (0.15 + 0.85 * (1 - d)) * (L ? 0.15 + 0.85 * L.integ : 1);
   // (the A350's plates: by day too their windows and lights shine, their lettering is white)
   for (const m of pit.lit) m.emissive.setScalar(pit.cabin ? Math.max(glow * 0.9, 0.42) : glow * 0.9);
@@ -2260,6 +2380,7 @@ export function draw(renderer, gl, { sunB, day, fov, look, lookDown }) {
   camera.up.set(-Math.sin(yaw) * Math.sin(pitch), -Math.cos(yaw) * Math.sin(pitch), Math.cos(pitch));
   camera.lookAt(-ex + Math.sin(yaw) * Math.cos(pitch), hy + Math.cos(yaw) * Math.cos(pitch), hz + Math.sin(pitch));
   camera.updateMatrixWorld();
+  if (pit.haze) pit.haze.position.copy(camera.position);
   // (drawing the shadows, three.js goes back to the size the window had at the start: the deck was far too big after a resize)
   const pr = renderer.getPixelRatio();
   renderer.setViewport(0, 0, W / pr, H / pr);
@@ -2286,6 +2407,7 @@ function shadows(renderer, now, day) {
   }
   for (const [m] of C.glossy) m.envMapIntensity = m.userData.k * (0.05 + 0.75 * day);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+  if (!L.shadow.map) L.shadow.needsUpdate = true; // (a flight begun at night: without a first map the cabin isn't drawn at all)
   if (L.intensity > 0) {
     sunNow.copy(L.position).sub(L.target.position).normalize();
     if (sunNow.distanceToSquared(sunWas) > 9e-6 || now - shadowsAt > 1500 || !shadowsAt) { if (now - (C.shAt || 0) > (soft ? 200 : 60)) { C.shAt = shadowsAt = now; sunWas.copy(sunNow); L.shadow.needsUpdate = true; } }
@@ -2384,7 +2506,8 @@ function fgSpot(label, near) {
   }
   return use.reduce((a, p) => a.add(p), new THREE.Vector3()).divideScalar(use.length).toArray();
 }
-FG.cockpit3d = { lean, view, get leaning() { return leaning; }, tabletKey: () => lean(leaning == null ? (seat.x < 0 ? 1 : 0) : null), get windowOpen() { return windowOpen(); },
+FG.cockpit3d = { lean, view, get leaning() { return leaning; }, get side() { return seat.x != null && seat.x < 0 ? 1 : 0; }, // (whose seat: 0 the captain's, 1 the first officer's)
+  tabletKey: () => lean(leaning == null ? (seat.x < 0 ? 1 : 0) : null), get windowOpen() { return windowOpen(); },
   windows: () => (pit && pit.cabin ? pit.cabin.win : null), crank: (i) => { if (pit && pit.cabin) windowCrank(pit.cabin.win[i], i); },
   get pit() { return pit; }, get clickCount() { return clickCount; }, fgSpot, get drawnAt() { return drawnAt; }, clicks, has, draw, eye, project: (p) => new THREE.Vector3(...p).project(camera).toArray(),
   hitAt(x, y) { const h = pick({ clientX: x, clientY: y }); return h ? { tip: typeof h.c.tip === 'function' ? h.c.tip() : h.c.tip || '', shown: shown() } : { tip: null, shown: shown() }; }, get EYE_X() { const k = FG.pilot && kindOf(FG.pilot.type); return seat.x != null && k ? seat.x : pit && pit.kind === k && pit.shell ? pit.D.EYE_X : (k ? DECKS[k] : DECKS.a350).EYE_X; }, move }; // (move: the views, Ctrl + arrows) // (the game's view3d.js draws through this)

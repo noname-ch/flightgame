@@ -38,7 +38,7 @@
   // would have its switches; set(what, v, i) → true when it took the switch; step(dt); warnings() / cautions() →
   // names; proc(name, add, air) → the procedure's lines under its name on the E/WD; memo() → green memo names;
   // starved(i) → true when engine i gets no fuel; lights(L) → the exterior lights after power; sd(c, W, H, page) →
-  // true when it drew that SD page; filter(w) → the HUD's warnings it leaves.
+  // true when it drew that SD page; restored(S): the state put back from a checkpoint; filter(w) → the HUD's warnings it leaves.
   const plugins = [];
   const fresh = (n) => ({
     startAt: null,
@@ -117,7 +117,8 @@
   // Air for an engine start: the APU's bleed, another engine turning, or ram air fast enough to windmill it up.
   // (another engine's air only with its bleed valve open: src/aircraft.js S.air)
   const engBleed = (j) => !S.air || !!S.air.engBleed[j];
-  const startAir = (i) => (S.apu.avail && S.apu.bleed) || S.eng.some((e, j) => j !== i && e.run === 1 && engBleed(j)) || (!s.onGround && A.ias() > 220);
+  const crossBleed = () => { const h = FG.a350sys && FG.a350sys.hooks(); return !h || h.startAir(); }; // (the A350's X BLEED shut: no air from the other side)
+  const startAir = (i) => (S.apu.avail && S.apu.bleed) || (S.eng.some((e, j) => j !== i && e.run === 1 && engBleed(j)) && crossBleed()) || (!s.onGround && A.ias() > 220);
   // The fuel to engine i is cut: master off, or its FIRE pushbutton pushed.
   const fuelCut = (e) => !e.master || e.firePb;
 
@@ -384,7 +385,7 @@
   function warnings() {
     if (!ready()) return [];
     const w = [];
-    for (const t of currentWarnings()) w.push([`${t} — 0: overhead (FIRE p/b, AGENT)`, 'red']);
+    for (const t of currentWarnings()) w.push([/ FIRE$/.test(t) ? `${t} — 0: overhead (FIRE p/b, AGENT)` : t, 'red']);
     for (const t of currentCautions()) w.push([t, 'amber']);
     return w;
   }
@@ -411,7 +412,7 @@
   }
   // ---------- checkpoints ----------
   const snapshot = () => (S ? structuredClone(S) : null);
-  function restore(snap) { if (snap) { S = structuredClone(snap); refreshAll(); } }
+  function restore(snap) { if (snap) { S = structuredClone(snap); for (const p of plugins) if (p.restored) p.restored(S); refreshAll(); } }
 
   // ---------- the panels as pages (src/panels.js draws them: the same modules as the 3D flight deck's) ----------
   const listeners = new Set(); // (the 3D deck and the pages repaint their panels when a switch moves)

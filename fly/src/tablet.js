@@ -84,7 +84,7 @@ function bar(col) { // the line at the top: the time, the flight, the battery; a
   text(`${hhmm(utc())} UTC`, 34, 26, 22, col, 'left', 600);
   text(p ? `${p.from || '----'} – ${p.to || '----'}` : s.spec ? s.spec.name : '', W / 2, 26, 22, col, 'center', 600);
   for (let i = 0; i < 4; i++) box(W - 190 + i * 11, 34 - i * 5 - 6, 7, 6 + i * 5, 2, col);
-  ring(W - 128, 15, 44, 22, 6, col, 2); box(W - 124, 19, 34, 14, 3, K.green); box(W - 82, 21, 4, 10, 2, col);
+  ring(W - 128, 15, 44, 22, 6, col, 2); { const X5 = FG.a350sys && FG.a350sys.on ? FG.a350sys.X : null, v = X5 ? X5.batt[0] : 0.8; box(W - 124, 19, Math.max(3, 36 * v), 14, 3, v < 0.2 ? K.red : K.green); } // (charged while PC PWR is in) box(W - 82, 21, 4, 10, 2, col);
   if (S.near) { hit(W - 74, 0, 74, 56, 'Lean back', () => FG.cockpit3d && FG.cockpit3d.lean(null)); line([[W - 52, 17], [W - 32, 36]], col, 4); line([[W - 32, 17], [W - 52, 36]], col, 4); }
   if (S.app) { hit(W / 2 - 220, H - 44, 440, 44, 'Home', () => go(null)); box(W / 2 - 110, H - 20, 220, 8, 4, col); }
 }
@@ -235,6 +235,10 @@ function sign(k, x, y, col) {
   if (/^fail|birds/.test(k)) { hoop(x, y, 22, col, 5); for (let i = 0; i < 6; i++) { const a = (i * Math.PI) / 3; line([[x, y], [x + Math.cos(a) * 20, y + Math.sin(a) * 20]], col, 4); } return; }
   if (k === 'elec') { shape([[4, -28], [-16, 4], [-2, 4], [-6, 28], [16, -6], [2, -6]].map(([a, b]) => [x + a, y + b]), col); return; }
   if (k === 'hyd') { shape([[0, -26], [17, 4], [12, 20], [0, 26], [-12, 20], [-17, 4]].map(([a, b]) => [x + a, y + b]), col); return; }
+  if (k === 'cargo') { box(x - 22, y - 2, 44, 28, 5, col); shape(FLAME.map(([a, b]) => [x + a * 0.6, y - 14 + b * 0.55]), col); return; }
+  if (k === 'smoke') { for (let i = 0; i < 3; i++) dot(x - 14 + i * 14, y + 8 - i * 11, 12 - i * 2, col); return; }
+  if (k === 'leak') { shape([[0, -26], [17, 4], [12, 20], [0, 26], [-12, 20], [-17, 4]].map(([a, b]) => [x + a * 0.7 - 8, y + b * 0.8 - 4]), col); dot(x + 16, y + 20, 5, col); dot(x + 20, y + 4, 3.5, col); return; }
+  if (k === 'computers') { ring(x - 22, y - 20, 44, 32, 5, col, 5); box(x - 10, y + 18, 20, 5, 2, col); line([[x - 7, y - 11], [x + 7, y + 3]], col, 4); line([[x + 7, y - 11], [x - 7, y + 3]], col, 4); return; }
   if (k === 'press' || k === 'rough') { for (let i = -1; i < 2; i++) line([[-24, 0], [-12, -9], [0, 0], [12, 9], [24, 0]].map(([a, b]) => [x + a, y + b + i * 16]), col, 5); return; }
   if (k === 'dive') { line([[x - 16, y - 24], [x + 12, y + 16]], col, 7); shape([[x + 20, y + 28], [x - 4, y + 18], [x + 18, y + 2]], col); return; }
   if (k === 'gear') { dot(x - 14, y + 16, 9, col); dot(x + 14, y + 16, 9, col); line([[x, y - 24], [x, y + 4], [x - 14, y + 14]], col, 5); line([[x, y + 4], [x + 14, y + 14]], col, 5); return; }

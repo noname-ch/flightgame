@@ -900,6 +900,34 @@
       c.fillText(n.id, x + 7, y + 7);
     }
   }
+  // The A350's weather radar: what its beam meets, looked up on a fan of rays every few seconds (the game's weather and
+  // its storm cells): green light, yellow, red heavy rain, storms in magenta; ELEVN tips the beam (over the tops: nothing;
+  // into the ground: the ground), GAIN shows more or less.
+  const radar = [0, 1].map(() => ({ at: 0, list: [], key: '' }));
+  function drawRadar(c, here, range, xy, ppn, cx, cy, side, Q) {
+    const V = radar[side], now = performance.now(), tilt = Q.view.tilt(side), gain = Q.view.gain(side), key = `${range}|${tilt}|${gain}`;
+    if (G.weatherAt && G.state && (now - V.at > 5000 || (key !== V.key && now - V.at > 400))) {
+      V.at = now; V.key = key; V.list = [];
+      const alt = s.h / FT, t = G.state.time, NA = 31, NR = 12, hAt = (d) => alt + d * 6076 * Math.tan(tilt * R);
+      const cells = G.stormCells ? G.stormCells({ s: here.lat - range / 55, n: here.lat + range / 55, w: here.lon - range / 40, e: here.lon + range / 40 }, t) || [] : [];
+      for (let a = 0; a < NA; a++) for (let r = 1; r <= NR; r++) {
+        const az = -90 + (180 * a) / (NA - 1), d = (range * r) / NR, p = gcMove(here, wrap360(s.psi + az), d), beam = hAt(d);
+        let k = 0;
+        if (beam < 300) k = 0.35 * gain * (0.5 + 0.5 * Math.abs(Math.sin(p.lat * 900 + p.lon * 700))); // (the ground)
+        else {
+          let w; try { w = G.weatherAt(p.lat, p.lon, t, true); } catch (e) { w = null; }
+          if (w && beam < 14000 + 26000 * (w.rain || 0)) k = (w.rain || 0) * gain;
+          for (const q of cells) { const near = 1 - gcDist(p, q) / ((q.r || 5) / 1.852 * 1.3); if (near > 0 && beam < (q.top || 12000) / FT) k = Math.max(k, (0.35 + 0.75 * near) * Math.min(1.1, q.s || 0.5) * (q.k ?? 1) * gain); }
+        }
+        if (k > 0.12) V.list.push({ p, az, d, k });
+      }
+    }
+    c.save(); c.globalAlpha = 0.75;
+    const seg = (range / 12) * ppn;
+    for (const q of V.list) { const [x, y] = xy(q.p); c.fillStyle = q.k > 1.02 ? '#ff4fd8' : q.k > 0.62 ? '#ff3b30' : q.k > 0.35 ? '#ffd60a' : '#1fae4d'; c.beginPath(); c.arc(x, y, Math.max(3, Math.min(seg * 0.66, q.d * ppn * 6 * R * 0.7 + 1.5)), 0, 7); c.fill(); }
+    c.globalAlpha = 1; c.font = '10px ui-monospace, monospace'; c.fillStyle = BLUE; c.textAlign = 'right'; c.fillText(`WX ${tilt > 0 ? '+' : ''}${tilt}° G${Math.round(gain * 100)}`, 316, 282); c.restore(); void cx; void cy;
+  }
+
   // TCAS: other traffic hollow white, proximate filled white, TA amber circles, RA red squares; relative altitude
   // in hundreds of feet with an arrow when climbing or descending
   function drawTraffic(c, here, up, xy) {
@@ -961,6 +989,7 @@
     const here = { lat: s.lat, lon: s.lon };
     const mode = nd.mode, range = nd.range;
     const plan = mode === 'PLAN';
+    const Q = !own && FG.a350sys && FG.a350sys.on ? FG.a350sys : null; // (what the A350's EFIS panel has for this side: WX, TRAF, TRUE / MAG)
     const cx = W / 2, cy = mode === 'ARC' ? H - 44 : H / 2 + 6;
     const rad = mode === 'ARC' ? 238 : 118;
     const ppn = rad / (mode === 'ARC' ? range : range / 2);
@@ -973,11 +1002,13 @@
     // the terrain under everything else, with this side's TERR ON ND; never on the north-up PLAN
     const SY = FG.systems && FG.systems.S;
     if ((own ? own.terr : SY && SY.misc && SY.misc.terrNd[side]) && !plan) drawTerrain(c, here, up, range, xy, ppn, side);
+    if (Q && Q.view.wx(side) && !plan) drawRadar(c, here, range, xy, ppn, cx, cy, side, Q);
+    const turn = Q ? up - Q.heading(up) : 0; // (the rose turned to magnetic north)
     // compass
     c.strokeStyle = WHITE; c.fillStyle = WHITE; c.lineWidth = 1.2; c.font = '11px ui-monospace, Consolas, monospace'; c.textAlign = 'center';
     c.beginPath(); c.arc(cx, cy, rad, 0, Math.PI * 2); c.stroke();
     for (let d = 0; d < 360; d += 5) {
-      const a = (d - up) * R;
+      const a = (d + turn - up) * R;
       const l = d % 10 === 0 ? 9 : 5;
       c.beginPath(); c.moveTo(cx + Math.sin(a) * rad, cy - Math.cos(a) * rad); c.lineTo(cx + Math.sin(a) * (rad - l), cy - Math.cos(a) * (rad - l)); c.stroke();
       if (d % 30 === 0) c.fillText(String(d / 10), cx + Math.sin(a) * (rad - 18), cy - Math.cos(a) * (rad - 18));
@@ -1052,7 +1083,7 @@
       c.strokeStyle = MAGENTA; c.setLineDash([6, 4]); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); c.setLineDash([]);
     }
     // TCAS: the other aircraft (src/radio.js)
-    drawTraffic(c, here, up, xy);
+    if (!Q || Q.view.traf(side)) drawTraffic(c, here, up, xy);
     c.restore(); c.save();
     // the bearing needles (EFIS ADF / VOR switches; src/radio.js tunes them)
     if (!plan) drawNeedles(c, here, up, cx, cy, rad, W, H, nd);
@@ -1070,7 +1101,7 @@
     c.font = '600 11px ui-monospace, Consolas, monospace'; c.textAlign = 'left'; c.fillStyle = WHITE;
     c.fillText('GS', 8, 13); c.fillStyle = GREEN; c.fillText(String(Math.round(s.V * Math.cos(s.gamma) / KT)), 28, 13);
     c.fillStyle = WHITE; c.fillText('TAS', 62, 13); c.fillStyle = GREEN; c.fillText(String(Math.round(s.V / KT)), 88, 13);
-    if (!plan) { c.fillStyle = WHITE; c.fillText(String(Math.round(wrap360(s.psi))).padStart(3, '0'), cx - 12, 30); }
+    if (!plan) { c.fillStyle = WHITE; c.fillText(`${String(Math.round(Q ? Q.heading(s.psi) : wrap360(s.psi))).padStart(3, '0')}${Q && Q.refText() ? ` ${Q.refText()}` : ''}`, cx - 12, 30); }
     if (p && p.wps[p.active]) {
       const w = p.wps[p.active];
       const d = gcDist(here, w), b = gcBrg(here, w);

@@ -187,7 +187,7 @@
   }
 
   // ---------- on the air ----------
-  let speaking = false, box = null, boxT = 0;
+  let speaking = false, box = null, boxT = 0, loud = 0.8;
   function show(text, who) {
     if (!box) {
       box = document.createElement('div');
@@ -206,7 +206,7 @@
     show(text, who);
     if (FG.sound && FG.sound.on && window.speechSynthesis && !speaking) {
       const u = new SpeechSynthesisUtterance(text.replace(/\b(\d{3})\.(\d+)\b/g, (m, a, b) => `${a.split('').join(' ')} decimal ${b.split('').join(' ')}`));
-      u.rate = voice === 'atis' ? 1.05 : 1.15; u.pitch = voice === 'atis' ? 0.9 : 1.05; u.volume = 0.8;
+      u.rate = voice === 'atis' ? 1.05 : 1.15; u.pitch = voice === 'atis' ? 0.9 : 1.05; u.volume = loud;
       speaking = true; u.onend = u.onerror = () => { speaking = false; };
       speechSynthesis.speak(u);
     }
@@ -239,6 +239,9 @@
     const R = S.radio, air = !s.onGround;
     const range = air ? Math.min(200, 30 + Math.sqrt(Math.max(0, s.h / FT)) * 1.23) : 40; // (line of sight)
     for (const k of ['VHF1', 'VHF2']) {
+      const a5 = FG.a350sys; // (the A350's radio panels: how loud, and whether it has power)
+      loud = a5 ? a5.volume(k) : 0.8;
+      if (a5 && (!a5.comOk(k) || loud < 0.03)) continue;
       const f = R.vhf[k].act;
       const st = stationOn(f, range);
       if (!st) continue;
@@ -271,7 +274,7 @@
   function tcas() {
     const R = S.radio, X = R.xpdr;
     traffic.length = 0;
-    if (X.mode === 'STBY' || X.tcas === 'STBY' || !G.state || !G.flightState) { R.ra = null; return; }
+    if (X.mode === 'STBY' || X.tcas === 'STBY' || !G.state || !G.flightState || (FG.a350sys && !FG.a350sys.cbOk('surv1'))) { R.ra = null; return; }
     const t = G.state.time, me = here(), myFt = s.h / FT, myVs = A.vsFpm();
     const taken = s.startOpts && s.startOpts.plane;
     for (const p of G.state.planes || []) {
@@ -336,7 +339,7 @@
     return t && !S.radio.ra ? [...w, ['TRAFFIC', 'amber']] : w;
   }
 
-  SYS.plug({ fresh, begin, set, step, warnings, cautions, proc, memo, filter });
+  SYS.plug({ fresh, begin, restored: (x) => { S = x; }, set, step, warnings, cautions, proc, memo, filter });
   FG.radio = {
     get S() { return S && S.radio; }, traffic, navaidsNear, findNavaid, stationOn, freqsOf, atis, metar, airportsNear,
     // the bearing (°) and distance (NM) to a tuned station

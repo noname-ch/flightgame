@@ -15,7 +15,7 @@ import path from 'node:path';
 import { spawn, execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..'); // (the game's folder)
-const MAX_RUN_MS = 5 * 60 * 1000;
+const MAX_RUN_MS = (Number(process.env.MAX_MIN) || 8) * 60 * 1000;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const errors = [];
 const warnings = [];
@@ -548,7 +548,7 @@ try {
   await evaluate(() => FG.pilot.stop());
 
   step('the A350, A330 and A340 decks build too, each version its own (four engines: four masters, four FIRE blocks)');
-  const DECK = { 'A350-900': 'a350', 'A330-200': 'a330', 'A330-900': 'a330neo', 'A340-300': 'a340', 'A340-600': 'a346' };
+  const DECK = { 'A350-900': 'a350', 'A380-800': 'a350', 'A330-200': 'a330', 'A330-900': 'a330neo', 'A340-300': 'a340', 'A340-600': 'a346' };
   for (const type of Object.keys(DECK)) {
     await evaluate((type) => {
       const r = G.airportRunways('ZRH')[0];
@@ -557,11 +557,11 @@ try {
     }, type);
     await waitFor(() => FG.pilot.active && !FG.pilot.state.loading, 20000, `the ${type} to be ready`);
     await evaluate(() => { FG.pilot.state.cam = 'cockpit'; FG.view3d.pilotCam('cockpit'); });
-    const n4 = /^A34/.test(type), want = DECK[type] + (n4 ? 4 : 2);
+    const n4 = /^A3[48]/.test(type), want = DECK[type] + (n4 ? 4 : 2);
     await waitFor((want) => { FG.view3d.map.triggerRepaint(); const p = FG.cockpit3d.pit; return p && p.kind + p.nEng === want && (!/^a3[34]/.test(p.kind) || !!p.fg); }, 60000, `the ${type}'s deck`, want);
     // (its own panels: the overhead page's, src/panels.js; the 3D deck is FlightGear's A320 one for the A320s, A330s and A340s)
     const d = await evaluate(async (n4) => {
-      const pit = FG.cockpit3d.pit, pn = await import(new URL('src/panels.js', location.href).href);
+      const pit = FG.cockpit3d.pit, pn = await import(new URL('fly/src/panels.js', location.href).href);
       const surf = (name) => pn.surface(name, pit.kind, n4 ? 4 : 2), mods = (name) => surf(name).items.map((it) => it.name);
       return { fire: surf('overhead').controls.filter((c) => c.tip && /FIRE pushbutton: push/.test(c.tip)).length, screens: pit.screens.map((x) => x.kind),
         ovh: mods('overhead'), main: mods('main'), ped: mods('pedestal'), fg: !!pit.fg };
@@ -615,6 +615,27 @@ try {
       });
       if (c.stopped || !c.fire || !c.whole || c.win !== 1 || ['flight', 'map', 'weather', 'events', 'lists', 'cameras', 'cabin', 'settings'].some((k) => !(c[k] > 2))) errors.push(`A350 cabin: ${JSON.stringify(c)}`);
       if (r.vhf2 !== 119.7 || r.code !== '2156' || r.surv !== 'SURV' || r.mfd !== 'FMS') errors.push(`A350 pedestal: ${JSON.stringify(r)}`);
+    }
+    // (every button does something, and the systems behind them work: test/a350-test.js; its overhead page is its own)
+    if (/^A3[58]/.test(type)) {
+      const again = async (mode) => {
+        await evaluate((type, mode) => {
+          FG.pilot.stop();
+          const r = G.airportRunways('ZRH')[0], course = G.bearing({ lat: r[0], lon: r[1] }, { lat: r[2], lon: r[3] });
+          FG.pilot.start({ type, mode, to: 'GVA', crz: 200, end: { code: 'ZRH', lat: r[0], lon: r[1], far: [r[2], r[3]], course, len: G.runwayLength(r), width: 45, name: 'T' } });
+        }, type, mode);
+        await waitFor(() => FG.pilot.active && !FG.pilot.state.loading && FG.systems.ready(), 20000, `the ${type} once more`);
+        await evaluate(() => { FG.pilot.state.cam = 'cockpit'; FG.view3d.pilotCam('cockpit'); });
+        await waitFor(() => { FG.view3d.map.triggerRepaint(); return !!(FG.cockpit3d.pit && FG.cockpit3d.pit.plates); }, 60000, `the ${type}'s plates`);
+      };
+      const test = (what) => evaluate(async (what) => (await import(new URL('fly/test/a350-test.js', location.href).href))[what](), what);
+      await again('runway');
+      const b = await test('buttons'), g = await test('page');
+      if (b.n < 700 || b.bad.length) errors.push(`${type} buttons (${b.n}): ${b.bad.join('; ')}`);
+      if (g.n < 190 || g.bad.length) errors.push(`${type} overhead page: ${g.n} controls, ${g.bad.join(', ')}`);
+      await again('final');
+      const w = await test('drills');
+      if (w.length) errors.push(`${type} drills: ${w.join('; ')}`);
     }
     if (/^A3[34]/.test(type) && !d.fg) errors.push(`${type}: not FlightGear's deck`);
     if (d.fire !== (n4 ? 5 : 3)) errors.push(`${type}: ${d.fire} FIRE pushbuttons`);

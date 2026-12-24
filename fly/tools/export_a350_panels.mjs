@@ -6,7 +6,7 @@
 // vertices), the picture of all plates (WebP), what of it is lit (WebP). A vertex, 28 bytes, in the deck's own frame:
 // position 3 × f32 (m, x right, y ahead, z up from between the pilots' eyes), normal 3 × i8, flags u8 (1: it shows the
 // picture of its control's cap), place in the picture 2 × u16 (1/8 pixel), colour sRGB 3 × u8, 0, control i16 (-1:
-// none), 0 0; three make a triangle. The JSON says the rest (`go`: what a key does, `angs`: a selector's own angles, `lever`: which lever this is): the plates of a deck with 2 and with 4 engines, their
+// none), 0 0; three make a triangle. The JSON says the rest (`go`: what a key does, `sys`: one of the A350's own (src/a350sys.js): its kind, its position at rest, its tip, `angs`: a selector's own angles, `lever`: which lever this is): the plates of a deck with 2 and with 4 engines, their
 // controls, their moving parts, and for each state of a pushbutton's lights how far its picture is moved.
 import http from 'node:http';
 import fs from 'node:fs';
@@ -22,7 +22,11 @@ const three = process.env.THREE_DIR ? '/three/three.module.js' : cdn && cdn[0];
 
 async function make() {
   const THREE = await import('three');
+  await import('/src/a350sys.js'); // (what the A350's own buttons are and show: before the plates are made)
   const { buildA350 } = await import('/src/cockpit3d.js');
+  // one of the A350's own (src/a350sys.js; the Rust app's src/a350sys.rs does the same): its kind, where it rests
+  const own = (c) => { const d = c.u && c.u.sys && FG.a350sys.D[c.id]; if (!d) return null; let tip = ''; try { tip = typeof d.tip === 'function' ? d.tip() : d.tip; } catch { /* (needs a flight) */ }
+    return { k: d.k, rest: d.rest || 0, n: d.opts ? d.opts.length : 0, spring: !!d.spring, tip }; };
   const AW = 4096, plates = [], decks = {}, all = [], verts = [];
   const cut = []; // (pictures to pack: { w, h, draw(base, glow, x, y), at(x, y) })
   for (const n of [2, 4]) {
@@ -101,8 +105,8 @@ async function make() {
       t.forEach(([x, y]) => push([X(x), Y(y), z], [0, 0, 1], (x * k) / W, 1 - (y * k) / H, [255, 255, 255], 1, i));
     });
     plates.push({ id: q.plate.id, w: q.plate.w, h: q.plate.h, m: a.m, verts: [n0, n - n0], parts, controls: cs.map((c) => ({
-      id: c.id, k: c.k, can: !!c.can, what: c.what || null, go: c.go || null, angs: c.angs || null, lever: c.lever || null, x: c.x, y: c.y, w: c.w || 0, h: c.h || 0, label: c.can ? String(c.label2 || c.label || c.tip()).replace('\n', ' ') : '', guard: c.g != null, opts: c.opts || null, spring: !!c.spring, park: !!c.park,
-      use: c.use || null, up: c.up || 0, rmp: c.rmp ?? null, lcd: c.lcd || null, abrk: !!c.abrk, tex: c.moves || {},
+      id: c.id, k: c.k, can: !!c.can, what: c.what || null, sys: own(c), go: own(c) ? null : c.go || null, angs: c.angs || null, lever: c.lever || null, x: c.x, y: c.y, w: c.w || 0, h: c.h || 0, label: c.can ? String(c.label2 || c.label || c.tip()).replace('\n', ' ') : '', guard: c.g != null, opts: c.opts || null, spring: !!c.spring, park: !!c.park,
+      use: own(c) ? null : c.use || null, up: c.up || 0, rmp: c.rmp ?? null, lcd: c.lcd || null, abrk: !!c.abrk, tex: c.moves || {},
     })) });
   }
   const blob = (c) => new Promise((r) => c.toBlob(r, 'image/webp', 1));

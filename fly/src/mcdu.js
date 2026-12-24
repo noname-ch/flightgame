@@ -92,7 +92,10 @@
   function fkey(f) {
     st.msg = null;
     if (f === '↑' || f === '↓') { st.scroll = Math.max(0, st.scroll + (f === '↓' ? 1 : -1)); return; }
-    if (f === '←' || f === '→') return;
+    if (f === '←' || f === '→') { // (the page before, the next one)
+      const l = ['INIT', 'F-PLN', 'PERF', 'RAD NAV', 'PROG', 'FUEL PRED', 'SEC F-PLN', 'ATC COMM', 'DATA'], k = l.indexOf(st.page);
+      fkey(l[(k < 0 ? 0 : k + (f === '→' ? 1 : l.length - 1)) % l.length]); return;
+    }
     if (f === 'AIRPORT') { st.page = 'F-PLN'; st.scroll = F.plan ? Math.max(0, F.plan.wps.length - 4) : 0; return; }
     if (['INIT', 'F-PLN', 'DIR', 'PROG', 'PERF', 'RAD NAV', 'DATA', 'FUEL PRED', 'SEC F-PLN', 'ATC COMM', 'MCDU MENU'].includes(f)) {
       st.page = f; st.scroll = f === 'F-PLN' && F.plan ? Math.max(0, F.plan.active - 1) : 0; st.perfPh = null; return;

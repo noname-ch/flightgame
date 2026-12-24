@@ -7,7 +7,8 @@
 // What the captions say where the photos are too coarse to read follows the A320's panels.
 //
 // What a control does: `use` names one of the A320-family controls of src/panels.js (its lights and its switch, so
-// the systems work as before). A control without one does nothing yet, but is pressed, lights up and is remembered:
+// the systems work as before), `go` says what a key does (run below); all the others are the A350's own and are found by
+// their name in src/a350sys.js. Every one is pressed, lights up and is remembered:
 //
 //     FG.buttons.state['ovh.fctl.prim-1']      { n: how often, on: latched, at: position, t: when }
 //     FG.buttons.on('ovh.fctl.prim-1', (s, id) => ...)       ('*': any of them); returns what takes it off again
@@ -17,6 +18,57 @@ import * as THREE from 'three';
 // (the same panels.js as src/cockpit3d.js: the same ?v=)
 const { MODULES, LIT, canvas, texture, annTest, annDim } = await import(`./panels.js${new URL(import.meta.url).search}`);
 
+// ---------- the overhead as a page (0: src/panels.js) ----------
+// The same plates painted flat, with their knobs, toggles and guards drawn on: a live panel as src/panels.js's own.
+export function sheet(nEng) {
+  const find = finder(nEng), k = 2, ps = plates(nEng).filter((p) => p.surf === 'ovh' && !p.bare).map((p) => ({ ...p, flat: true }));
+  const x0 = Math.min(...ps.map((p) => p.x)) - 6, y0 = Math.min(...ps.map((p) => p.y)) - 6;
+  const W = Math.round((Math.max(...ps.map((p) => p.x + p.w)) + 6 - x0) * k), H = Math.round((Math.max(...ps.map((p) => p.y + p.h)) + 6 - y0) * k);
+  const base = canvas(W, H), B2 = base.getContext('2d'), none = canvas(1, 1).getContext('2d');
+  B2.fillStyle = '#14171a'; B2.fillRect(0, 0, W, H);
+  const list = ps.map((plate) => {
+    const cs = plate.items.map((it) => control(it, plate, find, true)), w = Math.round(plate.w * k), h = Math.round(plate.h * k), cv = canvas(w, h);
+    for (const c of cs) { c.ox = (plate.x - x0); c.oy = (plate.y - y0); }
+    return { plate, cs, cv, w, h, b: cv.getContext('2d'), face: ground(plate, cs, k, w, h), sig: null };
+  });
+  const controls = list.flatMap((q) => q.cs.filter((c) => c.can));
+  const metal = (b, x, y, r) => { const q = b.createRadialGradient(x - r * 0.35, y - r * 0.4, r * 0.1, x, y, r); q.addColorStop(0, '#f1efe9'); q.addColorStop(1, '#8f9297'); return q; };
+  const movers = (b, c) => {
+    const { x, y, w, h } = c;
+    if (c.k === 'sel' || c.k === 'dim') {
+      const r = Math.min(w, h) * 0.44, a = c.angs ? -c.angs[c.value()] : c.k === 'dim' ? -2.3 + 4.6 * c.level() : selAng(c.value(), c.opts.length);
+      b.fillStyle = c.black ? '#23272c' : metal(b, x, y, r); b.beginPath(); b.arc(x, y, r, 0, 7); b.fill(); b.strokeStyle = '#14171a'; b.lineWidth = 0.6; b.stroke();
+      b.strokeStyle = c.black ? '#eef2f6' : '#14171a'; b.lineWidth = 2; b.beginPath(); b.moveTo(x, y); b.lineTo(x + Math.sin(a) * r * 0.92, y - Math.cos(a) * r * 0.92); b.stroke();
+    } else if (c.k === 'tog') {
+      const n = c.opts.length, ky = y + (n > 1 ? c.value() / (n - 1) - 0.5 : 0) * h * 0.62;
+      b.fillStyle = '#0d0f11'; b.beginPath(); b.roundRect(x - 3, y - h * 0.4, 6, h * 0.8, 3); b.fill(); b.strokeStyle = '#6d757d'; b.lineWidth = 0.5; b.stroke();
+      b.strokeStyle = '#b9bec4'; b.lineWidth = 2.6; b.beginPath(); b.moveTo(x, y); b.lineTo(x, ky); b.stroke(); b.fillStyle = metal(b, x, ky, 4.4); b.beginPath(); b.arc(x, ky, 4.4, 0, 7); b.fill();
+    }
+    if (c.g != null) { b.strokeStyle = hex(c.g); b.lineWidth = 1.8; b.strokeRect(x - w / 2 - 1.4, y - h / 2 - 1.4, w + 2.8, h + 2.8); } // (its guard: the colour round it)
+  };
+  const at = (c) => (c.opts || c.k === 'dim' ? String(c.k === 'dim' ? c.level() : c.value()) : '');
+  const page = { W, H, base, controls, k, paint(force) {
+    let any = false; const lamps = annTest() ? 'T' : annDim() ? 'D' : '';
+    for (const q of list) {
+      const sig = q.cs.map((c) => c.sig() + at(c)).join('|') + lamps;
+      if (!force && sig === q.sig) continue;
+      q.sig = sig; any = true; paint(q.plate, q.cs, q.b, none, k, q.w, q.h, q.face);
+      q.b.setTransform(k, 0, 0, k, 0, 0); for (const c of q.cs) movers(q.b, c);
+      B2.drawImage(q.cv, Math.round((q.plate.x - x0) * k), Math.round((q.plate.y - y0) * k));
+    }
+    return any;
+  }, hitXY(x, y) {
+    let best = null;
+    for (const c of controls) {
+      const dx = x / k - c.ox - c.x, dy = y / k - c.oy - c.y, w = Math.max(c.w, 13) / 2, h = Math.max(c.h, 13) / 2;
+      if (Math.abs(dx) <= w && Math.abs(dy) <= h && (!best || Math.hypot(dx, dy) < best.d)) best = { c: { click: c.click, tip: c.tip(), id: c.id }, fx: dx / w, fy: dy / h, d: Math.hypot(dx, dy) };
+    }
+    return best;
+  } };
+  page.paint(true);
+  return page;
+}
+
 // ---------- the register ----------
 const heard = {}, known = {};
 const B = FG.buttons = {
@@ -25,6 +77,7 @@ const B = FG.buttons = {
   list: () => Object.values(known).map(({ id, label, kind, works }) => ({ id, label, kind, works })),
   press(id, o = {}) { const k = known[id]; if (!k) return false; k.press({ fx: 1, fy: -1, button: 0, ...o }); return true; },
 };
+FG.a350page = sheet;
 const slot = (id) => (B.state[id] ||= { n: 0, on: false, at: null, t: 0 });
 function register(c) {
   const s = slot(c.id);
@@ -94,7 +147,7 @@ export function plates(nEng) {
     ['ELEC 1', 'ELEC 2', 'HYD 1', 'FUEL 1', 'AIR 1', 'NAV 1'].map((l, i) => cb(38 + i * 23.5, -55, l)), [38, 61.5, 85, 108.5].map((x) => stub(x, -20)), cb(132, -20, 'COM 1'), cb(155.5, -20, 'SURV 1'),
     rule(22, 18, 183), text(96, 27.5, 'CAPT EQPT POWER SUPPLY', 4.6, '#f0c98a'), G_('ovh.capt-pwr', ['OIS', 'HUD', 'EFB', 'RMP 1', 'PC PWR'].map((l, i) => cb(38 + i * 23.5, 47, l))), stub(155.5, 47)]);
   add('ovh.cabin', 'ovh', 14, 79, 173, 244, [text(98, 92, 'CABIN', 4.6),
-    op(116, 146, 'PAX PWR\nSPLY', { id: 'pax-sys' }), op(149.5, 146, 'LANDSCAPE\nCAMERA', { id: 'commercial', use: U('elec', 'GALY') }), op(83, 184, 'PAX INFO', { id: 'galley' }), op(116.5, 184, 'MOBILE TEL', { id: 'pax-seats' }), op(150, 184, 'LAVATORY', { id: 'cab-lt' }),
+    op(116, 146, 'PAX PWR\nSPLY', { id: 'pax-sys' }), op(149.5, 146, 'LANDSCAPE\nCAMERA', { id: 'commercial' }), op(83, 184, 'PAX INFO', { id: 'galley' }), op(116.5, 184, 'MOBILE TEL', { id: 'pax-seats' }), op(150, 184, 'LAVATORY', { id: 'cab-lt' }),
     rule(201, 20, 182), { k: 'plabel', x: 101, y: 201, t: 'ADIRS', ground: true, size: 4.4 },
     G_('ovh.adirs', [[48, 226, 0], [101, 237, 2], [153, 226, 1]].map(([x, y, k]) => [op(x, y, `IR ${k + 1}`, { id: `ir-${k + 1}-fault`, use: U('adirs', `IR ${k + 1}: FAULT`) }), osel(x, y + 37, '', ['OFF', 'NAV', 'ATT'], { id: `ir-${k + 1}`, label2: `IR ${k + 1} mode`, use: U('adirs', `IR ${k + 1} MODE`) }),
       op(x + 5, y + 71, '', { id: `adr-${k + 1}`, label2: `ADR ${k + 1}`, w: 17, h: 15, use: U('adirs', `ADR ${k + 1}`) })]))]);
@@ -124,11 +177,11 @@ export function plates(nEng) {
   }
   {
     const hyd = n4
-      ? [[250, 'GREEN ENG 1 PUMP', '1'], [330, 'BLUE ENG 2 PUMP', '2'], [418, 'YELLOW ENG 3 PUMP', '3'], [498, 'GREEN ENG 4 PUMP', '4']]
-      : [[258, 'GREEN ENG 1 PUMP', '1', 'GREEN'], [328, null, '1', 'YELLOW'], [422, null, '2', 'GREEN'], [491, 'YELLOW ENG 2 PUMP', '2', 'YELLOW']];
+      ? [[250, '1', 'GREEN'], [330, '2', 'GREEN'], [418, '3', 'YELLOW'], [498, '4', 'YELLOW']]
+      : [[258, '1', 'GREEN'], [328, '1', 'YELLOW'], [422, '2', 'GREEN'], [491, '2', 'YELLOW']];
     add('ovh.hyd-fuel', 'ovh', 189, 231, 368, 172, [frame(203, 233, 340, 54), frame(203, 288, 340, 113), { k: 'vtext', x: 195, y: 262, t: 'HYD', size: 5 }, { k: 'vtext', x: 551, y: 262, t: 'HYD', size: 5 }, { k: 'vtext', x: 195, y: 350, t: 'FUEL', size: 5 }, { k: 'vtext', x: 551, y: 350, t: 'FUEL', size: 5 },
       n4 ? null : [text(293, 241, 'ENG 1', 3.8), text(457, 241, 'ENG 2', 3.8)],
-      hyd.map(([x, use, e, sys]) => { const nm = sys || (use || '').split(' ')[0]; return [bar(x + 1, 241, nm, { GREEN: '#35d45c', YELLOW: '#ffb400', BLUE: '#4aa8ff' }[nm]), duo(x, 271, ['', { id: `${nm}-disc-${e}`, label2: `${nm} ENG ${e} PUMP DISC`, g: RED }], ['', { id: `${nm}-eng-${e}`, label2: `${nm} ENG ${e} PUMP`, use: use && U('hyd', use) }])]; }),
+      hyd.map(([x, e, nm]) => [bar(x + 1, 241, nm, { GREEN: '#35d45c', YELLOW: '#ffb400' }[nm]), duo(x, 271, ['', { id: `${nm}-disc-${e}`, label2: `${nm} ENG ${e} PUMP DISC`, g: RED }], ['', { id: `${nm}-eng-${e}`, label2: `${nm} ENG ${e} PUMP` }])]),
       flow([245, 306], [245, 330]), flow([245, 319], [329, 319]), flow([329, 325], [329, 300], [397, 300]), flow([329, 325], [417, 325], [417, 304]), flow([417, 318], [502, 318]), flow([502, 306], [502, 330]), flow([308, 319], [308, 336]), flow([437, 318], [437, 336]),
       op(350, 316, 'X FEED', { nf2: true, use: U('fuel', 'X FEED') }), op(397, 304, 'X FEED 2', { nf2: true }),
       line([[211, 333], [211, 365], [535, 365], [535, 333]]), line([[276, 333], [276, 365]]), line([[469, 333], [469, 365]]), line([[211, 333], [535, 333]]),
@@ -140,7 +193,7 @@ export function plates(nEng) {
   {
     // (the generators under their red guards, with each engine's drive)
     const gx = n4 ? [234, 312, 433, 512] : [234, 512];
-    const gens = n4 ? E.map((i) => [gx[i], `GEN ${i + 1}`, `GEN ${i + 1}`]) : [[234, 'GEN 1A', 'GEN 1'], [312, 'GEN 1B', null], [433, 'GEN 2A', null], [512, 'GEN 2B', 'GEN 2']];
+    const gens = n4 ? E.map((i) => [gx[i], `GEN ${i + 1}`, `GEN ${i + 1}`]) : [[234, 'GEN 1A'], [312, 'GEN 1B'], [433, 'GEN 2A'], [512, 'GEN 2B']];
     add('ovh.elec-air', 'ovh', 189, 405, 368, 210, [frame(204, 408, 338, 107), frame(204, 517, 338, 96), { k: 'vtext', x: 196, y: 460, t: 'ELEC', size: 5 }, { k: 'vtext', x: 550, y: 460, t: 'ELEC', size: 5 }, { k: 'vtext', x: 196, y: 565, t: 'AIR', size: 5 }, { k: 'vtext', x: 550, y: 565, t: 'AIR', size: 5 },
       op(225, 431, 'BAT 1', { use: U('elec', 'BAT 1') }), op(255, 431, 'EMER 1'), op(285, 431, 'EMER 2'), op(315, 431, 'BAT 2', { use: U('elec', 'BAT 2') }), op(372, 429, 'BUS TIE', { use: U('elec', 'BUS TIE') }), op(409, 431, 'APU GEN', { use: U('elec', 'APU GEN') }),
       duo(455, 431, ['EXT 1', { use: U('elec', 'EXT PWR') }], ['EXT 2', {}]), duo(512, 431, ['GALLEY', {}], ['REMOTE', {}]),
@@ -156,7 +209,7 @@ export function plates(nEng) {
   }
   add('ovh.lights', 'ovh', 189, 617, 368, 156, [text(285, 626, 'ANTI ICE', 4.4), text(458, 628, 'CABIN PRESS', 4.4), line([[327, 640], [327, 668]]), line([[371, 624], [371, 668]]),
     op(225, 655, 'WING', { use: U('antiIce', 'WING ANTI ICE') }), n4 ? E.map((i) => op([254, 274, 294, 314][i], 655, `ENG ${i + 1}`, { w: 15, nf: true, id: `anti-ice-${i + 1}`, use: U('antiIce', `ENG ${i + 1} ANTI ICE`) })) : duo(300, 655, ['ENG 1', { id: 'anti-ice-1', use: U('antiIce', 'ENG 1 ANTI ICE') }], ['ENG 2', { id: 'anti-ice-2', use: U('antiIce', 'ENG 2 ANTI ICE') }]), op(346, 655, 'PROBE', { use: U('antiIce', 'PROBE') }),
-    odim(390, 656, 'ALT TRGT', { id: 'ldg-elev' }), op(420, 658, 'ALT MODE', { id: 'mode-sel', use: U('air', 'CAB PRESS MODE SEL') }), op(457, 658, 'V/S MODE', { id: 'cab-alt' }), osel(490, 658, 'V/S TRGT', ['UP', '', 'DN'], { id: 'man-v-s', use: U('air', 'MAN V/S') }), op(527, 655, 'DITCHING', { g: BLACK, use: U('air', 'DITCHING') }),
+    odim(390, 656, 'ALT TRGT', { id: 'ldg-elev' }), op(420, 658, 'ALT MODE', { id: 'mode-sel' }), op(457, 658, 'V/S MODE', { id: 'cab-alt' }), osel(490, 658, 'V/S TRGT', ['UP', '', 'DN'], { id: 'man-v-s', use: U('air', 'MAN V/S') }), op(527, 655, 'DITCHING', { g: BLACK, use: U('air', 'DITCHING') }),
     rule(679, 196, 356), rule(679, 388, 520), { k: 'plabel', x: 283, y: 679, t: 'EXT LT', ground: true, size: 4 }, { k: 'plabel', x: 455, y: 679, t: 'SIGNS', ground: true, size: 4 },
     [['STROBE', 231, 698, 'STROBE'], ['BEACON', 265, 698, 'BEACON'], ['WING', 298, 698, 'WING'], ['NAV', 333, 698, 'NAV&LOGO'], ['TURN OFF', 265, 742, 'RWY TURN OFF'], ['LAND', 298, 742, 'LAND'], ['NOSE', 333, 742, 'NOSE']].map(([l, x, y, u]) => otog(x, y, l, u === 'STROBE' ? ['ON', 'AUTO', 'OFF'] : u === 'LAND' ? ['ON', 'OFF', 'RET'] : u === 'NOSE' ? ['T.O', 'TAXI', 'OFF'] : ONOFF, { ...(u === 'LAND' ? { wide: true } : {}), id: `ext-lt-${l}`, use: U('extLt', `${u} light`) })),
     line([[357, 690], [357, 768], [387, 768], [387, 690], [357, 690]]), { k: 'plabel', x: 372, y: 690, t: 'APU', ground: true, size: 4 }, op(372, 710, 'MASTER', { h: 17, w: 21, id: 'apu-master', use: U('apu', 'APU MASTER') }), op(372, 748, 'START', { h: 17, w: 21, id: 'apu-start', use: U('apu', 'APU START') }),
@@ -171,7 +224,7 @@ export function plates(nEng) {
   add('ovh.gpws', 'ovh', 559, 138, 173, 185, [rule(172, 564, 728), { k: 'plabel', x: 613, y: 172, t: 'SURV', ground: true, size: 4.2 }, op(595, 199, 'TAWS SYS', { use: U('gpws', 'GPWS SYS') }), op(631, 199, 'TERR SYS', { use: U('gpws', 'GPWS TERR') }),
     rule(217, 564, 728), op(595, 245, 'G/S MODE', { use: U('gpws', 'G/S MODE') }), op(630, 245, 'FLAP MODE', { use: U('gpws', 'FLAP MODE') }), op(665, 245, 'LDG FLAP 3', { use: U('gpws', 'LDG FLAP 3') }), rule(264, 564, 728),
     G_('ovh.elec-pumps', { k: 'plabel', x: 643, y: 264, t: 'HYD ELEC PMPS', ground: true, size: 3.4 }, bar(615, 274, 'GREEN', '#35d45c'), bar(677, 274, 'YELLOW', '#ffb400'),
-      duo(615, 298, ['', { id: 'green-a', label2: 'GREEN ELEC PUMP A', g: BLACK, use: n4 ? null : U('hyd', 'BLUE ELEC PUMP') }], ['', { id: 'green-b', label2: 'GREEN ELEC PUMP B', use: U('hyd', 'PTU') }]), duo(677, 298, ['', { id: 'yellow-a', label2: 'YELLOW ELEC PUMP A', g: BLACK, use: U('hyd', 'YELLOW ELEC PUMP') }], ['', { id: 'yellow-b', label2: 'YELLOW ELEC PUMP B', use: n4 ? U('hyd', 'BLUE ELEC PUMP') : null }]))]);
+      duo(615, 298, ['', { id: 'green-a', label2: 'GREEN ELEC PUMP A', g: BLACK }], ['', { id: 'green-b', label2: 'GREEN ELEC PUMP B' }]), duo(677, 298, ['', { id: 'yellow-a', label2: 'YELLOW ELEC PUMP A', g: BLACK }], ['', { id: 'yellow-b', label2: 'YELLOW ELEC PUMP B' }]))]);
   add('ovh.right', 'ovh', 559, 325, 173, 397, [
     G_('ovh.fctl-r', text(645, 333, 'F/CTL', 4.4), op(589, 360, 'PRIM 2', { g: BLACK, leg: 'OFF' }), op(622, 360, 'SEC 2', { g: BLACK, leg: 'OFF' }), line([[653, 342], [653, 372]]), op(686, 355, 'FCDC')), rule(382, 563, 728), { k: 'plabel', x: 641, y: 382, t: 'CARGO AIR COND', ground: true, size: 3.6 },
     G_('ovh.cargo-air', line([[621, 388], [621, 510]]), line([[662, 388], [662, 510]]), op(601, 411, 'FWD ISOL'), op(642, 411, 'BULK ISOL'), op(684, 411, 'AFT ISOL'), odim(601, 453, 'FWD TEMP'), odim(684, 453, 'AFT TEMP'), op(601, 495, 'FWD COOL', { h: 15 }), op(684, 495, 'AFT COOL', { h: 15 })), rule(514, 563, 728),
@@ -381,7 +434,7 @@ function finder(nEng) {
 
 // ---------- what the keys do ----------
 // The deck's own state: what each half of the lower screen shows (FMS: the flight management pages, SURV: transponder,
-// TCAS and terrain; src/cockpit3d.js draws them), the systems chosen on the SURV panel, the radio panels.
+// TCAS and terrain, MAIL: the messages, NOTE: the pilot's own notes; src/cockpit3d.js draws them), the systems chosen on the SURV panel, the radio panels.
 const A = FG.a350 = { mfd: ['FMS', 'SURV'], sys: { wxr: 1, xpdr: 1 }, baro: [0, 1].map(() => ({ std: false, inHg: false })), rmp: [0, 1, 2].map(() => ({ page: 'VHF', typed: '', edit: false, stby: false })) };
 const radio = () => (FG.systems && FG.systems.ready && FG.systems.ready() && FG.systems.S.radio) || null;
 const rmpSel = (i) => { const R = radio(); return R ? R.rmp[Math.min(i, R.rmp.length - 1)].sel : 'VHF1'; };
@@ -403,6 +456,18 @@ function rmpKey(i, k) {
     else if (k === 'LOAD') enter();
     else if (k === 'CLR') u.typed = u.typed.slice(0, -1);
     else if (/^[0-9.]$/.test(k)) { if (k === '.' ? u.typed.length === 3 : true) u.typed += k; if (u.typed.length === 3 && k !== '.') u.typed += '.'; if (u.typed.replace('.', '').length >= 6) enter(); }
+  } else if (u.page === 'HF' && FG.a350sys && FG.a350sys.X) { // (HF: kHz; a right key takes a row's standby to type, a left key swaps it in)
+    const H = FG.a350sys.X.hf, n = u.hf || 'HF1', put = () => { const f = Number(u.typed); if (f >= 2000 && f < 30000) H[n].stby = f; u.typed = ''; };
+    if (/^R[12]$/.test(k)) { u.hf = `HF${k[1]}`; u.typed = ''; }
+    else if (/^L[12]$/.test(k)) { const q = `HF${k[1]}`; if (u.typed && q === n) put(); [H[q].act, H[q].stby] = [H[q].stby, H[q].act]; u.hf = q; u.typed = ''; }
+    else if (k === 'UP' || k === 'DN') H[n].stby = Math.max(2000, Math.min(29999, H[n].stby + (k === 'UP' ? 1 : -1)));
+    else if (k === 'LOAD') put(); else if (k === 'CLR') u.typed = u.typed.slice(0, -1);
+    else if (/^[0-9]$/.test(k)) { u.typed += k; if (u.typed.length === 5) put(); }
+  } else if (u.page === 'TEL') { // (the satellite phone's two numbers: a key beside one calls it)
+    if (/^[LR][12]$/.test(k)) FG.buttons.press(`ped.rmp-${i + 1}.call-tel${k[1]}`);
+  } else if (u.page === 'NAV') { // (which navaid is heard)
+    const at = { L1: 2, R1: 2, L2: 3, R2: 3, L3: 4, R3: 4 }[k], X = FG.a350sys && FG.a350sys.X;
+    if (at != null && X) X.v[`ped.rmp-${i + 1}.navaid`] = at;
   } else if (u.page === 'SQWK') {
     if (k === 'L3') set('ident');
     else if (k === 'L1') set('xpdrMode', R.xpdr.mode === 'AUTO' ? 'STBY' : 'AUTO');
@@ -432,8 +497,25 @@ export function rmpPage(i) {
     o.push([R.xpdr.mode === 'STBY' ? 'STBY' : 'AUTO', 0.5, 0.13, 0.09, R.xpdr.mode === 'STBY' ? 0 : 1, 'c'], ['_', 0.34, 0.24, 0.66, 0.6, 3], ['SQWK', 0.5, 0.32, 0.08, 0, 'c'], [u.typed ? u.typed.padEnd(4, '-') : R.xpdr.code, 0.5, 0.48, 0.15, u.typed ? 3 : 1, 'c'],
       [R.xpdr.mode === 'STBY' ? '*AUTO' : '*STBY', 0.02, 0.17, 0.08, 3, 'l'], ['*IDENT', 0.02, 0.76, 0.08, 3, 'l']);
     if (R.xpdr.ident > 0) o.push(['TRANSMITTING IDENT', 0.98, 0.76, 0.07, 1, 'r']);
-  } else if (u.page === 'NAV') o.push(['STBY RAD NAV', 0.5, 0.13, 0.09, u.stby ? 1 : 0, 'c'], ['LS >', 0.97, 0.22, 0.09, 0, 'r'], ['VOR >', 0.97, 0.5, 0.09, 0, 'r'], [u.stby ? '' : 'PRESS STBY', 0.5, 0.75, 0.07, 2, 'c']);
-  else o.push([u.page === 'MENU' ? 'MENU' : `${u.page}1  ${u.page}2`, 0.5, 0.13, 0.09, 0, 'c'], [u.page === 'MENU' ? 'VHF DATA MODE' : 'NOT IN USE', 0.5, 0.45, 0.08, 2, 'c']);
+  } else if (u.page === 'NAV') {
+    const at = FG.a350sys ? FG.a350sys.val(`ped.rmp-${i + 1}.navaid`) : 5, id = FG.a350sys && FG.a350sys.ident ? FG.a350sys.ident(i) : null;
+    o.push(['STBY RAD NAV', 0.5, 0.13, 0.09, u.stby ? 1 : 0, 'c'], ['LS >', 0.97, 0.22, 0.09, at === 2 ? 1 : 0, 'r'], ['VOR1 >', 0.97, 0.5, 0.09, at === 3 ? 1 : 0, 'r'], ['VOR2 >', 0.97, 0.76, 0.09, at === 4 ? 1 : 0, 'r'], [id ? `HEARD: ${id}` : u.stby ? '' : 'PRESS STBY', 0.36, 0.5, 0.08, id ? 1 : 2, 'c']);
+  } else if (u.page === 'HF' && FG.a350sys && FG.a350sys.X) {
+    const H = FG.a350sys.X.hf;
+    ['HF1', 'HF2'].forEach((n, r) => {
+      const y = 0.17 + r * 0.29, on = (u.hf || 'HF1') === n;
+      o.push([String(H[n].act), 0.04, y, 0.14, 0, 'l']);
+      if (on) o.push(['#', 0.435, y - 0.065, 0.565, y + 0.065, 6], ['<', 0.375, y, 0.12, 0, 'c'], ['_', 0.65, y - 0.135, 0.985, y + 0.115, 3], ['STBY', 0.82, y - 0.075, 0.075, 0, 'c']);
+      o.push([n, 0.5, y, 0.1, on ? 5 : 0, 'c'], [on && u.typed ? u.typed.padEnd(5, '-') : String(H[n].stby), 0.82, y + (on ? 0.045 : 0), 0.105, on ? 3 : 0, 'c']);
+      rule(0.32 + r * 0.29);
+    });
+    o.push(['KHZ', 0.5, 0.75, 0.07, 2, 'c']);
+  } else if (u.page === 'TEL') {
+    const X = FG.a350sys && FG.a350sys.X, busy = X && X.tx[i];
+    o.push(['TEL1', 0.02, 0.17, 0.1, busy === 'TEL1' ? 1 : 0, 'l'], ['AIRLINE', 0.6, 0.17, 0.1, busy === 'TEL1' ? 1 : 3, 'c']); rule(0.32);
+    o.push(['TEL2', 0.02, 0.46, 0.1, busy === 'TEL2' ? 1 : 0, 'l'], ['DOCTOR', 0.6, 0.46, 0.1, busy === 'TEL2' ? 1 : 3, 'c']); rule(0.61);
+    o.push([/^TEL/.test(busy || '') ? 'CONNECTED' : 'READY', 0.5, 0.75, 0.08, /^TEL/.test(busy || '') ? 1 : 2, 'c']);
+  } else o.push(['MENU', 0.5, 0.13, 0.09, 0, 'c'], ['VHF DATA MODE', 0.5, 0.45, 0.08, 2, 'c']);
   rule(0.89);
   o.push([`SQUAWK : ${R.xpdr.code}`, 0.02, 0.952, 0.07, 0, 'l']);
   return o.filter((q) => q[0]);
@@ -454,7 +536,9 @@ export function lcdPage(what) {
     if (!b.std) o.push(['QNH', 0.24, 0.2, 0.17, 0, 'c']);
     o.push([b.std ? 'Std' : b.inHg ? (q * 0.02953).toFixed(2) : String(Math.round(q)).padStart(4, '0'), 0.5, 0.63, 0.46, 0, 'c']);
   } else if (f) {
-    if (what === 'fcul') pair(f.mach ? 'MACH' : 'SPD', f.spd ?? (f.spdMgd ? '---•' : '---'), f.trkFpa ? 'TRK' : 'HDG', f.hdg ?? (f.hdgMgd ? '---•' : '---'));
+    const Q = FG.a350sys, hdg = f.hdg != null && Q && Q.magnetic && Q.magnetic() ? String(Math.round(Q.heading(Number(f.hdg))) % 360).padStart(3, '0') : f.hdg;
+    if (what === 'fcul') pair(f.mach ? 'MACH' : 'SPD', f.spd ?? (f.spdMgd ? '---•' : '---'), f.trkFpa ? 'TRK' : 'HDG', hdg ?? (f.hdgMgd ? '---•' : '---'));
+    else if (Q && Q.view && Q.view.metric()) pair('ALT M', String(Math.round(Number(f.alt) * 0.3048 / 10) * 10), f.trkFpa ? 'FPA' : 'V/S', f.vs ?? '-----');
     else pair('ALT', `${f.alt}${f.altMgd ? '•' : ''}`, f.trkFpa ? 'FPA' : 'V/S', f.vs ?? '-----');
   }
   return o;
@@ -476,20 +560,30 @@ export function run(go, side, up = true, o = {}) {
   if (kind === 'x') { const R = radio(); if (R) FG.systems.set('traffic', R.xpdr.traffic === k ? 'ALL' : k); return; }
   if (kind === 'm') {
     if (k === 'SURV') A.mfd[side] = 'SURV'; else if (k === 'MFD') A.mfd[side] = 'FMS';
+    else if (k === 'ENT' && A.mfd[side] === 'NOTE' && FG.a350sys && FG.a350sys.X) FG.a350sys.X.note[side] += '\n';
     else if (k === 'CL') { if (A.checklist) A.checklist(side); } else if (k === 'BIG' && FG.mcdu) FG.mcdu.toggle();
     return;
   }
+  const X = FG.a350sys && FG.a350sys.X;
+  if (A.mfd[side] === 'NOTE' && X && (kind === 'k' || k === '↑↓')) { X.note[side] = k === 'CLR' ? X.note[side].slice(0, -1) : k === 'ESC' ? '' : kind === 'k' ? (X.note[side] + (k === 'SP' ? ' ' : k === '+/-' ? '-' : k)).slice(0, 400) : X.note[side]; return; }
   A.mfd[side] = 'FMS';
   if (FG.mcdu) FG.mcdu.press(kind, k === '↑↓' ? (up ? '↑' : '↓') : k);
 }
+A.run = run;
 const goOn = (go) => { const [a, k] = go.split(':'), R = radio(), F = FG.fmgc && FG.fmgc.F; return a === 'B' ? abrkAt() > 0 : a === 'n' ? !!ndOf(Number(k[1])) && ndOf(Number(k[1])).needle[Number(k[0]) - 1] !== 'OFF' : a === 'a' ? !!F && /^ALT/.test(F.vert || '') : a === 's' ? A.sys[k.slice(0, -1)] === Number(k.slice(-1)) : a === 'x' ? !!R && R.xpdr.traffic === k : a[0] === 'r' && k === 'STBY' ? A.rmp[Number(a[1])].stby : false; };
 
+// (how bright a radio panel's screen is; the brake pressure gauge: accumulator, left and right brakes, 0 … 1)
+const rmpBrt = (i) => (FG.a350sys && FG.a350sys.view ? FG.a350sys.view.rmpBrt(i) : 1);
+function gaugeAt() {
+  const X = FG.a350sys && FG.a350sys.X, st = FG.pilot.state || {}, b = X ? Math.max(st.brake || 0, st.parking ? 1 : 0) : 0.35;
+  return [X ? X.accu : 1, b * (X && X.accu < 0.08 ? 0 : 0.9), b * (X && X.accu < 0.08 ? 0 : 0.9)];
+}
 // a control: what it shows, what a click on it does
-function control(it, plate, find) {
+function control(it, plate, find, flat) {
   const c = { ...it, x: it.x - plate.x, y: it.y - plate.y, press0: 0, open: 0, openT: 0, ang: null };
   c.id = `${it.gid || plate.id}.${slug(it.id || it.label || it.k)}`;
   const side = /-2$/.test(plate.id) ? 1 : 0;
-  c.u = find(it.use);
+  c.u = (FG.a350sys && FG.a350sys.control(c.id)) || find(it.use); // (the A350's own: src/a350sys.js; else the A320's)
   if (it.fine) c.angs = it.opts.map((_, i) => 1.35 - (2.7 * i) / (it.opts.length - 1));
   const can = ['pb', 'rp', 'key', 'sel', 'dim', 'tog', 'fire', 'roll', 'knob'].includes(it.k) || (it.k === 'win' && !!c.u) || !!it.can;
   const s = can ? slot(c.id) : { n: 0, on: false, at: null }, u = c.u;
@@ -509,7 +603,7 @@ function control(it, plate, find) {
     return [null, { t: it.leg || 'ON', col: it.leg === 'OFF' ? 'white' : it.go ? 'green' : 'blue', on: it.go ? c.isOn() : s.on }];
   };
   const works = !!u || !!it.park || !!it.abrk || !!it.go;
-  c.tip = () => { const t = u && (typeof u.tip === 'function' ? u.tip() : u.tip); return `${it.label2 || t || (it.label || 'Pushbutton').replace('\n', ' ')}${it.g ? ' (guarded)' : ''}`; };
+  c.tip = () => { const t = u && (typeof u.tip === 'function' ? u.tip() : u.tip); return `${(u && u.sys && t) || it.label2 || t || (it.label || 'Pushbutton').replace('\n', ' ')}${it.g ? ' (guarded)' : ''}`; };
   c.click = (o = {}) => {
     c.press0 = 0.13;
     if (it.g != null) c.openT = 2.2;
@@ -517,9 +611,12 @@ function control(it, plate, find) {
     // (a knob without end: a step where it was turned, by the wheel or a click at its edge)
     if (it.k === 'knob' && (o.wheel || Math.abs(o.fx || 0) > 0.6)) s.at = (s.at || 0) + ((o.wheel || o.fx) > 0 ? 1 : -1);
     // (the runway condition's knob: how hard the automatic brake will brake)
-    if (it.abrk) { if (o.wheel || Math.abs(o.fx || 0) > 0.6) abrkTo(Math.max(0, Math.min(BRK.length - 1, abrkAt() + ((o.wheel || o.fx) > 0 ? 1 : -1)))); }
+    if (it.abrk) { if (!o.wheel && Math.abs(o.fx || 0) <= 0.6) abrkTo((abrkAt() + 1) % BRK.length); else abrkTo(Math.max(0, Math.min(BRK.length - 1, abrkAt() + ((o.wheel || o.fx) > 0 ? 1 : -1)))); }
     else if (it.park) { if (step(o.wheel ? (o.wheel > 0 ? 1 : -1) : cur() ? -1 : 1, 2) !== cur()) FG.pilot.state.parking = !FG.pilot.state.parking; }
-    else if (u && u.click) {
+    else if (u && u.sys) {
+      if (it.k === 'roll') s.at = (s.at || 0) + ((o.wheel ? o.wheel > 0 : (o.fy ?? -1) < 0) ? 1 : -1);
+      u.click(o);
+    } else if (u && u.click) {
       if (it.k === 'tog') u.click({ ...o, fy: o.fy ?? -1 });
       else if (it.up) u.click({ ...o, fx: it.up });
       else u.click(o);
@@ -536,14 +633,15 @@ function control(it, plate, find) {
   };
   if (can) {
     c.can = true;
-    known[c.id] = { id: c.id, label: c.tip(), kind: it.g != null ? 'guarded' : it.k, works, press: c.click };
+    if (!flat || !known[c.id]) known[c.id] = { id: c.id, label: c.tip(), kind: it.g != null ? 'guarded' : it.k, works, press: c.click };
   }
   c.sig = () => {
     if (it.k === 'knob') return '';
     if (it.go || (it.k === 'key' && u && !u.bot)) return String(c.isOn());
     if (it.k === 'pb' || it.k === 'rp' || it.k === 'key' || it.k === 'lamp') return JSON.stringify(c.legends());
     if (it.k === 'fire') return u ? u.sig() : '';
-    if (it.k === 'win') return it.lcd ? JSON.stringify(lcdPage(it.lcd)) : it.rmp != null ? JSON.stringify(rmpPage(it.rmp)) : u ? u.sig() : '';
+    if (it.k === 'gauge') return gaugeAt().map((v) => Math.round(v * 20)).join();
+    if (it.k === 'win') return it.lcd ? JSON.stringify(lcdPage(it.lcd)) : it.rmp != null ? `${rmpBrt(it.rmp)}${JSON.stringify(rmpPage(it.rmp))}` : u ? u.sig() : '';
     return '';
   };
   return c;
@@ -637,7 +735,13 @@ function paint(plate, cs, b, g, k, W, H, face) {
       case 'gauge': { // (the brakes' pressure: accumulator above, the two sides below)
         b.fillStyle = '#7d8791'; b.beginPath(); b.arc(x, y, c.r + 1.2, 0, 7); b.fill(); b.fillStyle = '#08090b'; b.beginPath(); b.arc(x, y, c.r, 0, 7); b.fill();
         say(x, y - 13, 'YELLOW', 2.9); say(x, y + 13.5, 'GREEN', 2.9); say(x - 16.5, y, 'ACCU', 2.3); say(x + 16.5, y - 1.5, 'PSI', 2.1); say(x + 16.5, y + 1.4, 'x1000', 2.1);
-        for (const q of [b, g]) { q.lineWidth = 0.9; for (const [px, a0, a1] of [[-3, 2.4, 3.9], [3, -0.75, 0.75]]) { q.strokeStyle = '#30d158'; q.beginPath(); q.arc(x + px, y, 7.5, a0, a1); q.stroke(); } q.strokeStyle = '#f2b35a'; q.lineWidth = 0.8; for (const [dx, dy] of [[-8, -4.5], [8, -4.5], [8, 4.5]]) { q.beginPath(); q.moveTo(x + dx * 0.25, y + dy * 0.4); q.lineTo(x + dx * 0.95, y + dy * 1.1); q.stroke(); } }
+        const [acc, bl, br] = gaugeAt();
+        for (const q of [b, g]) {
+          q.lineWidth = 0.9; for (const [px, a0, a1] of [[-3, 2.4, 3.9], [3, -0.75, 0.75]]) { q.strokeStyle = '#30d158'; q.beginPath(); q.arc(x + px, y, 7.5, a0, a1); q.stroke(); }
+          q.strokeStyle = '#f2b35a'; q.lineWidth = 0.8;
+          const hand = (dx, dy, a, l) => { q.beginPath(); q.moveTo(x + dx, y + dy); q.lineTo(x + dx + Math.cos(a) * l, y + dy + Math.sin(a) * l); q.stroke(); };
+          hand(-2, -1, 2.55 + 1.2 * acc, 9); hand(2, -1, 0.55 - 1.2 * bl, 9); hand(2, 2, 0.75 - 1.2 * br, 9);
+        }
         break;
       }
       case 'roll': b.fillStyle = '#0b0c0e'; b.beginPath(); b.roundRect(x - w / 2 - 2, y - h / 2 - 1, w + 4, h + 2, 2.5); b.fill(); if (c.ring || c.wide) { b.strokeStyle = '#cfd6dd'; b.lineWidth = 0.7; b.beginPath(); b.roundRect(x - w / 2 - 4, y - h / 2 - 3, w + 8, h + 6, 4); b.stroke(); } break;
@@ -652,13 +756,15 @@ function paint(plate, cs, b, g, k, W, H, face) {
       case 'win': {
         b.fillStyle = '#05070a'; b.fillRect(x - w / 2, y - h / 2, w, h); b.strokeStyle = '#23272c'; b.lineWidth = 1.6; b.strokeRect(x - w / 2, y - h / 2, w, h);
         const digits = (px, py, t, size, col, al = 'center') => { for (const q of [b, g]) { q.font = `600 ${size}px ui-monospace, monospace`; q.textAlign = al; q.textBaseline = 'middle'; q.fillStyle = col; q.fillText(t, px, py); } };
-        if (c.rmp != null || c.lcd) for (const q of c.lcd ? lcdPage(c.lcd) : rmpPage(c.rmp)) {
+        const dimmed2 = c.rmp != null ? rmpBrt(c.rmp) : 1;
+        if (c.rmp != null || c.lcd) for (const q of c.rmp != null && dimmed2 < 0.02 ? [] : c.lcd ? lcdPage(c.lcd) : rmpPage(c.rmp)) {
           const X = (v) => x + (v - 0.5) * w, Y = (v) => y + (v - 0.5) * h;
           if (q[0] === '#') { for (const z of [b, g]) { z.fillStyle = RCOL[q[5]]; z.fillRect(X(q[1]), Y(q[2]), X(q[3]) - X(q[1]), Y(q[4]) - Y(q[2])); } }
           else if (q[0] === '_') { for (const z of [b, g]) { z.strokeStyle = RCOL[q[5]]; z.lineWidth = 0.5; z.strokeRect(X(q[1]), Y(q[2]), X(q[3]) - X(q[1]), Y(q[4]) - Y(q[2])); } }
           else digits(X(q[1]), Y(q[2]), q[0], q[3] * h, RCOL[q[4]], { l: 'left', c: 'center', r: 'right' }[q[5]]);
         }
-        else if (c.u) { const S = FG.systems && FG.systems.ready && FG.systems.ready() ? FG.systems.S : null; digits(x, y + 0.4, S && S.radio ? S.radio.xpdr.code : '----', h * 0.8, '#f2b35a'); }
+        if (dimmed2 < 0.98 && dimmed2 > 0.02) for (const z of [b, g]) { z.fillStyle = `rgba(3,5,7,${(1 - dimmed2) * 0.8})`; z.fillRect(x - w / 2, y - h / 2, w, h); }
+        if (c.u && c.rmp == null && !c.lcd) { const S = FG.systems && FG.systems.ready && FG.systems.ready() ? FG.systems.S : null; digits(x, y + 0.4, S && S.radio ? S.radio.xpdr.code : '----', h * 0.8, '#f2b35a'); }
         break;
       }
       case 'pb': case 'rp': case 'key': {
@@ -682,7 +788,7 @@ function paint(plate, cs, b, g, k, W, H, face) {
           if (c.holes) { b.fillStyle = '#6d757d'; for (const d of [-1, 1]) { b.beginPath(); b.arc(x + d * w * 0.17, y, w * 0.06, 0, 7); b.fill(); } b.strokeStyle = '#c9d1d8'; b.lineWidth = 0.7; b.beginPath(); b.arc(x, y, w / 2 + 2.6, 0, 7); b.stroke(); }
           if (c.isOn()) for (const q of [b, g]) { q.fillStyle = '#6fc8ff'; q.beginPath(); q.arc(x, y, w * 0.12, 0, 7); q.fill(); }
         }
-        if (!small && !c.bare) { const L = c.label.split('\n'), f = Math.min(plate.surf === 'ovh' ? 3.3 : 3.1, 34 / Math.max(6, ...L.map((l) => l.length)) + 0.4); L.forEach((l, i) => say(x, y - h / 2 - (c.cb ? 6.2 : round ? 4.2 : c.g != null ? 6.6 : 5.6) - (L.length - 1 - i) * f * 1.12, l, f)); }
+        if (!small && !c.bare) { const L = c.label.split('\n'), f = plate.flat ? Math.min(4.3, 42 / Math.max(6, ...L.map((l) => l.length))) : Math.min(plate.surf === 'ovh' ? 3.3 : 3.1, 34 / Math.max(6, ...L.map((l) => l.length)) + 0.4); L.forEach((l, i) => say(x, y - h / 2 - (c.cb ? 6.2 : round ? 4.2 : c.g != null ? 6.6 : 5.6) - (L.length - 1 - i) * f * 1.12, l, f)); }
         break;
       }
       case 'fire': {
@@ -703,7 +809,7 @@ function paint(plate, cs, b, g, k, W, H, face) {
         if (c.k === 'sel') c.opts.forEach((l, i) => { const a = selAng(i, c.opts.length); say(x + Math.sin(a) * (r + 4.4 + 0.75 * l.length), y - Math.cos(a) * (r + 3.4), l, 2.7); b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.moveTo(x + Math.sin(a) * (r + 0.6), y - Math.cos(a) * (r + 0.6)); b.lineTo(x + Math.sin(a) * (r + 1.8), y - Math.cos(a) * (r + 1.8)); b.stroke(); });
         else if (c.k === 'dim' && !c.black) { b.strokeStyle = '#dfe5ea'; b.lineWidth = 0.6; b.beginPath(); b.arc(x, y, r + 1.8, Math.PI * 0.8, Math.PI * 2.2); b.stroke(); }
         else if (c.k === 'tog') c.opts.forEach((l, i) => say(x + (c.big ? 0 : 0), y - h / 2 - 1.2 + (i / Math.max(1, c.opts.length - 1)) * (h + 2.4), i === 0 || i === c.opts.length - 1 ? l : '', 2.6));
-        if (c.label) say(x, c.k === 'tog' ? y - h / 2 - 5.2 : c.k === 'sel' ? y - r - 7.4 : plate.surf.startsWith('gs') || plate.surf === 'ovh' || c.above ? y - r - 4.4 : y + r + (c.black ? 2.6 : 3.6), c.label, c.black ? 2.3 : Math.min(3.1, 34 / Math.max(6, c.label.length) + 0.4));
+        if (c.label) say(x, c.k === 'tog' ? y - h / 2 - 5.2 : c.k === 'sel' ? y - r - 7.4 : plate.surf.startsWith('gs') || plate.surf === 'ovh' || c.above ? y - r - 4.4 : y + r + (c.black ? 2.6 : 3.6), c.label, c.black ? 2.3 : plate.flat ? Math.min(4, 42 / Math.max(6, c.label.length)) : Math.min(3.1, 34 / Math.max(6, c.label.length) + 0.4));
         break;
       }
     }

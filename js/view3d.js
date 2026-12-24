@@ -1799,6 +1799,45 @@ function wingSpot(e, side, from, to) {
   if (!e.spots.has(key)) e.spots.set(key, partMiddle(e.obj, { kind: 'wing', side, cut: from, out: to }));
   return e.spots.get(key);
 }
+// Where engine i of n burns (left to right): the back of its nacelle, from the reverser's cowlings js/livery.js found
+// (each engine's middle in the vertices' own `livEng`), else under the wing where such an engine hangs; and the tail's end.
+function engineSpot(e, i, n) {
+  if (!e.engSpots || e.engSpots.length !== n) {
+    const found = [], p = new THREE.Vector3();
+    e.obj.traverse((o) => {
+      const g = o.isMesh && o.geometry, eng = g && g.attributes.livEng, pos = g && g.attributes.position;
+      if (!eng || !pos) return;
+      const m = new THREE.Matrix4(); for (let k = o; k && k !== e.obj; k = k.parent) { k.updateMatrix(); m.premultiply(k.matrix); }
+      for (let j = 0; j < pos.count; j++) {
+        if (!(eng.getZ(j) > 0)) continue; // (its radius)
+        p.fromBufferAttribute(pos, j).applyMatrix4(m);
+        let q = found.find((f) => Math.abs(f.x0 - eng.getX(j)) < 0.05);
+        if (!q) found.push(q = { x0: eng.getX(j), n: 0, sum: new THREE.Vector3(), back: null });
+        q.sum.add(p); q.n++; if (!q.back || eng.getW(j) > q.back.w) q.back = { w: eng.getW(j), p: p.clone() };
+      }
+    });
+    const spots = found.filter((f) => f.n > 20).map((f) => { const q = f.sum.divideScalar(f.n); return q.lerp(f.back.p, 0.45); }).sort((a, b) => a.x - b.x);
+    if (spots.length !== n) { // (none read off the model: at the wings' engines' usual places)
+      const w = [1, -1].map((s) => [0.34, 0.6].map((k) => wingSpot(e, -s, k - 0.05, k + 0.05)));
+      spots.length = 0; for (let j = 0; j < n; j++) { const left = j < n / 2, k = n > 2 ? (left ? 1 - j : j - 2) : 0, q = w[left ? 0 : 1][k]; if (q) spots.push(q.clone()); }
+    }
+    e.engSpots = spots;
+  }
+  return e.engSpots[i] || null;
+}
+function tailSpot(e) {
+  if (!e.tailAt) {
+    let best = null; const p = new THREE.Vector3();
+    e.obj.traverse((o) => {
+      const g = o.isMesh && o.material.userData && o.material.userData.livFlex && o.geometry, pos = g && g.attributes.position, eng = g && g.attributes.livEng;
+      if (!pos) return;
+      const m = new THREE.Matrix4(); for (let k = o; k && k !== e.obj; k = k.parent) { k.updateMatrix(); m.premultiply(k.matrix); }
+      for (let j = 0; j < pos.count; j += 2) { p.fromBufferAttribute(pos, j); if (Math.abs(p.x) > 0.6 || (eng && eng.getZ(j) > 0)) continue; const y = p.y; if (!best || y < best.y) best = { y, p: p.clone().applyMatrix4(m) }; }
+    });
+    e.tailAt = best ? best.p : wingSpot(e, 1, 0, 0.1);
+  }
+  return e.tailAt;
+}
 function updateTrails(layer, globe, mpp, centerW, now) {
   if (!trail.pts) trail.pts = blastPoints(TRAIL_MAX);
   if (trail.pts.parent !== layer.world) layer.world.add(trail.pts); // (the layer made afresh: a new map style)
@@ -1821,6 +1860,9 @@ function updateTrails(layer, globe, mpp, centerW, now) {
         if (fire.wing[k]) emit(`w${k}`, c ? wingSpot(e, side, c - 0.06, c) : wingSpot(e, side, 0.55, 0.8), fire.wing[k], 1);
         if (fire.slide) emit(`s${k}`, wingSpot(e, side, 0.38, 0.5), fire.slide, 1.4);
       }
+      // (an engine burning: flames and smoke out of its nacelle; the APU: out of the tail)
+      (fire.eng || []).forEach((f, i) => { if (f > 0) emit(`e${i}`, engineSpot(e, i, fire.eng.length), f, 0.55); });
+      if (fire.apu > 0) emit('apu', tailSpot(e), fire.apu, 0.45);
     }
     for (const q of pose.pieces || []) {
       const pc = e.pieces && e.pieces.get(q.id);

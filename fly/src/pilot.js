@@ -19,7 +19,7 @@
   const KT = 0.514444, FT = 0.3048, DEG = Math.PI / 180, R_E = 6371008.8, G0 = 9.80665;
   // what the aircraft's systems leave of the flaps' and gear's speed, the thrust, the brakes and the steering, and the
   // drag and the stall margin ice takes (s.sysK, set each frame by src/aircraft.js)
-  const SYSK0 = { flap: 1, gearUp: 1, gearDn: 1, thrust: 1, cd: 0, stallDrop: 0, brake: 1, steer: 1 };
+  const SYSK0 = { flap: 1, gearUp: 1, gearDn: 1, thrust: 1, cd: 0, stallDrop: 0, brake: 1, steer: 1, ctl: 1, spoil: 1, rudTrim: 0 };
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
   const wrap360 = (d) => ((d % 360) + 360) % 360;
   const wrap180 = (d) => ((((d % 360) + 540) % 360) - 180);
@@ -278,7 +278,7 @@
   const isAirbus = () => s.spec.maker === 'Airbus'; // (LVR CLB, alpha floor)
   const airbus = () => isFbw() && s.limiter && !(s.dmg && s.dmg.elev) && !s.altLaw; // (a broken elevator: the computers drop to direct law; s.altLaw: src/aircraft.js, hydraulics or power lost)
   const lim = () => s.limiter || !s.spec.prot; // (protections on; a type without any is always "on")
-  const lawName = () => (s.dmg && s.dmg.elev && isFbw() ? s.spec.directName : s.altLaw && isFbw() ? 'ALTN LAW' : lim() ? s.spec.lawName : isFbw() ? s.spec.directName : 'PROT OFF');
+  const lawName = () => (s.dmg && s.dmg.elev && isFbw() ? s.spec.directName : s.altLaw && isFbw() ? (s.dirLaw ? 'DIRECT LAW' : 'ALTN LAW') : lim() ? s.spec.lawName : isFbw() ? s.spec.directName : 'PROT OFF');
   const lastConf = () => CONF.length - 1;
   const CAMS = ['chase', 'cockpit', 'wing', 'flyby'];
 
@@ -575,7 +575,7 @@
 
   // ---------- checkpoints ----------
   // Z keeps the flight as it is now; Backspace puts it back there (paused, P to go on), as often as it takes.
-  const CK = ['lat', 'lon', 'h', 'groundH', 'V', 'gamma', 'psi', 'theta', 'phi', 'alpha', 'onGround', 'landed', 'n1', 'lever',
+  const CK = ['trimNudge', 'brakeT', 'lat', 'lon', 'h', 'groundH', 'V', 'gamma', 'psi', 'theta', 'phi', 'alpha', 'onGround', 'landed', 'n1', 'lever',
     'rev', 'revOk', 'gearDown', 'gear', 'conf', 'flapPos', 'sb', 'gs', 'armed', 'brake', 'parking', 'afloor', 'tail', 'mass',
     'gref', 'aCmd', 'qCmd', 'aTrim', 'deep', 'limiter', 'p', 'trimStart', 'stalled', 'stallAmt', 'buffet', 'qB', 'wingSt', 'wingAmt', 'wingRoll', 'rig', 'athr', 'spdSel', 'athrN1', 'iasPrev', 'iasAcc', 'lvrClb', 'sway', 'vPrev', 'ghReal', 'calls', 'prevAgl', 'dmg', 'pieces', 'tumble', 'wreck', 'gone', 'belly', 'burnAt', 'fire', 'scrape', 'flut', 'overT', 'dmgRoll', 'ailAuth', 'machSel', 'athrMode', 'beta', 'slip', 'airT'];
   function saveCheckpoint() {
@@ -751,8 +751,9 @@
     }
     if (FG.fmgc && !(s.rough > 0) && !s.dive) FG.fmgc.pilotInput(pitch, roll);
     if (s.warp > 1) { const k = Math.pow(s.warp, -0.7); pitch *= k; roll *= k; } // (sped up, the hands would be too quick)
-    s.stick = ease(s.stick, pitch, 0.35);
-    s.roll = ease(s.roll, roll, 0.25);
+    const reach = (s.sysK && s.sysK.ctl) ?? 1; // (the A350's flight control computers switched off: a thin backup is left)
+    s.stick = ease(s.stick, pitch * reach, 0.35);
+    s.roll = ease(s.roll, roll * reach, 0.25);
     s.rud = ease(s.rud, rud, 0.3);
     const thr = (held('PageUp', '+', '=', 'NumpadAdd') ? 1 : 0) - (held('PageDown', '-', '_', 'NumpadSubtract') ? 1 : 0);
     if (thr) {
@@ -883,7 +884,8 @@
     // for a rejected take-off above 72 kt
     const gsUp = sp.groundSpoilers && s.onGround && s.lever <= 0.02 && (s.armed || s.lever < 0) && (s.landed ? V > 40 * KT : V > 72 * KT);
     s.gs += clamp((gsUp ? 1 : 0) - s.gs, -dt, dt * 2);
-    const spoil = Math.max(s.gs, s.sb * (s.onGround ? 1 : 0.5));
+    const spoil = Math.max(s.gs, s.sb * (s.onGround ? 1 : 0.5)) * (K.spoil ?? 1); // (each flight control computer has its share of them)
+    const trimmed = (K.rudTrim || 0) * (s.dmg.rud ? 0 : 1); // (the rudder's trim)
     // aerodynamics
     const clBase = CL_BASE + c.cl0;
     // (a delta wing has no sharp stall: the vortices over it go on lifting, less and less, up to about 35°)
@@ -969,7 +971,7 @@
       s.gamma += (((L + Ty) * cphi) / (m * Vs) - (G0 * cg) / Vs) * dt;
       if (s.air) { s.phi += s.bump[0] * dt; s.gamma += s.bump[1] * DEG * dt; }
       s.gamma = clamp(s.gamma, -80 * DEG, 80 * DEG);
-      psiRate = (((L + Ty) * Math.sin(s.phi * DEG)) / (m * Vs * Math.max(0.2, cg))) / DEG + s.rud * 1.5 * (s.dmg.rud ? 0 : 1);
+      psiRate = (((L + Ty) * Math.sin(s.phi * DEG)) / (m * Vs * Math.max(0.2, cg))) / DEG + s.rud * 1.5 * (s.dmg.rud ? 0 : 1) + trimmed * 1.5;
       rollLaw(dt);
       // the nose is alpha above the path in the aircraft's own up direction: banked, part of it is sideways
       s.theta = s.gamma / DEG + s.alpha * Math.cos(s.phi * DEG);
@@ -1096,6 +1098,7 @@
     else s.aCmd += (s.aTrim - s.aCmd) * (1 - Math.exp(-dt / 1.2)); // (the stick springs back to the trim)
     // the trim switches (Home / End, U / J): the trim itself, 1° of angle of attack a second; the nose follows
     const trimIn = s.dmg.elev === 2 ? 0 : (held_('End', 'j') ? 1 : 0) - (held_('Home', 'u') ? 1 : 0);
+    if (s.trimNudge) { const d = clamp(s.trimNudge, -1.5 * dt, 1.5 * dt); s.trimNudge -= d; if (Math.abs(s.trimNudge) < 1e-4) s.trimNudge = 0; if (s.dmg.elev !== 2) { s.aTrim += d; if (!held) s.aCmd += d; } } // (the A350's trim wheel)
     if (trimIn) { s.aTrim += trimIn * dt * (s.dmg.elev ? 0.4 : 1); if (!held) s.aCmd += trimIn * dt * (s.dmg.elev ? 0.4 : 1); }
     if (s.dmg.elev) elevPitch(dt);
     const prot = lim();
@@ -1985,6 +1988,14 @@
     draw(s.warn);
   }
 
+  // How hard each engine and the APU burn (0 … 1): grows in a few seconds, less once the fuel is cut (src/systems.js).
+  function sysFire() {
+    const S = FG.systems && FG.systems.S, none = { eng: [], apu: 0 };
+    if (!S || !S.eng || !s.active) return none;
+    const one = (e, cut) => (e.fire ? clamp((e.fireT || 0) / 4, 0.25, 1) * (cut ? 0.45 : 1) : 0);
+    return { eng: S.eng.map((e) => one(e, e.firePb || !e.master)), apu: one(S.apu, S.apu.firePb) * 0.6 };
+  }
+
   // Same deflection for the 3D cord and the basic cockpit view.
   function windowCharm() {
     const bank = s.phi * DEG, pitch = s.theta * DEG;
@@ -2024,7 +2035,8 @@
       pieces: s.pieces.map((q) => ({ id: q.id, part: q.part.kind === 'body' ? { ...q.part, out: q.part.flags || 0 } : q.part, d: q.d, rot: q.rot, age: q.age,
         down: q.d[2] <= q.g0 - q.h0 + 0.05, burn: q.burn, fire: q.fire > 0 ? clamp(q.fire / 8, 0.25, 1) : 0 })),
       // burning fuel (js/view3d.js fire trails): out of each torn or worn-through wing, and from under the wreck sliding along
-      fire: s.gone ? null : { wing: s.dmg.leak.map((l) => (l > 0 ? clamp(l / 10, 0.3, 1) : 0)), cut: s.dmg.cut, slide: s.wreck && s.wreck.v > 1 ? s.wreck.fire : 0 },
+      // ... and an engine's fire (eng: one per engine; apu: out of the tail), smaller once its fuel is cut
+      fire: s.gone ? null : { eng: sysFire().eng, apu: sysFire().apu, wing: s.dmg.leak.map((l) => (l > 0 ? clamp(l / 10, 0.3, 1) : 0)), cut: s.dmg.cut, slide: s.wreck && s.wreck.v > 1 ? s.wreck.fire : 0 },
       gone: s.gone, // (destroyed on impact: nothing left to draw)
       belly: !!(s.crashed && s.belly), // (the gear folded: on its belly)
       burn: s.burnAt ? clamp((performance.now() - s.burnAt) / 90000, 0.05, 0.8) : 0, // (charred by the fire round it)
@@ -2137,7 +2149,7 @@
       headUp(W, H);
       if (!s.spec.fighter) drawWindowCharm(W, H); // (nothing hangs in a fighter's canopy)
     }
-    else if (deck && hudDeck() && Math.abs(look.yaw) < 4 && Math.abs(look.pitch) < 4) {
+    else if (deck && hudDeck() && (!FG.a350sys || !FG.a350sys.on || FG.a350sys.view.hud()) && Math.abs(look.yaw) < 4 && Math.abs(look.pitch) < 4) {
       // the head-up display only in its combiner glass in front of the captain (the A350's and A380's: the A320s,
       // A330s and A340s have none)
       const cx = W * 0.27, cy = H * 0.07, cw = W * 0.46, ch = H * 0.50;
@@ -2277,9 +2289,10 @@
     // flight path vector (bird)
     const fy = ay + s.alpha * ppd; // (straight below the aircraft symbol: no sideslip)
     if (FG.fmgc) FG.fmgc.drawFd(c, ax, ay, ppd, r);
-    if (!s.onGround) { c.strokeStyle = '#30d158'; c.lineWidth = 2; c.beginPath(); c.arc(ax, fy, 5, 0, 7); c.moveTo(ax - 13, fy); c.lineTo(ax - 5, fy); c.moveTo(ax + 5, fy); c.lineTo(ax + 13, fy); c.moveTo(ax, fy - 5); c.lineTo(ax, fy - 10); c.stroke(); }
+    const own = s.pfdOf; // (what this side's EFIS panel has on it, the A350's: src/cockpit3d.js pfdScreen)
+    if (!s.onGround && (!own || own.vv)) { c.strokeStyle = '#30d158'; c.lineWidth = 2; c.beginPath(); c.arc(ax, fy, 5, 0, 7); c.moveTo(ax - 13, fy); c.lineTo(ax - 5, fy); c.moveTo(ax + 5, fy); c.lineTo(ax + 13, fy); c.moveTo(ax, fy - 5); c.lineTo(ax, fy - 10); c.stroke(); }
     // ILS
-    const l = !FG.fmgc || FG.fmgc.ls ? ils() : null;
+    const l = (!FG.fmgc || FG.fmgc.ls) && (!own || own.ls) ? ils() : null;
     if (l) {
       c.fillStyle = '#ff6ef2'; c.strokeStyle = '#fff';
       for (const d of [-2, -1, 1, 2]) { c.beginPath(); c.arc(ax + d * 30, ay + r + 10, 3, 0, 7); c.stroke(); }
@@ -2331,6 +2344,7 @@
     if (yG < 216) { c.fillStyle = 'rgba(255,59,48,0.8)'; c.fillRect(306, Math.max(40, yG), 62, 216 - Math.max(40, yG)); }
     if (FG.fmgc) FG.fmgc.drawTapes(c, { spd, alt });
     box(306, 128, 62, String(Math.round(alt / 10) * 10), '#30d158');
+    if (own && own.metric) { c.fillStyle = '#05070a'; c.fillRect(298, 217, 78, 15); c.font = '600 12px ui-monospace, monospace'; c.fillStyle = '#30d158'; c.textAlign = 'center'; c.fillText(`${Math.round(s.h / 10) * 10} M`, 337, 225); } // (METRIC ALT)
     // vertical speed
     const vs = vsFpm();
     c.strokeStyle = '#555'; c.lineWidth = 1; c.beginPath(); c.moveTo(380, 50); c.lineTo(380, 206); c.stroke();
@@ -2341,14 +2355,15 @@
     // heading
     c.save(); c.beginPath(); c.rect(100, 232, 200, 32); c.clip();
     c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.font = '11px system-ui'; c.lineWidth = 1;
-    for (let d = Math.floor(s.psi / 5) * 5 - 30; d <= s.psi + 30; d += 5) {
-      const x = 200 + (d - s.psi) * 3.3;
+    const Q5 = FG.a350sys && FG.a350sys.on ? FG.a350sys : null, hd = Q5 ? Q5.heading(s.psi) : s.psi, ref = Q5 ? Q5.refText() : ''; // (TRUE / MAG on the A350's FCU)
+    for (let d = Math.floor(hd / 5) * 5 - 30; d <= hd + 30; d += 5) {
+      const x = 200 + (d - hd) * 3.3;
       c.beginPath(); c.moveTo(x, 236); c.lineTo(x, d % 10 === 0 ? 244 : 240); c.stroke();
       if (d % 10 === 0) c.fillText(String(wrap360(d) / 10 | 0), x, 254);
     }
     c.restore();
     c.fillStyle = '#ffd60a'; c.fillRect(199, 230, 2, 16);
-    c.font = '11px system-ui'; c.fillStyle = '#9ab'; c.fillText(`HDG ${String(Math.round(s.psi) % 360).padStart(3, '0')}`, 350, 250);
+    c.font = '11px system-ui'; c.fillStyle = '#9ab'; c.fillText(`HDG ${String(Math.round(hd) % 360).padStart(3, '0')}${ref ? ` ${ref}` : ''}`, 350, 250);
   }
   function tape(x, y, w, h, val, ppu, tick, label, fmt, color) {
     const c = ctx;
@@ -2682,7 +2697,8 @@
   // what it is, a line about it; the last list are the ones that end the flight.
   const EVENTS = [
     ['Engines', [['fire0', 'Engine 1 fire', 'Shut it down, FIRE button, agent'], ['fireN', 'Last engine fire', 'Shut it down, FIRE button, agent'], ['fail0', 'Engine 1 fails', 'It flames out for good'], ['failN', 'Last engine fails', 'It flames out for good'], ['failAll', 'All engines out', 'A glider from here on'], ['birds', 'Bird strike', 'One or two engines gone'], ['apuFire', 'APU fire', 'In the tail']]],
-    ['Systems', [['elec', 'Electrics trip', 'The generators drop out'], ['hyd', 'Hydraulics lost', 'The engine pumps stop'], ['press', 'Cabin pressure lost', 'Masks on, go down'], ['rough', 'Rough air', 'A minute of hard bumps']]],
+    ['Systems', [['elec', 'Electrics trip', 'The generators drop out'], ['hyd', 'Hydraulics lost', 'The engine pumps stop'], ['press', 'Cabin pressure lost', 'Masks on, go down'], ['rough', 'Rough air', 'A minute of hard bumps'],
+      ['cargo', 'Cargo fire', 'Shut its air, first bottle, land'], ['smoke', 'Avionics smoke', 'EXTRACT, CAB FANS, BUS ISOL'], ['leak', 'Hydraulic leak', 'Green or yellow runs dry'], ['computers', 'Flight computers fail', 'Direct law: PRIMs off and on']]],
     ['Structure', [['tipL', 'Left wing tip', 'Breaks off'], ['tipR', 'Right wing tip', 'Breaks off'], ['jam', 'Elevator jams', 'Pitch with trim and thrust'], ['elev', 'Elevators', 'Both break off'], ['rud', 'Rudder', 'Breaks off']]],
     ['Crash', [['dive', 'Nose dive', 'Straight down, no way out'], ['wingL', 'Left wing breaks', 'It rolls over and falls'], ['wings', 'Both wings break', 'Nothing holds it up'], ['explode', 'Fuel tank explodes', 'A fireball'], ['gear', 'Gear collapses', 'Only on the ground']]],
   ];
@@ -2703,8 +2719,9 @@
         s.rough = Math.max(s.rough || 0, 1.5); if (FG.cocksnd && FG.cocksnd.thump) FG.cocksnd.thump();
         say(both ? 'BIRD STRIKE: a flock went through the engines' : `BIRD STRIKE: engine ${one + 1} swallowed a bird`, 'red', 6000); break;
       }
-      case 'elec': if (S) { off(S.elec.gen, 'gen'); if (S.elec.apuGen) set('apuGen', 0); } say('The generators tripped: batteries and RAT', 'red', 5000); break;
+      case 'elec': if (S) { off(S.elec.gen, 'gen'); if (S.elec.genB) off(S.elec.genB, 'genB'); if (S.elec.apuGen) set('apuGen', 0); } say('The generators tripped: batteries and RAT', 'red', 5000); break;
       case 'hyd': if (S) { off(S.hyd.engPump, 'engPump'); for (const p of Object.keys(S.hyd.edp || {})) if (S.hyd.edp[p]) set('edp', p); if (S.hyd.yElec) set('yElec', 0); if (S.hyd.bElec) set('bElec', 0); for (const p of Object.keys(S.hyd.elecP || {})) if (S.hyd.elecP[p]) set('elecPump', p); } say('The hydraulic pumps stopped', 'red', 5000); break;
+      case 'cargo': case 'smoke': case 'leak': case 'computers': if (!FG.a350sys || !FG.a350sys.fail(k)) { say('Only on the A350 and the A380', 'info', 2500); return false; } break;
       case 'press': if (S) S.air.hole = 1; if (FG.cocksnd && FG.cocksnd.thump) FG.cocksnd.thump(); say(s.h > 3600 ? 'A window burst: the cabin loses its pressure' : 'A window burst: no harm this low', 'red', 5000); break;
       case 'rough': s.rough = 60; say('Rough air: seat belts', 'amber', 4000); if (S && !S.signs.belts) set('belts', 1); break;
       case 'dive':
@@ -2738,6 +2755,8 @@
       Object.assign(S.apu, { fire: false, fireT: 0, firePb: false, agent: 0 }); S.air.hole = 0;
       const on = (o, name) => { for (const i of Object.keys(o || {})) if (!o[i]) set(name, 1, Number(i)); };
       on(S.elec.gen, 'gen'); on(S.hyd.engPump, 'engPump'); for (const p of Object.keys(S.hyd.edp || {})) if (!S.hyd.edp[p]) set('edp', p);
+      if (S.fuel && S.fuel.starve) S.fuel.starve.fill(0); // (or an engine that ran dry stops again at once)
+      if (FG.a350sys) FG.a350sys.repair();
       if (!S.elec.apuGen) set('apuGen', 1); set('masterWarn'); set('masterCaut');
       s.n1 = s.n1.map((n) => Math.max(n, 40));
     }

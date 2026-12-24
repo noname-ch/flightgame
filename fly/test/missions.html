@@ -16,7 +16,7 @@
     .replace(/<script type="module"[^>]*><\/script>/g, '')
     .replace(/<script>FG\.modes\.late\(\);[^<]*<\/script>/, `<script>FG.view3d = { on: true, map: null, ready: false, orbit: {}, setOn() {}, pilotCam() {}, fov: () => 36.87 };<\/script>`
       + ['pilot', 'touch', 'cocksnd', 'select', 'data/navdata', 'oans', 'fmgc', 'fcu', 'mcdu', 'data/missions', 'missions'].map((f) => `<script src="fly/src/${f}.js"><\/script>`).join(''))
-    .replace('</body>', '<script src="fly/src/systems.js"><\/script><script src="fly/src/aircraft.js"><\/script><script src="fly/src/radio.js"><\/script>'
+    .replace('</body>', '<script src="fly/src/systems.js"><\/script><script src="fly/src/aircraft.js"><\/script><script src="fly/src/radio.js"><\/script><script src="fly/src/a350sys.js"><\/script>'
       + '<script type="module" src="fly/src/mission3d.js"><\/script><script src="fly/test/missions-test.js"><\/script></body>');
   document.open(); document.write(page); document.close();
 </script>

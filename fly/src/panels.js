@@ -929,7 +929,8 @@ const pages = {};
 function pageOf(which) {
   const s = P_().state;
   const kind = deckOf(s.type) || 'a320', nEng = s.spec ? s.spec.engines : 2;
-  const key = `${which}|${kind}|${nEng}`;
+  const own = which === 'overhead' && kind === 'a350' && FG.a350page; // (the A350's own overhead, painted flat: src/a350panels.js)
+  const key = `${which}|${kind}|${nEng}|${own ? 1 : 0}`;
   let pg = pages[which];
   if (pg && pg.key === key) return pg;
   if (pg) pg.el.remove();
@@ -941,7 +942,7 @@ function pageOf(which) {
     css.id = 'fly-page-css';
     css.textContent = `
 .fly-page { position: fixed; right: 12px; top: 56px; z-index: 2160; background: #2b2f35; color: #e9edf1; border: 2px solid #23262b; border-radius: 8px;
-  box-shadow: 0 8px 32px rgba(0,0,0,.5); font: 600 11px system-ui, sans-serif; padding: 6px 8px 8px; user-select: none; max-height: calc(100vh - 120px); overflow: auto; }
+  box-shadow: 0 8px 32px rgba(0,0,0,.5); font: 600 11px system-ui, sans-serif; padding: 6px 8px 8px; user-select: none; max-width: calc(100vw - 24px); box-sizing: border-box; max-height: calc(100vh - 120px); overflow: auto; }
 .fly-page h3 { margin: 0 0 6px; font-size: 12px; display: flex; justify-content: space-between; align-items: center; letter-spacing: .05em; gap: 12px; }
 .fly-page h3 button, .fly-page .fails button { background: #23262b; color: #cfd8e2; border: 0; border-radius: 4px; padding: 3px 8px; cursor: pointer; font: 700 10px system-ui; }
 .fly-page canvas { display: block; cursor: pointer; border-radius: 3px; }
@@ -952,12 +953,14 @@ function pageOf(which) {
 .fly-page .tip { position: fixed; z-index: 2170; pointer-events: none; background: rgba(10,12,16,.9); color: #e8eef8; font: 600 11px system-ui; padding: 3px 7px; border-radius: 4px; }`;
     document.head.appendChild(css);
   }
-  const panel = surface(which, kind, nEng);
-  const scale = which === 'overhead' ? Math.min(0.62, (innerHeight - 220) / panel.H) : Math.min(0.62, (innerHeight - 140) / panel.H);
+  const panel = own ? own(nEng) : surface(which, kind, nEng);
+  // (the A350's overhead has some 150 buttons: never smaller than can be hit, and scrolled where it is taller than the window)
+  const scale = own ? Math.max(1.3 / panel.k, Math.min((innerHeight - 230) / panel.H, (innerWidth - 60) / panel.W)) : which === 'overhead' ? Math.min(0.62, (innerHeight - 220) / panel.H) : Math.min(0.62, (innerHeight - 140) / panel.H);
   el.innerHTML = `<h3><span>${which === 'overhead' ? 'OVERHEAD' : 'PEDESTAL'} · ${(s.spec && s.spec.name) || ''}</span><span>${which === 'overhead' ? '<button data-pg="ped">Pedestal (9)</button>' : '<button data-pg="ovh">Overhead (0)</button>'} <button data-pg="close">✕</button></span></h3>`;
   const cv = panel.base;
   cv.style.width = `${Math.round(panel.W * scale)}px`; cv.style.height = `${Math.round(panel.H * scale)}px`;
   el.appendChild(cv);
+  if (own) el.style.width = `${Math.round(panel.W * scale) + 36}px`;
   let fails = null, log = null;
   if (which === 'overhead') {
     fails = document.createElement('div'); fails.className = 'fails';
@@ -967,7 +970,7 @@ function pageOf(which) {
       const b = ev.target.closest('[data-f]');
       if (!b) return;
       const [k, i] = b.dataset.f.split(':');
-      if (k === 'random') set('random'); else set('fail', k, i === undefined ? undefined : Number(i));
+      if (k === 'random') set('random'); else if (k === 'x5') { if (FG.a350sys) FG.a350sys.fail(i); } else set('fail', k, i === undefined ? undefined : Number(i));
     });
   }
   const tipEl = document.createElement('div'); tipEl.className = 'tip'; tipEl.hidden = true; el.appendChild(tipEl);
@@ -999,7 +1002,7 @@ function refreshPage(pg) {
     const x = S();
     if (!x) return;
     const engs = x.eng.map((e, i) => i);
-    const html = `${engs.map((i) => `<button data-f="fire:${i}">ENG ${i + 1} FIRE</button>`).join('')}<button data-f="apuFire">APU FIRE</button>${engs.map((i) => `<button data-f="fail:${i}">ENG ${i + 1} FAIL</button>`).join('')}<button data-f="random" class="${x.random ? 'on' : ''}">RANDOM ${x.random ? 'ON' : 'OFF'}</button>`;
+    const html = `${engs.map((i) => `<button data-f="fire:${i}">ENG ${i + 1} FIRE</button>`).join('')}<button data-f="apuFire">APU FIRE</button>${engs.map((i) => `<button data-f="fail:${i}">ENG ${i + 1} FAIL</button>`).join('')}${FG.a350sys && FG.a350sys.on ? [['cargo', 'CARGO SMOKE'], ['smoke', 'AVNCS SMOKE'], ['lavatory', 'LAV SMOKE'], ['leak', 'HYD LEAK'], ['computers', 'PRIMS FAIL'], ['drive', 'GEN DRIVE']].map(([f, l]) => `<button data-f="x5:${f}">${l}</button>`).join('') : ''}<button data-f="random" class="${x.random ? 'on' : ''}">RANDOM ${x.random ? 'ON' : 'OFF'}</button>`;
     if (pg.fails.dataset.h !== html) { pg.fails.innerHTML = `<b style="width:100%;font-size:10px;letter-spacing:.1em">FAILURES (instructor)</b>${html}`; pg.fails.dataset.h = html; }
     pg.log.textContent = x.log.map((l) => l.text).join('\n');
   }

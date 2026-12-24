@@ -13,6 +13,9 @@
 //     pump for each system and the RAT on green. Their FUEL has a trim tank in the tail (its fuel goes forward in the
 //     cruise, T TK FEED AUTO; ISOL keeps it there); the A330 a standby pump in each wing, the A340 a feed tank per
 //     engine with a main and a standby pump and its own cross-feed valve (open two: one engine's pumps feed the other).
+//   - The A350s and the A380 (PLAN.two): green and yellow only, an engine-driven pump of each on both engines (the
+//     A380's 1 and 2 green, 3 and 4 yellow), electric pumps, the RAT on green. What else their own buttons switch is
+//     src/a350sys.js: it is asked here wherever it has a say (X5()).
 //   - FUEL: left, centre and right tanks, two pumps in each wing and two in the centre (MODE SEL AUTO runs them
 //     while there's fuel), the cross-feed valve. Engines burn from their own wing (the centre first); a wing with
 //     both pumps off feeds by gravity only below FL150; an empty side (cross-feed shut) or a starved engine flames
@@ -51,10 +54,12 @@
     const t = String(type || '').toUpperCase();
     if (/^A33/.test(t) && n === 2) return { wide: 'a330', edp: [['G', 0], ['B', 0], ['G', 1], ['Y', 1]], ptu: false, rat: 'G', trim: true };
     if (/^A34/.test(t) && n === 4) return { wide: 'a340', edp: [['G', 0], ['B', 1], ['Y', 2], ['G', 3]], ptu: false, rat: 'G', trim: true };
+    if (/^A35|^A38/.test(t)) return { wide: 'a350', two: true, edp: n > 2 ? [['G', 0], ['G', 1], ['Y', 2], ['Y', 3]] : [['G', 0], ['Y', 0], ['G', 1], ['Y', 1]], ptu: false, rat: 'G', trim: false };
     const m = hydOf(n);
     return { wide: null, edp: ['G', 'B', 'Y'].flatMap((k) => m[k].map((i) => [k, i])), ptu: true, rat: 'B', trim: false };
   }
   let PLAN = planOf(null, 2);
+  const X5 = () => (PLAN.two && FG.a350sys ? FG.a350sys.hooks() : null); // (the A350's own switches: src/a350sys.js)
   // the switches the type's systems have (fresh() may come before the type is known: begin() shapes it again)
   function shape(x, n) {
     const H = x.hyd, F = x.fuel;
@@ -62,6 +67,7 @@
     H.plan = PLAN.wide;
     H.edp = Object.fromEntries(PLAN.edp.map(([k, i]) => [k + i, 1]));
     H.ptu = PLAN.ptu ? 1 : 0;
+    H.elecP = PLAN.two ? { GA: 0, GB: 0, YA: 0, YB: 0 } : { G: 0, B: 0, Y: 0 };
     F.pump = { L1: 1, L2: 1, R1: 1, R2: 1, CL: 1, CR: 1 };
     if (PLAN.wide === 'a330') Object.assign(F.pump, { LS: 1, RS: 1 });
     if (PLAN.wide === 'a340') for (let i = 0; i < n; i++) Object.assign(F.pump, { [`E${i}`]: 1, [`E${i}S`]: 1 });
@@ -121,29 +127,31 @@
     const run = (i) => S.eng[i].run === 1;
     // ELEC: the sources on each side's AC bus
     const E = S.elec;
-    const genOk = (i) => E.gen[i] && run(i) && (i !== 0 || E.gen1Line);
+    const x5 = X5();
+    const genOk = (i) => (x5 ? x5.genOk(i) : E.gen[i] && run(i) && (i !== 0 || E.gen1Line));
     const apuGenOk = E.apuGen && S.apu.avail;
     const extAvail = !air && s.V < 1 * KT;
-    const extOk = E.ext && extAvail;
+    const extOk = (E.ext || (x5 && x5.ext())) && extAvail;
     const sideGen = [0, 1].map((k) => S.eng.some((e, i) => sideOf(i, n) === k && genOk(i)));
     const anySrc = sideGen[0] || sideGen[1] || apuGenOk || extOk;
     E.ac = [0, 1].map((k) => sideGen[k] || ((E.busTie || !S.eng.some((e, i) => sideOf(i, n) === k)) && anySrc));
+    if (x5) x5.ac(E);
     // no AC at all: the RAT comes out above 100 kt (or MAN ON), the emergency generator from it
     if (!E.ac[0] && !E.ac[1]) {
       if ((air && A.ias() > 100) || E.ratMan) { if (!E.rat) { E.rat = 1; SYS.note('RAT deployed: EMER GEN'); } }
     }
-    const bats = E.bat[0] + E.bat[1];
-    const emerGen = E.rat && A.ias() > 100;
+    const bats = x5 ? x5.batteries(E) : E.bat[0] + E.bat[1];
+    const emerGen = E.rat && A.ias() > 100 && (!x5 || x5.emerGen());
     const prev = E.level;
     if (E.ac[0] && E.ac[1]) E.level = 'normal';
     else if (E.ac[0] || E.ac[1]) E.level = 'one';
     else if (emerGen) E.level = 'emer';
-    else if (bats && E.batCharge.some((c, k) => E.bat[k] && c > 0)) E.level = 'bat';
+    else if (bats && E.batCharge.some((c, k) => (E.bat[k] || (x5 && E.emerBat[k])) && c > 0)) E.level = 'bat';
     else E.level = 'dark';
     // the batteries: charged by the generators, about 30 minutes alone
     for (let k = 0; k < 2; k++) {
-      if (E.level === 'bat' && E.bat[k]) E.batCharge[k] = Math.max(0, E.batCharge[k] - dt / 1800);
-      else if (E.level === 'normal' || E.level === 'one') E.batCharge[k] = Math.min(1, E.batCharge[k] + dt / 900);
+      if (E.level === 'bat' && (x5 ? E.bat[k] || E.emerBat[k] : E.bat[k])) E.batCharge[k] = Math.max(0, E.batCharge[k] - (dt / 1800) * (x5 ? 2 / bats : 1));
+      else if ((E.level === 'normal' || E.level === 'one') && (!x5 || x5.charging())) E.batCharge[k] = Math.min(1, E.batCharge[k] + dt / 900);
     }
     if (prev !== E.level) {
       SYS.note(`ELEC: ${E.level === 'normal' ? 'normal' : E.level === 'one' ? 'one AC bus' : E.level === 'emer' ? 'EMER CONFIG (RAT)' : E.level === 'bat' ? 'on the batteries' : 'no power'}`);
@@ -155,7 +163,9 @@
     const H = S.hyd, map = hydOf(n);
     const engP = (k) => PLAN.edp.some(([sy, i]) => sy === k && edpOn(sy, i) && run(i) && (S.eng[i].n1 ?? s.n1[i] ?? 0) > 15);
     const ratP = E.rat && A.ias() > 140;
-    const want = PLAN.wide ? {
+    const want = x5 ? {
+      G: engP('G') || (x5.elecPump('G') && ac) || (ratP && x5.ratPump()), B: true, Y: engP('Y') || (x5.elecPump('Y') && ac), // (blue: the flight controls' own electric actuators)
+    } : PLAN.wide ? {
       G: engP('G') || (H.elecP.G && ac) || ratP, B: engP('B') || (H.elecP.B && ac), Y: engP('Y') || (H.elecP.Y && ac),
     } : {
       G: engP('G'),
@@ -187,18 +197,19 @@
     // the flight controls: alternate law with two hydraulic systems, two IRs or two ADRs lost, or on emergency power
     const irLost = D.ir.filter((r) => !irAtt(r)).length, adrLost = D.adr.filter((a) => !a).length;
     const isAirbus = s.spec.law === 'airbus';
-    const alt = isAirbus && (hydLost.length >= 2 || irLost >= 2 || adrLost >= 2 || !ac);
-    if (alt !== !!s.altLaw) {
-      s.altLaw = alt;
-      if (alt) { A.say('ALTN LAW: protections lost', 'amber', 4000); if (FG.fmgc && FG.fmgc.disconnect) FG.fmgc.disconnect('altn'); }
+    const direct = !!(x5 && x5.direct()), alt = isAirbus && (hydLost.length >= 2 || irLost >= 2 || adrLost >= 2 || !ac || direct);
+    if (alt !== !!s.altLaw || direct !== !!s.dirLaw) {
+      s.altLaw = alt; s.dirLaw = direct;
+      if (alt) { A.say(`${direct ? 'DIRECT' : 'ALTN'} LAW: protections lost`, 'amber', 4000); if (FG.fmgc && FG.fmgc.disconnect) FG.fmgc.disconnect('altn'); }
     }
 
     // FUEL
     const F = S.fuel;
     const gravity = !air || altFt < 15000;
     const ctrAuto = F.modeSel === 'AUTO' && S.eng.some((e) => e.run === 1);
-    const ctrFeeds = F.C > 0 && ac && ((F.pump.CL || F.pump.CR) && (F.modeSel === 'MAN' || ctrAuto));
-    const wingPumps = [ac && (F.pump.L1 || F.pump.L2 || F.pump.LS), ac && (F.pump.R1 || F.pump.R2 || F.pump.RS)];
+    const pumpOn = (k) => (x5 ? x5.pump(k) : F.pump[k]);
+    const ctrFeeds = F.C > 0 && ac && (x5 ? (pumpOn('CL') && (F.modeSel === 'MAN' || ctrAuto)) || (pumpOn('CR') && (F.modeSelR === 'MAN' || ctrAuto)) : (F.pump.CL || F.pump.CR) && (F.modeSel === 'MAN' || ctrAuto));
+    const wingPumps = [ac && (pumpOn('L1') || pumpOn('L2') || F.pump.LS), ac && (pumpOn('R1') || pumpOn('R2') || F.pump.RS)];
     const tank = (k) => (k === 0 ? 'L' : 'R');
     let burned = 0;
     // the trim tank's fuel goes forward in the cruise (and whenever the wings run low), into the centre or the wings
@@ -219,7 +230,7 @@
       if (ctrFeeds) from = 'C';
       else if (side < 0) from = F.C > 0 && gravity ? 'C' : wingPumps[0] && F.L > 0 ? 'L' : wingPumps[1] && F.R > 0 ? 'R' : null;
       else if (F[tank(side)] > 0 && (wingPumps[side] || gravity)) from = tank(side);
-      if (F.xfeed && (!from || (from !== 'C' && !wingPumps[side]))) {
+      if ((F.xfeed || F.xfeed2) && (!from || (from !== 'C' && !wingPumps[side]))) {
         const o = 1 - Math.max(0, side);
         if (wingPumps[o] && F[tank(o)] > 0) from = tank(o);
       }
@@ -236,16 +247,17 @@
     // AIR: the cabin's altitude
     const R = S.air;
     const bleedOk = S.eng.some((e, i) => e.run === 1 && R.engBleed[i]) || (S.apu.avail && S.apu.bleed && altFt < 22500);
-    const inflow = bleedOk && ac ? R.pack[0] + R.pack[1] : 0;
+    const inflow = x5 ? x5.packAir(0) + x5.packAir(1) : bleedOk && ac ? R.pack[0] + R.pack[1] : 0;
     const field = s.groundH / FT;
     let vs;
     if (!inflow && air) vs = clamp((altFt - R.cabAlt) / 90 * 60, -2000, 4000); // (leaking: towards the outside)
     else if (R.mode === 'MAN') vs = R.manVs * 1000 + (inflow ? 0 : 1500);
     else {
-      const target = air ? clamp(altFt * 0.21, Math.min(field, 8000), 8000) : field;
+      const target = R.altMode === 'MAN' && air ? R.altTrgt : air ? clamp(altFt * 0.21, Math.min(field, 8000), 8000) : field;
       vs = clamp((target - R.cabAlt) * 2, -350, 600);
     }
     if (!air && inflow && R.mode !== 'MAN') vs = clamp((field - R.cabAlt) * 4, -500, 500);
+    if (x5) vs = x5.cabin(vs, altFt);
     if (R.hole && air) vs = clamp((altFt - R.cabAlt) * 6, -4000, 30000); // (a burst window: out in seconds; src/pilot.js event)
     R.cabVs += (vs - R.cabVs) * (1 - Math.exp(-dt / (R.hole ? 0.5 : 3)));
     R.cabAlt = Math.min(Math.max(R.cabAlt + (R.cabVs / 60) * dt, -1000), Math.max(altFt, field));
@@ -273,6 +285,10 @@
       brake: (up('G') ? 1 : up('Y') ? 0.85 : 0.45) * (S.misc.askid ? 1 : 0.8) * (S.misc.burst ? 0.6 : 1),
       steer: up('Y') && S.misc.askid && ac ? 1 : 0,
     };
+    if (x5) { // (the A350's: its brakes' accumulator, the gear let down by gravity, the flight control computers, the rudder's trim)
+      if (!up('G') && !up('Y')) s.sysK.brake = x5.brake() * (S.misc.burst ? 0.6 : 1);
+      Object.assign(s.sysK, { gearUp: s.sysK.gearUp * x5.gearUp(), ctl: x5.ctl(), spoil: x5.spoil(), rudTrim: x5.rudTrim() });
+    }
     // braking hard without anti-skid at speed bursts tyres
     if (!S.misc.askid && !S.misc.burst && s.onGround && s.brake > 0.7 && s.V > 60 * KT && Math.random() < dt * 0.6) {
       S.misc.burst = true; A.say('Tyres burst: braking without anti-skid', 'red', 5000); SYS.note('Main gear tyres burst');
@@ -338,7 +354,7 @@
     return burned;
   }
   // an engine-driven hydraulic pump: switched on (the A320's one pump per engine, or the A330's / A340's per system)
-  const edpOn = (k, i) => (PLAN.wide ? !!S.hyd.edp[k + i] : !!S.hyd.engPump[i]);
+  const edpOn = (k, i) => (X5() ? X5().edp(k, i) : PLAN.wide ? !!S.hyd.edp[k + i] : !!S.hyd.engPump[i]);
 
   // fuel flow, kg/s, of engine i: from about 12 % at idle to its share of the cruise flow at climb thrust
   function ffOf(i) {
@@ -411,6 +427,7 @@
       case 'ptu': if (PLAN.ptu) H.ptu = tog(v, H.ptu); break;
       case 'edp': H.edp[v] = H.edp[v] ? 0 : 1; break;
       case 'elecPump': H.elecP[v] = H.elecP[v] ? 0 : 1; break;
+      case 'genB': if (E.genB) E.genB[i] = tog(v, E.genB[i]); break;
       case 'xfeedE': F.xfeedE[i] = tog(v, F.xfeedE[i]); break;
       case 'trimFeed': F.trim = v !== undefined ? v : F.trim === 'AUTO' ? 'ISOL' : 'AUTO'; break;
       case 'taxiCam': X.taxiCam = tog(v, X.taxiCam); break;
@@ -489,7 +506,7 @@
     if (!S || !S.elec) return [];
     const c = [], air = !s.onGround, n = S.eng.length, X = S.misc;
     const E = S.elec, H = S.hyd, F = S.fuel, R = S.air, D = S.adirs;
-    S.eng.forEach((e, i) => { if (e.run === 1 && !E.gen[i]) c.push(`ELEC GEN ${i + 1} OFF`); });
+    if (!X5()) S.eng.forEach((e, i) => { if (e.run === 1 && !E.gen[i]) c.push(`ELEC GEN ${i + 1} OFF`); });
     if (air) E.bat.forEach((b, k) => { if (!b) c.push(`ELEC BAT ${k + 1} OFF`); });
     if (E.level === 'one') c.push(`ELEC AC BUS ${E.ac[0] ? 2 : 1} FAULT`);
     const lost = ['G', 'B', 'Y'].filter((k) => H.p[k] < 1450 && (k !== 'B' || n !== 2 || true));
@@ -502,8 +519,8 @@
     if (anyRun) {
       if (PLAN.wide === 'a340') S.eng.forEach((e, i) => { if (!F.pump[`E${i}`] && !F.pump[`E${i}S`]) c.push(`FUEL ENG ${i + 1} FEED PUMPS LO PR`); });
       else {
-        if (!F.pump.L1 && !F.pump.L2 && !F.pump.LS) c.push(`FUEL L TK PUMP 1+2${PLAN.wide ? '+STBY' : ''} LO PR`);
-        if (!F.pump.R1 && !F.pump.R2 && !F.pump.RS) c.push(`FUEL R TK PUMP 1+2${PLAN.wide ? '+STBY' : ''} LO PR`);
+        if (!F.pump.L1 && !F.pump.L2 && !F.pump.LS) c.push(`FUEL L TK PUMP 1+2${PLAN.wide === 'a330' ? '+STBY' : ''} LO PR`);
+        if (!F.pump.R1 && !F.pump.R2 && !F.pump.RS) c.push(`FUEL R TK PUMP 1+2${PLAN.wide === 'a330' ? '+STBY' : ''} LO PR`);
       }
       if (F.C > 300 && !F.pump.CL && !F.pump.CR) c.push('FUEL CTR TK PUMPS OFF');
     }
@@ -521,7 +538,7 @@
     if (!ac() && air && S.ice.probe !== 'ON' && iceConditions()) c.push('ANTI ICE PROBES HEAT');
     if (X.burst) c.push('WHEEL TYRES BURST');
     if (!X.askid && s.onGround) c.push('BRAKES ANTI SKID OFF');
-    if (s.altLaw && air) c.push('F/CTL ALTN LAW');
+    if (s.altLaw && air) c.push(`F/CTL ${s.dirLaw ? 'DIRECT' : 'ALTN'} LAW`);
     if (!X.crewOxy && air) c.push('OXY CREW SUPPLY OFF');
     return c.filter((x) => !X.cleared.includes(x));
   }
@@ -553,6 +570,7 @@
         const NM = k === 'G' ? 'GREEN' : k === 'Y' ? 'YELLOW' : 'BLUE';
         for (const [sy, i] of PLAN.edp) if (sy === k && !edpOn(sy, i)) cy(`-${NM} ENG ${i + 1} PUMP .. ON`);
         void map;
+        if (PLAN.two) { if (!H.elecP[`${k}A`]) cy(`-${NM} ELEC PUMP A ..... ON`); continue; }
         if (PLAN.wide) { if (!H.elecP[k]) cy(`-${NM} ELEC PUMP ....... ON`); continue; }
         if (k === 'B' && !H.bElec) cy('-BLUE ELEC PUMP ...... AUTO');
         if (k === 'Y' && !H.yElec) cy('-YELLOW ELEC PUMP ...... ON');
@@ -583,10 +601,10 @@
     else if (name === 'ANTI ICE PROBES HEAT') cy('-PROBE/WINDOW HEAT ..... ON');
     else if (name === 'WHEEL TYRES BURST') wh('.BRAKING REDUCED');
     else if (name === 'BRAKES ANTI SKID OFF') { cy('-A/SKID & N/W STRG .... ON'); wh('.MAX BRK PR ...... 1000 PSI'); }
-    else if (name === 'F/CTL ALTN LAW') { wh('.PROT LOST'); wh('.MAX SPEED ........ 320 KT'); }
+    else if (/^F\/CTL (ALTN|DIRECT) LAW$/.test(name)) { wh('.PROT LOST'); wh('.MAX SPEED ........ 320 KT'); }
     else if (name === 'OXY CREW SUPPLY OFF') cy('-CREW SUPPLY ........... ON');
   }
-  const xfeedOpen = () => !!(S.fuel.xfeed || S.fuel.xfeedE.some((v) => v));
+  const xfeedOpen = () => !!(S.fuel.xfeed || S.fuel.xfeed2 || S.fuel.xfeedE.some((v) => v));
   function memo() {
     if (!S || !S.elec) return [];
     const m = [], X = S.misc, G = S.gpws;
@@ -637,7 +655,9 @@
   // a screen's power: 'pfd1' 'nd1' 'pfd2' 'nd2' 'ewd' 'sd' 'mcdu1' 'mcdu2' 'isis'
   function screenOn(id) {
     if (!S || !S.elec) return true;
-    const L = S.elec.level;
+    const L = S.elec.level, own = X5() ? X5().screen(id) : null;
+    if (own != null) return own;
+    if (/^ois/.test(id)) id = 'sd'; // (without a word from the A350's switches: as the systems display)
     if (id === 'isis') return L !== 'dark' || S.elec.bat.some((b) => b);
     if (L === 'normal' || L === 'one') return true;
     if (L === 'emer' || L === 'bat') return ['pfd1', 'nd1', 'ewd', 'mcdu1'].includes(id);
@@ -655,7 +675,7 @@
   function apOk() {
     if (!S || !S.elec) return true;
     if (!(S.elec.level === 'normal' || S.elec.level === 'one')) return false;
-    if (s.altLaw) return false;
+    if (s.altLaw || (X5() && !X5().apOk())) return false;
     return [0, 1].some((k) => { const x = side(k); return x.nav && x.air; });
   }
 
@@ -669,6 +689,11 @@
     if (X.ecp) return X.ecp;
     const c = SYS.currentCautions().join(' ') + ' ' + warnings().join(' ');
     if (S.eng.some((e) => e.fire || e.start || (!e.run && !s.onGround))) return 'ENG';
+    if (X5()) { // (the A350's own cautions: src/a350sys.js)
+      if (/CARGO SMOKE|AVNCS|COND /.test(c)) return 'COND';
+      if (/F\/CTL (PRIM|SEC|FCDC)/.test(c)) return 'F/CTL';
+      if (/COCKPIT DOOR|OXY PAX/.test(c)) return 'DOOR';
+    }
     if (/ELEC/.test(c)) return 'ELEC';
     if (/HYD/.test(c)) return 'HYD';
     if (/FUEL/.test(c)) return 'FUEL';
@@ -682,6 +707,7 @@
   const COL = { g: '#30d158', a: '#ffb000', r: '#ff3b30', c: '#4fd6ff', w: '#e8eef8', d: '#6d7480', m: '#ff4fd8' };
   function sd(c, W, H, page) {
     if (!S || !S.elec) return false;
+    if (X5() && FG.a350sys.sd(c, W, H, page)) return true;
     if (!['BLEED', 'PRESS', 'ELEC', 'HYD', 'FUEL', 'COND', 'DOOR', 'F/CTL', 'CRUISE', 'STS'].includes(page)) return false;
     c.fillStyle = '#05070a'; c.fillRect(0, 0, W, H);
     c.textBaseline = 'middle'; c.textAlign = 'center';
@@ -745,12 +771,15 @@
         txt(`X FEED ${F.xfeedE.map((v, i) => (v ? i + 1 : '·')).join(' ')}`, 0.5, 0.3, xfeedOpen() ? COL.g : COL.w, 0.036);
       } else {
         pm('L1', 0.12); pm('L2', 0.24); pm('CL', 0.44); pm('CR', 0.56); pm('R1', 0.76); pm('R2', 0.88);
-        if (PLAN.wide) { pm('LS', 0.18, 'STBY', 0.4); pm('RS', 0.82, 'STBY', 0.4); }
-        txt(`X FEED ${F.xfeed ? 'OPEN' : 'SHUT'}`, 0.5, 0.36, F.xfeed ? COL.g : COL.w, 0.038);
+        if (PLAN.wide === 'a330') { pm('LS', 0.18, 'STBY', 0.4); pm('RS', 0.82, 'STBY', 0.4); }
+        if (PLAN.two) {
+          txt(`X FEED 1 ${F.xfeed ? 'OPEN' : 'SHUT'}   X FEED 2 ${F.xfeed2 ? 'OPEN' : 'SHUT'}`, 0.5, 0.36, xfeedOpen() ? COL.g : COL.w, 0.034);
+          const x = S.a35 || {}; if (x.jet || x.fill) txt(x.jet ? `JETTISON ${Math.round(x.jet * 60 / 100) * 100} KG/MIN` : `REFUELLING ${Math.round(x.fill * 60 / 100) * 100} KG/MIN`, 0.5, 0.29, COL.g, 0.036);
+        } else txt(`X FEED ${F.xfeed ? 'OPEN' : 'SHUT'}`, 0.5, 0.36, F.xfeed ? COL.g : COL.w, 0.038);
       }
       if (PLAN.trim) { boxT(kg(F.T), 0.5, 0.78, COL.g); txt(`TRIM ${F.tXfr ? '→ XFR' : F.trim}`, 0.66, 0.78, F.trim === 'ISOL' ? COL.w : COL.g, 0.03, 'left'); }
       txt(`FOB ${kg(F.L + F.C + F.R + F.T)} KG`, 0.5, PLAN.trim ? 0.87 : 0.84, COL.g, 0.05);
-      txt(`MODE ${F.modeSel}`, 0.5, 0.92, F.modeSel === 'AUTO' ? COL.g : COL.a, 0.032);
+      txt(PLAN.two ? `CTR FEED L ${F.modeSel}  R ${F.modeSelR}` : `MODE ${F.modeSel}`, 0.5, 0.92, F.modeSel === 'AUTO' && (!PLAN.two || F.modeSelR === 'AUTO') ? COL.g : COL.a, 0.032);
     } else if (page === 'BLEED' || page === 'COND') {
       const R = S.air;
       S.eng.forEach((e, i) => {
@@ -809,7 +838,7 @@
   // the STATUS page: limitations and what's inoperative
   function sts() {
     const out = [], H = S.hyd, E = S.elec;
-    if (s.altLaw) out.push(['ALTN LAW: PROT LOST', COL.a], ['MAX SPD ......... 320 KT', COL.c]);
+    if (s.altLaw) out.push([`${s.dirLaw ? 'DIRECT' : 'ALTN'} LAW: PROT LOST`, COL.a], ['MAX SPD ......... 320 KT', COL.c]);
     if (H.p.G < 1450) out.push(['LDG GEAR: GRAVITY EXTN', COL.c]);
     if (H.p.G < 1450 || H.p.Y < 1450) out.push([H.p.G < 1450 && H.p.Y < 1450 ? 'FLAPS STUCK' : 'FLAPS SLOW', COL.c]);
     if (H.p.Y < 1450) out.push(['NW STRG INOP', COL.c]);
@@ -820,7 +849,7 @@
     return out;
   }
 
-  SYS.plug({ fresh, begin, set, step, warnings, cautions, proc, memo, filter, lights, starved, sd,
+  SYS.plug({ fresh, begin, restored: (x) => { S = x; }, set, step, warnings, cautions, proc, memo, filter, lights, starved, sd,
     ldgConf3: () => !!(S && S.gpws && S.gpws.ldg3), key: () => false });
   Object.assign(SYS, { screenOn, side, apOk, sdPage, oatC, wx, ffOf: (i) => (S ? ffOf(i) : 0), SD_PAGES, iceConditions });
 })();
