@@ -8,7 +8,7 @@
   const M = 111320;
   const DEG = Math.PI / 180;
   const Z = 18; // the photo's finest zoom everywhere (~0.6 m a pixel at 0°, less towards the poles)
-  const URL = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  const URL = FG.satUrl();
   const STEP = 4;      // m between the cross sections along the line
   const REACH = 45;    // m looked at on either side
   const RES = 0.5;     // m between the samples of a cross section

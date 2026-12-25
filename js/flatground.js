@@ -9,6 +9,8 @@
 // or humped (REAL): there the ground is only smoothed, not made flat.
 // FG.flat.heightsAt(pts, z) gives the same heights as the drawn terrain (the planes' heights come from it).
 (function () {
+  // (areas once kept in the browser are thrown away: map tiles are no longer saved)
+  try { if (window.caches) caches.delete('flightgame-scenery-1').catch(() => {}); localStorage.removeItem('flightgame.scenery'); } catch (e) { /* (no storage) */ }
   const URL = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
   const SIZE = 512;
   const MZ = 12;            // zoom the airports' surfaces are worked out at (the finest the 3D map draws)
@@ -23,16 +25,13 @@
   const MAX_TILT = [0.006, 0.015]; // slope of the levelled ground at most, with a runway of 1800 m or more / without
   const LAYOUT_WAIT = 8000; // ms waited for an airport's real layout before it is levelled without one
 
-  // (from the prepared scenery's cache where an area was prepared: js/scenery.js)
-  const get = (url, opts, z, x, y) => (FG.scenery ? FG.scenery.fetch(url, opts, z, x, y) : fetch(url, opts));
-
   // ---------- raw tiles ----------
   const raw = new Map(); // "z/x/y" -> promise of Float32Array heights (m)
   function rawTile(z, x, y) {
     const key = `${z}/${x}/${y}`;
     let p = raw.get(key);
     if (p) { raw.delete(key); raw.set(key, p); return p; } // (to the end: most recently used)
-    p = get(URL.replace('{z}', z).replace('{x}', x).replace('{y}', y), undefined, z, x, y)
+    p = fetch(URL.replace('{z}', z).replace('{x}', x).replace('{y}', y))
       .then((r) => { if (r.status === 404) return null; if (!r.ok) throw new Error(`terrain tile ${r.status}`); return r.blob(); })
       .then((blob) => blob && createImageBitmap(blob, { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }))
       .then(async (img) => {

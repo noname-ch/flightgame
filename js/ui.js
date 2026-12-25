@@ -73,7 +73,7 @@
     purple: '#af52de', gray: '#8e8e93', grayDark: '#6d6d72',
   };
   const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
-  const tileUrl = (service) => `${ESRI}/${service}/MapServer/tile/{z}/{y}/{x}`;
+  const tileUrl = (service) => (service === 'World_Imagery' ? FG.satUrl() : `${ESRI}/${service}/MapServer/tile/{z}/{y}/{x}`);
   // Esri's canvas tiles stop at zoom 16; beyond that Leaflet scales them up.
   const TILE_OPTS = {
     attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors',
@@ -295,7 +295,7 @@
     const base = {
       Standard: new TintedTiles(tileUrl('Canvas/World_Light_Gray_Base'), TILE_OPTS),
       Dark: tiles('Canvas/World_Dark_Gray_Base'),
-      Satellite: tiles('World_Imagery', { maxNativeZoom: 18 }),
+      Satellite: tiles('World_Imagery', { maxNativeZoom: 18, attribution: FG.satCredit }),
     };
     // Satellite unless the player picked another base map before.
     let baseName = 'Satellite';

@@ -529,10 +529,8 @@
       } else if (s.mode === 'runway') {
         s.h = s.groundH = h[0] ?? 0;
       } else if (h[0] != null) s.groundH = h[0];
-      s.loading = false;
-      s.last = null;
-    }, () => { s.loading = false; });
-    if (s.mode === 'air') s.loading = false;
+      s.heights = true;
+    }, () => { s.heights = true; });
     bindKeys(true);
     showHud(true);
     const go = () => { v.pilotCam(s.cam = 'chase'); };
@@ -1989,7 +1987,12 @@
     const dtW = Math.min(dtAll, 0.25) * s.warp; // (what this frame is worth in the flight)
     if (going && s.warp > 1 && (warpMin += (dtW * (1 - 1 / s.warp)) / 60) >= 1) { warpMin -= 1; G.advance(1); } // (the sun and the traffic too)
     if (s.loading) {
-      if (now - s.startAt > 25000) s.loading = false; // (the ground's heights didn't come: a slow network)
+      // Wait for the heights, then for the map round the start (held in memory only): at least 1.5 s, at most
+      // 10 s once the heights are in, 25 s if they never come (a slow network).
+      const waited = now - s.startAt;
+      const map = FG.view3d && FG.view3d.map;
+      const around = waited > 1500 && (!map || map.areTilesLoaded());
+      if ((s.heights && (around || waited > 10000)) || waited > 25000) { s.loading = false; s.last = null; }
       draw([]);
       return;
     }

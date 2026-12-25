@@ -3,6 +3,10 @@ window.FG = window.FG || {};
 FG.data = FG.data || {};
 
 FG.config = {
+  // Esri API key for the satellite pictures (ArcGIS Location Platform, restricted to this website):
+  // paste it between the quotes. Empty: the old address without a key.
+  esriKey: '',
+
   companyName: 'Bern Air',
   currency: 'CHF',
   startMoney: 1500000,
@@ -199,3 +203,9 @@ FG.config = {
     crashReputation: { demandMult: 0.7, days: 21 }, // all routes, after a crash
   },
 };
+
+// The satellite pictures' address, with the key when there is one.
+FG.satUrl = () => (FG.config.esriKey
+  ? `https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token=${encodeURIComponent(FG.config.esriKey)}`
+  : 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}');
+FG.satCredit = 'Powered by Esri &mdash; Esri, Maxar, Earthstar Geographics';

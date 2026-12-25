@@ -326,10 +326,8 @@ Buildings in 3D have windows, glass fronts, entrance doors on the landside, hang
 open car park decks, in a few styles that differ from building to building; their roofs take the colour of the
 satellite photo, and the walls are picked to go with it (js/facades.js).
 
-Prepared scenery (js/scenery.js, from Fly it yourself → Scenery → 🗺 Prepare an area…): an area clicked on a map
-whose satellite pictures and heights are kept in the browser (Cache Storage) at the detail picked, the airports in
-it sharper still. The 3D view reads them from there first (satellite through `fgsat://`, heights through
-js/flatground.js), so that ground is sharp and there at once, even offline.
+When a flight starts, "Loading the ground…" stays until the map round it is there (10 s at most). Map tiles are
+not saved by the game.
 
 Gates: every airport has an apron beside its longest runway, where nothing is in the way: it keeps clear of
 the other runways and of the real taxiways and buildings there (read off the 3D map the first time the
