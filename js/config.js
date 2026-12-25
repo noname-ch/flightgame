@@ -5,7 +5,7 @@ FG.data = FG.data || {};
 FG.config = {
   // Esri API key for the satellite pictures (ArcGIS Location Platform, restricted to this website):
   // paste it between the quotes. Empty: the old address without a key.
-  esriKey: '',
+  esriKey: 'AAPTaZr9YJSkqHvg-hloku13pWg..Dud0AgudsYGaE6tKW_jKCpnsK-s7GwHxbc-CCn-XMJulteL352YWvX-YbPUKFMi1fVavz5wfrwb0OxO0d2R5GEncYzCSLfZ8hJIrjRjJmjz5NfukSXsxvLCncyCD2657utbgG492oqkZHrr4lh-zelcgzxs_F4Gf8G0vrOY4pNsy_uiLsy4Jn8NR8PQ29iSWEzWuSJ3KnypreHuoIJw6T2QVJdqxRy30MNEmG0yZKRbup13wvBT_xA..AT1_UksmtlGe'
 
   companyName: 'Bern Air',
   currency: 'CHF',
