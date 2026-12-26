@@ -17,6 +17,8 @@ import { ROOT, end, open, run, setUp, until } from './booth.mjs';
 const APPROACH = { gear: 1, conf: 9 }; // (9: as far as its flaps go)
 const SEA = { lat: 46.8, lon: 8.2 }; // (over the Alps: only the clouds are seen)
 const SHOTS = [
+  // the web main menu's background, in high resolution (js/modes.js; the Rust app keeps its own pictures and films)
+  { name: 'menu', w: 3840, h: 2160, q: 0.9, type: 'A350-900', livery: 'classic-red', ...SEA, alt: 8200, hdg: 60, bank: 7, wx: 'sea', wxo: { cover: 1 }, light: 'Sunset', yaw: 152, pitch: 89, lens: 34, len: 0.55, pad: { bottom: 0.2, left: 0.2 } },
   // the title and the two cards with the 3D view
   { name: 'title', w: 1920, h: 1080, type: 'A350-900', livery: 'classic-red', ...SEA, alt: 8200, hdg: 60, bank: 7, wx: 'sea', wxo: { cover: 1 }, light: 'Sunset', yaw: 152, pitch: 89, lens: 34, len: 0.42, pad: { bottom: 0.34, left: 0.24 } },
   { name: 'fly', w: 1080, h: 540, type: 'A350-900', ...SEA, alt: 8600, hdg: 236, wx: 'sea', light: 'Golden hour', cam: 'cockpit', lens: 22 },

@@ -1431,14 +1431,11 @@ body { height: 100dvh; } /* the visible height, also while the phone's address b
 .ld-fail button { padding: 6px 16px; border-radius: 8px; border: 1px solid var(--border); background: var(--accent); color: #fff; font-weight: 700; cursor: pointer; }
 
 /* ---------- main menu and its pages (js/ui.js start screen) ---------- */
-/* the main menu: Fly it yourself, Tycoon, Missions (js/modes.js). The Rust app's (its src/home.rs) is the same: a film from
+/* the main menu: Fly it yourself, Tycoon, Missions (js/modes.js). The Rust app's (its src/home.rs) is the same: a picture (the Rust app: a film) from
    the game over the whole screen, the three modes along the bottom, and above them what there is to do in the one picked. */
 .md-sky { position: fixed; inset: 0; overflow: hidden; background: #14182a; }
 .md-sky > div { position: absolute; inset: 0; }
-.md-sky > .in { animation: st-in 0.7s ease-out; }
-.md-sky img, .md-sky video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
-.md-sky video { opacity: 0; transition: opacity 0.5s; }
-.md-sky video.on { opacity: 1; }
+.md-sky img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
 .md-sky::after { content: ""; position: absolute; inset: 0; background: linear-gradient(rgba(8, 10, 16, 0.47), rgba(8, 10, 16, 0) 30%), linear-gradient(rgba(8, 10, 16, 0) 42%, rgba(8, 10, 16, 0.88)), linear-gradient(90deg, rgba(8, 10, 16, 0.43), rgba(8, 10, 16, 0) 55%); }
 .md-wrap {
   position: relative; box-sizing: border-box; display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; color: #fff;
@@ -1481,7 +1478,7 @@ body { height: 100dvh; } /* the visible height, also while the phone's address b
 .md-card b { font-size: clamp(16px, 1.5vw, 24px); font-weight: 700; line-height: 1.2; }
 .md-card span { font-size: 13px; color: rgba(255, 255, 255, 0.8); }
 .mm-foot { margin: 10px 0 0; font-size: 11px; color: rgba(255, 255, 255, 0.55); }
-@media (prefers-reduced-motion: reduce) { .md-sky > .in, .st-card { animation: none; } .md-sky video, .md-card img { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .st-card { animation: none; } .md-card img { transition: none; } }
 /* phones: the names under each other's pictures get small, the lines under them go */
 @media (max-width: 720px) {
   .md-now { margin-bottom: 18px; }
@@ -1817,3 +1814,19 @@ body.photo-mode #ph-over { display: block; }
   #photo { top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52vh; }
 }
 @media (prefers-reduced-motion: reduce) { .ph-flash { animation-duration: 0.01s; } .ph-focus { animation-name: none; } }
+
+/* The credits page (js/credits.js). */
+.cr-devs, .cr-list { list-style: none; margin: 4px 0 14px; padding: 0; }
+.cr-devs li { font-size: 18px; font-weight: 700; padding: 2px 0; }
+.cr-from { margin: 0 0 4px; }
+.cr-from a { color: var(--accent); }
+.cr-list li { display: flex; flex-direction: column; gap: 1px; padding: 7px 0; border-bottom: 1px solid var(--border); }
+.cr-list span { font-size: 13px; opacity: 0.7; }
+
+/* "Beta" beside the main menu's title, and the changelog page (js/changelog.js). */
+.md-beta { display: inline-block; vertical-align: middle; margin-left: 8px; padding: 3px 10px; border-radius: var(--round); background: var(--accent); color: var(--on-accent); font-size: 14px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; text-shadow: none; }
+.cl-entry h2 { margin-top: 2px; }
+.cl-entry p { line-height: 1.55; }
+.cl-sign { font-weight: 700; }
+/* (four buttons don't fit beside the title on a phone: they go under it) */
+@media (max-width: 640px) { .md-head { flex-wrap: wrap; row-gap: 10px; } .md-head nav { flex-wrap: wrap; } }

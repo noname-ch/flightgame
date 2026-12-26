@@ -66,9 +66,9 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   `css/style.css` and `css/themes.css` (the colour variables), `fonts/`, `img/` and `fly/src/data/missions.js`. Keep the
   variables' names and formats (`#hex`, `rgba()`), and change a menu page in both. Selected things take `--accent`, stars
   `--gold`, corners `--round`, text `--font`: no colours of a page's own.
-- `js/modes.js` counts the missions and the aircraft for the menu (`MISSIONS`, `AIRCRAFT`); `FILMS` says which modes have a
-  film (the career has only its picture so far, `img/career.webp`).
-- The menu's films (`img/<mode>.mp4`): `node tools/videos.mjs` (H.264 without B-frames, or the Rust app can't play them).
+- `js/modes.js` counts the missions and the aircraft for the menu (`MISSIONS`, `AIRCRAFT`); the web menu has one picture
+  behind it (`img/menu.webp`, 3840 × 2160: `node tools/pictures.mjs menu`), no films.
+- The Rust app's menu films (`img/<mode>.mp4`): `node tools/videos.mjs` (H.264 without B-frames, or the Rust app can't play them).
 
 ## Every push
 

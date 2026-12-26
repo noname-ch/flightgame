@@ -188,17 +188,29 @@ try {
     if (FG.pilot || FG.missions) throw new Error('the flying was loaded for the main menu (js/modes.js)');
     if (document.querySelectorAll('.md-sky img, .md-card img').length !== 5) throw new Error('main menu: its pictures are missing');
   });
-  // each mode picked: its film plays, and there is something to do in it
+  // each mode picked: the big picture stays (no films), and there is something to do in it
+  await waitFor(() => { const i = document.querySelector('.md-sky img'); return i && i.src.includes('/img/menu.webp') && i.naturalWidth >= 3840; }, 20000, 'the menu\'s picture (img/menu.webp)');
+  if (await evaluate(() => !!document.querySelector('video'))) errors.push('main menu: there is a video on the page');
   for (const id of ['fly', 'missions', 'career', 'tycoon']) {
     await evaluate((id) => document.querySelector(`.md-card[data-id=${id}]`).click(), id);
-    if (id === 'career') await waitFor(() => { const i = document.querySelector('.md-sky > div:last-child img'); return i && i.src.includes('/img/career.webp') && i.naturalWidth > 0; }, 20000, 'the menu\'s picture of the career (img/career.webp)'); // (no film yet)
-    else await waitFor((id) => { const v = document.querySelector('.md-sky > div:last-child video'); return v && v.src.includes(`/img/${id}.mp4`) && v.currentTime > 0.2 && v.videoWidth >= 640; }, 20000, `the menu's film of ${id} (img/${id}.mp4)`, id);
     const m = await evaluate((id) => ({ h: document.querySelector('.md-now h2').textContent, main: document.querySelectorAll('.md-now .md-do.main').length, on: document.querySelector('.md-card.on').dataset.id }), id);
     if (!m.h || m.main !== 1 || m.on !== id) errors.push(`main menu, ${id}: ${JSON.stringify(m)}`);
   }
   // the typefaces of fonts/ are there (the Rust app builds in the same files)
   const faces = await evaluate(async () => { await Promise.all(['400 14px B612', '700 14px B612', '400 14px Nunito', '400 14px "Pixelify Sans"', '400 14px Silkscreen', '400 14px "B612 Mono"'].map((f) => document.fonts.load(f))); return [...document.fonts].filter((f) => f.status === 'error').map((f) => `${f.family} ${f.weight}`); });
   if (faces.length) errors.push(`typefaces missing: ${faces.join(', ')}`);
+  await evaluate(() => {
+    document.querySelector('[data-st=page][data-id=credits]').click();
+    const names = [...document.querySelectorAll('.cr-devs li')].map((x) => x.textContent).join();
+    if (names !== 'Eric,Lian' || !document.querySelector('.cr-list li')) throw new Error(`credits page: ${names || 'empty'}`);
+    document.querySelector('[data-st=page][data-id=modes]').click();
+  });
+  await evaluate(() => {
+    if (!document.querySelector('.md-beta')) throw new Error('main menu: no Beta badge');
+    document.querySelector('[data-st=page][data-id=changelog]').click();
+    if (!document.querySelector('.cl-entry')) throw new Error('changelog page: empty');
+    document.querySelector('[data-st=page][data-id=modes]').click();
+  });
   await evaluate(() => {
     document.querySelector('[data-st=page][data-id=new]').click();
     document.querySelector('[data-st=start]').click();

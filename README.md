@@ -140,12 +140,14 @@ Soft: muffled, for long sessions) and **▶ Preview**, a whole jet, turboprop or
 a chase camera, also while paused, so you can compare them (a style picked during the preview changes it at once).
 
 **Main menu**: the very first start asks for a style. The main menu has the four modes along the bottom; the one picked
-fills the screen with a film from the game and says what there is to do in it: a flight to choose, the missions, or for
+says what there is to do in it, over a big picture from the game: a flight to choose, the missions, or for
 *Tycoon* *Continue*, *New airline*, *Load* (the last save in this browser, or a `.json` save file; ⋯ → *Save to file*
 makes one, and the desktop version, [flightgame-rust](https://github.com/lianhirter-arch/flightgame-rust), reads and writes
-the same files), *Quick start* and *Multiplayer*. The film stands still where the system asks for less motion or the
-browser saves data. A loading screen stays up until the map has its tiles. The 3D view asks once whether the device
+the same files), *Quick start* and *Multiplayer*. A loading screen stays up until the map has its tiles. The 3D view asks once whether the device
 is strong enough (it needs a fast graphics chip) and names the graphics chip the browser reports.
+
+**Credits** (top right of the main menu): the developers and everyone whose 3D models are in the game
+(`js/credits.js`). **Changelog**, next to it: what is new, the newest first (`js/changelog.js`).
 
 **Styles** (⋯ → Settings → Style, or on the start screen): *Night* (the classic dark look), *Tycoon*
 (bevelled grey windows with a toolbar along the top, like a 90s transport tycoon), *Metropolis* (light
@@ -623,8 +625,8 @@ All content is plain data:
   stretched to its own length. Each type's hangar picture (`models/hangar/*.webp`) and map icon
   (`models/icons/*.webp`) are made with `tools/hangar_shots.html`
 - `js/data/events.js` – random events, incidents and their newspaper stories
-- `img/<mode>.mp4` – the films behind the main menu, made in the game by `tools/videos.mjs` (as `tools/pictures.mjs` makes
-  the pictures); the Rust app plays the same files
+- `img/menu.webp` – the picture behind the main menu (`node tools/pictures.mjs menu`)
+- `img/<mode>.mp4` – films of the four modes, made in the game by `tools/videos.mjs`: only the Rust app plays them
 - `fonts/` – the typefaces (`fonts/README.md`); the Rust app builds in the same files
 - `css/themes.css`, `js/themes.js` – the interface styles: colours, fonts, the section bar's place and icons. The Rust app
   takes its colours from `css/style.css` and `css/themes.css`, so both look the same

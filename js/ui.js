@@ -2482,9 +2482,9 @@
 
   // The start screen has pages: 'style' (first start: pick a look), 'modes' (the main menu: the four modes,
   // js/modes.js; 'menu' is the same with Tycoon picked), 'new' (a new airline), 'load' (a saved game or a save file),
-  // 'quick' (ready-made airlines) and 'mp'. The mode's film (FG.modes.sky) stays behind all of them.
+  // 'quick' (ready-made airlines), 'mp', 'credits' (js/credits.js) and 'changelog' (js/changelog.js). The mode's film (FG.modes.sky) stays behind all of them.
   function renderStart() {
-    const pages = { style: startStyle, modes: startModes, new: startNew, load: startLoad, quick: startQuick, mp: startMp };
+    const pages = { style: startStyle, modes: startModes, new: startNew, load: startLoad, quick: startQuick, mp: startMp, credits: startCredits, changelog: startChangelog };
     if (st.page === 'menu') { st.page = 'modes'; st.tab = 'tycoon'; }
     const box = $('start-screen');
     let page = box.querySelector('.st-page');
@@ -2525,6 +2525,14 @@
       ${st.hasGame ? `<div class="st-label">Keep this game as a file</div>
         <button data-st="export">💾 Download ${G.state.company} as a save file</button>` : ''}
     </div>`;
+  }
+
+  function startCredits() {
+    return `<div class="st-card mm-page">${head('Credits')}${FG.credits.html()}</div>`;
+  }
+
+  function startChangelog() {
+    return `<div class="st-card mm-page">${head('Changelog')}${FG.changelog.html()}</div>`;
   }
 
   function startQuick() {
