@@ -187,7 +187,7 @@
   }
 
   // ---------- on the air ----------
-  let box = null, boxT = 0;
+  let box = null, boxT = 0, loud = 0.8; // (loud: the tuned radio's volume)
   function show(text, who) {
     if (!box) {
       box = document.createElement('div');
@@ -240,7 +240,7 @@
       const st = stationOn(f, range);
       if (!st) continue;
       if (st.kind === 'ATIS') {
-        if (performance.now() < atisNext || speaking) continue;
+        if (performance.now() < atisNext) continue;
         const a = atis(st);
         if (a) { say(a.text, `${st.code} ATIS ${f.toFixed(3)}`, null, 'atis'); atisNext = performance.now() + Math.max(25000, a.text.length * 80); }
       } else if (st.kind === 'TWR' && st.d < 25) tower(st, f);

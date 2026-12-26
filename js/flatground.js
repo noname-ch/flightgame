@@ -429,7 +429,7 @@
     const [z, x, y] = params.url.replace(/^fgdem:\/\//, '').split(/[/?]/).map(Number);
     const mds = await modelsFor(z, x, y).catch(() => []);
     if (!mds.length) {
-      const r = await get(URL.replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: abort && abort.signal }, z, x, y);
+      const r = await fetch(URL.replace('{z}', z).replace('{x}', x).replace('{y}', y), { signal: abort && abort.signal });
       if (r.ok) return { data: await r.arrayBuffer() };
       throw Object.assign(new Error(`terrain tile ${r.status}`), { status: r.status }); // (MapLibre takes a 404 quietly: the coarser tile shows)
     }

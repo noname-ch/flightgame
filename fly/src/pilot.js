@@ -442,7 +442,7 @@
   function blank(type, opts) {
     const sp = TYPES[type];
     return {
-      active: true, loading: true, startOpts: opts, type, spec: sp, startAt: performance.now(), warn: [], m3: null, m2T: 0, closure: 0, gpA: null,
+      active: true, loading: true, heights: false, startOpts: opts, type, spec: sp, startAt: performance.now(), warn: [], m3: null, m2T: 0, closure: 0, gpA: null,
       lat: 0, lon: 0, h: 0, groundH: 0, V: 0, gamma: 0, psi: 0, theta: 0, phi: 0, alpha: 0,
       load: 0, onGround: true, landed: false, n1: Array(sp.engines).fill(IDLE_N1), lever: 0, rev: 0, gearDown: true, gear: 1,
       conf: sp.toConf, flapPos: sp.toConf, sb: 0, gs: 0, armed: sp.groundSpoilers, brake: 0, parking: false, afloor: false,
