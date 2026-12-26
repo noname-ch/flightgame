@@ -614,7 +614,7 @@ try {
     step(`sound: ${snd.kind} engines; take-off power ${snd.takeoff.toFixed(2)}, climb/cruise ${snd.cruise.toFixed(2)}; heard at ${snd.db == null ? '-∞' : snd.db.toFixed(1)} dB (${snd.state})`);
   }
 
-  step('sound styles: Settings → Sound → ▶ Preview plays paused, every style and kind heard at take-off power, the recordings in, Stop');
+  step('sound styles: Settings → Sound → ▶ Preview plays paused, every style and kind heard at take-off power, Stop');
   const pv = await evaluate(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const q = (sel) => document.querySelector(`#settings ${sel}`);
@@ -625,7 +625,6 @@ try {
     out.playing = FG.sound.previewing && q('[data-set="preview"]').textContent.includes('Stop');
     await sleep(2500);
     out.label = FG.sound.previewPhase; // (on to the engine start by now)
-    out.recorded = FG.sound.recorded; // (sounds/: the jets' rumble, the far wash)
     for (const kind of ['jet', 'turboprop', 'piston']) {
       for (const id of out.styles) {
         q(`[data-set="soundStyle"][data-v="${id}"]`).click();
@@ -649,54 +648,30 @@ try {
   else {
     const h = pv.heard;
     if (!pv.playing || !pv.stopped || pv.style !== 'standard' || !pv.label || pv.bad.length) errors.push(`sound styles: ${JSON.stringify(pv)}`);
-    if (pv.state === 'running' && !(pv.recorded.includes('rumble') && pv.recorded.includes('far'))) errors.push(`sound: the recordings (sounds/) did not all load: ${pv.recorded}`);
     if (pv.state !== 'running') warnings.push(`sound styles: no audio in this browser (${pv.state}): not heard`);
     // (Standard lies between them, but one reading varies by more than that: only the two ends are compared)
     else if (!(h['jet deep'].c < h['jet open'].c)) errors.push(`sound styles: Deep should be darker than Open: ${JSON.stringify(h)}`);
     step(`sound styles: ${Object.entries(h).filter(([k]) => k.startsWith('jet')).map(([k, x]) => `${k.slice(4)} ${x.db} dB ~${x.c} Hz`).join(', ')}`);
   }
 
-  step('sound takes: the mixer picks another screech, bass and roar (F6 dropdowns), each heard; auto again after');
+  step('sound mixer: F6 offers no recorded takes; a higher screech is still heard');
   const tk = await evaluate(async () => {
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const out = { state: FG.sound.state, heard: {}, bad: [] };
+    const out = { state: FG.sound.state };
     FG.soundMix.open();
     FG.soundMix.target = 'all';
-    const picks = [...document.querySelectorAll('[data-pick]')].map((s) => s.dataset.pick);
-    out.picks = picks;
-    for (const [part, bank, id] of [['screechSound', 'screech', 'gritty'], ['bassSound', 'rumble', 'thunder'], ['roarSound', 'roar', 'deep']]) {
-      const sel = document.querySelector(`[data-pick="${part}"]`);
-      if (!sel) { out.bad.push(`no ${part} dropdown`); continue; }
-      sel.value = id;
-      sel.dispatchEvent(new Event('change', { bubbles: true }));
-      if (FG.sound.takeFor('A320neo', bank) !== id) out.bad.push(`${part}: ${FG.sound.takeFor('A320neo', bank)} not ${id}`);
-      FG.sound.preview({ kind: 'jet', type: 'A320neo', from: 'takeoff', hold: 'takeoff' });
-      await sleep(1500);
-      const db = FG.sound.meter();
-      out.heard[id] = Math.round(db);
-      if (out.state === 'running' && !(db > -60)) out.bad.push(`${id}: ${Math.round(db)} dB`);
-      FG.sound.setMix('all', part, null);
-    }
-    // The screech's pitch and speed apart (the grain player, js/grains.js): slowed right down and higher, still heard.
-    out.grains = FG.sound.grains;
-    FG.sound.setMix('all', 'screechSpeed', 0.25);
+    out.picks = document.querySelectorAll('[data-pick]').length;
     FG.sound.setMix('all', 'screechPitch', 1.5);
     FG.sound.preview({ kind: 'jet', type: 'A320neo', from: 'takeoff', hold: 'takeoff' });
     await sleep(1500);
-    out.heard.slow = Math.round(FG.sound.meter());
-    if (out.state === 'running' && !(out.heard.slow > -60)) out.bad.push(`slow, high screech: ${out.heard.slow} dB`);
-    FG.sound.setMix('all', 'screechSpeed', null);
+    out.db = Math.round(FG.sound.meter());
     FG.sound.setMix('all', 'screechPitch', null);
     FG.sound.preview(false);
-    out.auto = FG.sound.takeFor('A320neo', 'screech');
-    out.loaded = FG.sound.takesLoaded.length;
     FG.soundMix.toggle(false);
     return out;
   });
-  if (tk.bad.length || tk.picks.length !== 3) errors.push(`sound takes: ${JSON.stringify(tk)}`);
-  if (tk.state === 'running' && !tk.grains) errors.push('sound takes: the screech\'s grain player (js/grains.js) did not load');
-  if (tk.state === 'running' && tk.loaded < 3) errors.push(`sound takes: only ${tk.loaded} takes loaded: ${JSON.stringify(tk)}`);
-  step(`sound takes: ${Object.entries(tk.heard).map(([k, x]) => `${k} ${x} dB`).join(', ')}, ${tk.loaded} loaded`);
+  if (tk.picks || (tk.state === 'running' && !(tk.db > -60))) errors.push(`sound mixer: ${JSON.stringify(tk)}`);
+  step(`sound mixer: high screech ${tk.db} dB`);
 
   step('parking: at Zurich an A320neo and a 777 (where it fits) stop short of the buildings (before: 31 of 42 noses of 777s were in one)');
   await evaluate(() => { FG.layouts.get('ZRH'); });

@@ -188,8 +188,8 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   aircraft and cloud is dimmed for the light where it is (livery.js OWN_UNIFORM `livLight`, set in `placeModel`; the
   clouds' `lit` attribute): never light the whole view from its centre (zoomed out that lit New York at night).
 - Sound (js/sound.js, `FG.sound`, off until turned on; prefs in localStorage `flightgame.sound`): Web Audio voices
-  made up as they play, plus `RECORDINGS` in `sounds/` (loops from ElevenLabs Sound Effects, 16 kHz mono WAV: an MP3's
-  lead-in silence would stutter in a loop). The jets' rumble, roar and screech come from `BANKS` (several takes each,
+  made up as they play. No recordings now (the ElevenLabs ones were removed): `RECORDINGS`, `BANKS` and `BED` are
+  empty; new ones go in `sounds/` (16 kHz mono WAV: an MP3's lead-in silence would stutter in a loop). The jets' rumble, roar and screech come from `BANKS` (several takes each,
   loaded when a voice first wants one: `takeBuf`; `takeOf(pr, M, bank)` is the mixer's pick, parts `PICKS`
   bassSound/roarSound/screechSound, or 'auto' by the type's name hash, old jets from the `for: 'old'` screeches; a
   new pick rebuilds the voices playing, `remix`/`again`; a screech take's `hz` is its pitch). The screech plays through

@@ -1,5 +1,4 @@
-// The sound mixer (F6, or 🎚 in the ⋯ menu): which recorded take the jets' bass, roar and screech play (each type
-// its own until one is picked), how loud each part of the planes' sound is (bass, roar, screech, whine, air, …) and
+// The sound mixer (F6, or 🎚 in the ⋯ menu): how loud each part of the planes' sound is (bass, roar, screech, whine, air, …) and
 // the screech's pitch and speed, for all planes, one engine kind or one aircraft type. A type takes what is set for it, else its kind's,
 // else all planes'. The planes playing change at once; ▶ plays the chosen type's flight (FG.sound.preview). The
 // numbers live in sound.js (FG.sound.mix / setMix, kept with the sound settings).
@@ -66,7 +65,7 @@
     mx.win.body.innerHTML = `
       <div class="mix-pick"><select data-target>${options()}</select>
         <button class="mini${FG.sound.previewing ? ' on' : ''}" data-play title="Play a whole flight of ${esc(nameOf(type || (KINDS[t] ? t : 'jet')))}">${FG.sound.previewing ? '■' : '▶'}</button></div>
-      <p class="muted mix-help">Pick a recorded bass, roar and screech, or leave them on Auto (each plane a different one). Each part ×0 to ×3, the screech's pitch ×0.5 to ×2 and speed ×0.25 to ×2. A type follows its kind and all planes until you change it here.${FG.sound.on ? '' : ' Sound is off: ▶ turns it on.'}</p>
+      <p class="muted mix-help">Each part ×0 to ×3, the screech's pitch ×0.5 to ×2. A type follows its kind and all planes until you change it here.${FG.sound.on ? '' : ' Sound is off: ▶ turns it on.'}</p>
       ${rows}
       <div class="mix-foot"><button class="mini" data-resetall${Object.keys(FG.sound.mix(t)).length ? '' : ' disabled'}>Reset ${esc(nameOf(t))}</button></div>`;
   }

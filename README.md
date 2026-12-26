@@ -122,9 +122,7 @@ for the climb through Mach 1: a flame with shock diamonds out of each nozzle (re
 the computer (one half-resolution canvas in 2D, one batch of sprites in 3D, CSS for rain and snow);
 Settings → On the map → *Clouds and weather* turns it all off.
 
-**Sound**: the aircraft are heard, made up as they play, with four recordings made with ElevenLabs Sound Effects (in
-`sounds/`: the jets' deep rumble at power, their screech (played faster with the fan), a jet's starter whistling up, and the wash of an airliner far away, which
-planes more than about a kilometre off turn into): jets whine up on the starter during the
+**Sound**: the aircraft are heard, made up as they play: jets whine up on the starter during the
 pushback, the igniters tick, the engines light and settle to idle; a burst of thrust gets them rolling on the
 taxiway, take-off power roars (deep, rumbling from behind, buzzing ahead of a big fan), then climb and cruise power
 with the air rushing past, a whoosh on the descent, power again on the approach, reverse thrust after the tyres chirp (as much as the type
@@ -495,7 +493,7 @@ script errors) go with it unless you untick them. Signed in to GitHub (airport e
 the repo; from `./play.sh` it is written into `BUGS.md`; otherwise GitHub's new-issue page opens filled in (you
 need a GitHub account), or Copy puts it on the clipboard.
 
-Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F4 = weather, F9 = photo mode, F10 = watch the flight again (while flying). M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): which recorded bass, roar and screech the jets play (several of each; on Auto each type gets its own, old jets a turbojet screech), how loud each part is (bass, roar, screech, whine, air, engine start, far away, APU) and the screech's pitch and speed, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
+Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F4 = weather, F9 = photo mode, F10 = watch the flight again (while flying). M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): how loud each part is (bass, roar, screech, whine, air, APU) and the screech's pitch, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
 
 ## Replays
 
@@ -665,7 +663,6 @@ Some parts are by other people and keep their own licences:
 | Airport layouts and map data (`js/data/layouts*`) | © OpenStreetMap contributors, ODbL |
 | Cities and time zones (`js/data/cities.js`, `js/data/timezones.js`) | GeoNames, CC BY 4.0 |
 | Live weather | Open-Meteo, CC BY 4.0 |
-| Recordings made with ElevenLabs (`sounds/`) | not under the GPL: ElevenLabs' terms apply |
 | Libraries in `js/vendor/` | their own licences |
 
 Airline and aircraft names and logos belong to their owners. This is a hobby project and has nothing to do with them.

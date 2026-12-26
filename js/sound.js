@@ -1,4 +1,4 @@
-// Aircraft sounds, made up as they play with Web Audio, and recordings made with ElevenLabs Sound Effects
+// Aircraft sounds, made up as they play with Web Audio, with room for recordings
 // (RECORDINGS, BANKS): the jets' deep rumble, roar and screech (several takes of each), a jet's starter whistling up,
 // and a distant airliner's wash that planes far away turn into. Until they have loaded, or where they can't be, it is all made up. Each engine kind has its own
 // voice:
@@ -44,39 +44,24 @@
   // the pitch and speed go together). The
   // roars (4-10 s, 60 Hz-6.5 kHz): the blast behind a jet at take-off thrust, through the same low-passes as the
   // pink noise they take over from.
-  const RECORDINGS = { far: ['sounds/far-wash.wav', 0.3], start: ['sounds/jet-start.wav', 0.3] };
+  const RECORDINGS = {}; // (none now: far: [url, rms], start: [url, rms])
   // The jets' screech, rumble and roar each have several takes to pick from (the user: "make multiple screech sounds
-  // and bass, roar etc"; ElevenLabs, looped where they hold steady): in the mixer (F6) for all planes, a kind or a
+  // and bass, roar etc"; looped where they hold steady): in the mixer (F6) for all planes, a kind or a
   // type, else each type its own (auto: by its name, old jets from the turbojet screeches). Each played at the rms
   // given; a screech's hz is its pitch (played faster or slower to the fan's). A take without a url is made up
   // (the roar's pink noise). Loaded when a plane first wants it. Howl and Whistling were dropped: steady tones, "some
   // screeches still sound like drones"; Gritty and Turbulent (broadband, wavering) took their place.
   const BANKS = {
     screech: [
-      { id: 'scream', name: 'Scream', url: 'sounds/jet-screech.wav', rms: 0.13, hz: 1360, for: 'new' },
-      { id: 'rasp', name: 'Rasp', url: 'sounds/screech-rasp.wav', rms: 0.13, hz: 1407, for: 'new' },
-      { id: 'tearing', name: 'Tearing', url: 'sounds/screech-tearing.wav', rms: 0.13, hz: 1464, for: 'new' },
-      { id: 'gritty', name: 'Gritty', url: 'sounds/screech-gritty.wav', rms: 0.13, hz: 1400, for: 'new' },
-      { id: 'turbulent', name: 'Turbulent', url: 'sounds/screech-turbulent.wav', rms: 0.13, hz: 1200, for: 'new' },
-      { id: 'shriek', name: 'Shriek (turbojet)', url: 'sounds/screech-shriek.wav', rms: 0.13, hz: 1605, for: 'old' },
-      { id: 'turbojet', name: 'Raspy turbojet', url: 'sounds/screech-turbojet.wav', rms: 0.13, hz: 1617, for: 'old' },
     ],
     rumble: [
-      { id: 'rumble', name: 'Rumble', url: 'sounds/jet-rumble.wav', rms: 0.24 },
-      { id: 'sub', name: 'Sub bass', url: 'sounds/bass-sub.wav', rms: 0.24 },
-      { id: 'growl', name: 'Growl', url: 'sounds/bass-growl.wav', rms: 0.24 },
-      { id: 'thunder', name: 'Thunder', url: 'sounds/bass-thunder.wav', rms: 0.24 },
     ],
     roar: [
       { id: 'noise', name: 'Made up (noise)' },
-      { id: 'blast', name: 'Blast', url: 'sounds/roar-blast.wav', rms: 0.3 },
-      { id: 'rush', name: 'Rushing', url: 'sounds/roar-rush.wav', rms: 0.3 },
-      { id: 'bright', name: 'Bright', url: 'sounds/roar-bright.wav', rms: 0.3 },
-      { id: 'deep', name: 'Deep', url: 'sounds/roar-deep.wav', rms: 0.3 },
     ],
   };
-  // The engines themselves, recorded (ElevenLabs Sound Effects v3, 20 s seamless loops; the user: "it is just the
-  // same every time and it like rotates, it sounds awful, use elevenlabs"): a layer for each power setting, the
+  // The engines themselves, recorded (20 s seamless loops; the user: "it is just the
+  // same every time and it like rotates, it sounds awful"): a layer for each power setting, the
   // layers crossfaded with the fan speed (jets: idle, mid, full; turboprops: idle, full). Each plane plays a take of
   // each at random from a random place, and every RESEEK seconds crossfades to another place in it, so the loops
   // never come round the same. Under them the made-up whines, screech, roar and propellers play softer (UNDER).
@@ -85,13 +70,9 @@
   const BED = {
     jet: {
       idle: [
-        { id: 'idle1', url: 'sounds/jet-idle-1.wav', rms: 0.12 }, // (low hum, a soft whine)
-        { id: 'idle2', url: 'sounds/jet-idle-2.wav', rms: 0.12 },
       ],
       mid: [],
       full: [
-        { id: 'full1', url: 'sounds/jet-full-1.wav', rms: 0.7 }, // (take-off thrust: the deep roar)
-        { id: 'full2', url: 'sounds/jet-full-2.wav', rms: 0.7 }, // (a run-up at full power: roar and rasp)
       ],
     },
     turboprop: { idle: [], full: [] },
@@ -177,6 +158,17 @@
     turboprop: ['rec', 'bass', 'prop', 'roar', 'whine', 'air', 'far', 'apu'],
     piston: ['bass', 'engine', 'prop', 'roar', 'air', 'far'],
   };
+  // A part that only a recording plays is left out while there is none.
+  const unrecorded = [
+    ...Object.keys(PICKS).filter((p) => !BANKS[PICKS[p]].some((t) => t.url)),
+    ...['far', 'start'].filter((p) => !RECORDINGS[p]),
+    ...(BANKS.screech.some((t) => t.url) ? [] : ['screechSpeed']),
+    ...(Object.values(BED).some((k) => Object.values(k).some((l) => l.length)) ? [] : ['rec']),
+  ];
+  for (const p of unrecorded) {
+    delete PARTS[p];
+    for (const k in KIND_PARTS) KIND_PARTS[k] = KIND_PARTS[k].filter((x) => x !== p);
+  }
   const mixOf = (type, kind) => {
     const m = {};
     for (const part in PARTS) {

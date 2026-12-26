@@ -152,8 +152,7 @@ Recent milestones, newest first (see `git log` for the rest):
 - Airport lights in 3D: approach lights where airports have them (by size and runway length), runway edge,
   threshold, centre-line, touchdown zone lights and PAPIs, tower beacons, seen from tens of km away
 - Aircraft sounds (off until turned on, M): engine start, idle, take-off power, climb, cruise, approach, reverse
-  thrust and run-down for jets, turboprops and piston radials, heard from where you look (Web Audio; the jets'
-  deep rumble, screech, engine start and planes far away are recordings made with ElevenLabs)
+  thrust and run-down for jets, turboprops and piston radials, heard from where you look (Web Audio)
 - Weather: clouds in 2D and 3D, rain, snow, fog and lightning up close, a grey sky under cloud, storms from the
   newspaper drawn as storms, and planes crabbing into crosswinds (straightened before touchdown)
 - Real-world weather: made up from the real climate (seasons, monsoons, deserts, fog, lows and fronts from where they
