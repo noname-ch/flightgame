@@ -35,6 +35,9 @@
     ['military', 'Military'],
   ];
   const groupOf = (t) => (t.fighter ? 'military' : t.engine === 'prop' || t.engine === 'piston' ? 'props' : t.maker === 'Airbus' || t.maker === 'Boeing' ? t.maker : 'other');
+  // the aircraft that are ready here; the others show locked ("WIP"). Missions and the career still fly theirs.
+  const OPEN = ['A320', 'A350-900', 'A350-1000'];
+  const ready = (k) => OPEN.includes(k);
   const has3d = (k) => !!(FG.cockpit3d && FG.cockpit3d.has(k));
   const hasFmgc = (t) => t.law !== 'classic';
   // (the airline types have a picture in models/hangar; the others, as the Global 7500, are rendered here)
@@ -79,11 +82,11 @@
     const ui = FG.ui || {};
     const t0 = timeNow();
     // my planes in the air, of a type that can be flown here
-    const flying = (G.state.planes || []).filter((p) => TYPES[p.type] && p.status === 'flying').map((p) => ({ p, st: G.flightState(p, t0) }))
+    const flying = (G.state.planes || []).filter((p) => ready(p.type) && p.status === 'flying').map((p) => ({ p, st: G.flightState(p, t0) }))
       .filter(({ st }) => st && !st.ground && !['boarding', 'pushback'].includes(st.phase) && !String(st.phase).startsWith('taxi'));
     const want = opts0.plane || ui.selectedPlane;
     const pick = {
-      type: TYPES[opts0.type] ? opts0.type : TYPES[saved.type] ? saved.type : 'A320',
+      type: ready(opts0.type) ? opts0.type : ready(saved.type) ? saved.type : 'A320',
       code: opts0.from && G.airportByCode[opts0.from] ? opts0.from : saved.code && G.airportByCode[saved.code] && !opts0.plane ? saved.code : P.defaultAirport(),
       end: null,
       mode: opts0.mode === 'final' ? 'final' : opts0.mode === 'takeover' && flying.length ? 'takeover' : 'runway',
@@ -172,10 +175,11 @@
     function gallery() {
       const q = pick.q.trim().toLowerCase();
       const list = Object.entries(TYPES).filter(([k, t]) => (pick.group === 'all' || groupOf(t) === pick.group)
-        && (!q || k.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || (t.maker || '').toLowerCase().includes(q)));
-      $('#fs-gallery').innerHTML = list.map(([k, t]) => `<button class="fs-plane${k === pick.type ? ' on' : ''}" data-type="${esc(k)}" title="${esc(t.blurb || '')}">
+        && (!q || k.toLowerCase().includes(q) || t.name.toLowerCase().includes(q) || (t.maker || '').toLowerCase().includes(q)))
+        .sort(([a], [b]) => ready(b) - ready(a)); // (the ready ones first)
+      $('#fs-gallery').innerHTML = list.map(([k, t]) => `<button class="fs-plane${k === pick.type ? ' on' : ''}${ready(k) ? '' : ' locked'}" data-type="${esc(k)}" title="${esc(ready(k) ? t.blurb || '' : 'Work in progress: not flyable yet')}"${ready(k) ? '' : ' disabled'}>
           <img src="${esc(picture(k, pick.livery))}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">
-          <b>${esc(t.name)}</b>
+          <b>${esc(t.name)}</b>${ready(k) ? '' : '<u>🔒 WIP</u>'}
           <span>${t.engines} × ${t.engine === 'piston' ? 'piston' : t.engine === 'prop' ? 'turboprop' : t.fighter ? 'afterburning jet' : t.engine === 'sst' ? 'reheat' : 'jet'}${t.law === 'airbus' ? ' · fly-by-wire' : ''}</span>
           <i>${hasFmgc(t) ? '<em>autopilot</em>' : ''}${has3d(k) ? '<em>3D cockpit</em>' : ''}</i>
         </button>`).join('') || '<p class="fs-muted">No aircraft match.</p>';

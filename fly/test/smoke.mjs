@@ -192,6 +192,9 @@ try {
     const q = (s) => el.querySelector(s);
     const out = { cards: el.querySelectorAll('.fs-plane').length, types: Object.keys(FG.pilot.types).length, rw: el.querySelectorAll('[data-rw]').length,
       map: !!q('.fs-map .leaflet-pane'), livs: q('#fs-livery').options.length, go: !!q('[data-ps=go]') };
+    out.open = [...el.querySelectorAll('.fs-plane:not(.locked)')].map((b) => b.dataset.type).sort().join();
+    q('[data-type="B747-400"]').click(); // (locked: nothing happens)
+    out.lockedPick = !!q('[data-type="B747-400"].on');
     q('[data-fs-group=props]').click();
     out.props = el.querySelectorAll('.fs-plane').length;
     q('[data-fs-group=all]').click();
@@ -208,6 +211,7 @@ try {
     return out;
   });
   if (ss.cards !== ss.types || ss.cards < 18 || !ss.rw || !ss.map || ss.livs < 2 || !ss.go) errors.push(`start screen: ${JSON.stringify(ss)}`);
+  if (ss.open !== 'A320,A350-1000,A350-900' || ss.lockedPick) errors.push(`start screen: only the A320 and the A350s should be open: ${JSON.stringify(ss)}`);
   if (!(ss.props > 0 && ss.props < ss.cards)) errors.push(`start screen: the Propellers filter shows ${ss.props} of ${ss.cards}`);
   if (!ss.suggest.includes('GVA') || !ss.gvaRw) errors.push(`start screen: searching "genev" did not find Geneva and its runways: ${JSON.stringify(ss)}`);
   if (!/^12:00 local at GVA/.test(ss.clock) || !/crosswind/.test(ss.xwind)) errors.push(`start screen: time or wind not shown: ${JSON.stringify(ss)}`);

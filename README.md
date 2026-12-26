@@ -6,7 +6,7 @@ What we could build next: see [ROADMAP.md](ROADMAP.md).
 
 An aviation game in the browser with four modes, picked in the main menu:
 
-- **Fly it yourself**: 22 aircraft flown by hand, from any airport in the world (see [fly/README.md](fly/README.md)).
+- **Fly it yourself**: the A320 and both A350s flown by hand (more aircraft are work in progress), from any airport in the world (see [fly/README.md](fly/README.md)).
 - **Tycoon**: build an airline from a single plane (this page).
 - **Missions**: 27 flights with a goal and three stars each: a strip in the woods, a gale across the runway, both
   engines out ([Missions](#missions)).
@@ -388,7 +388,7 @@ Cameras, as in DCS (on phones the buttons show only their icons):
 - 🪽 Wing (N, DCS's F4): a camera on the wing, out towards the tip, looking ahead; it pitches and rolls with the
   plane. N again: the other wing.
 
-**Fly it yourself** (the main menu, P, or ✈ Fly among the 3D buttons): twenty-two aircraft flown by hand in the same
+**Fly it yourself** (the main menu, P, or ✈ Fly among the 3D buttons): the A320, A350-900 and A350-1000 (the other types show locked, "WIP") flown by hand in the same
 world, with an A320-style autopilot, FCU and MCDU, and 3D flight decks ([fly/README.md](fly/README.md) has all of it).
 From the airline game it opens with the selected plane's type and airport, and a plane of yours in the air to take
 over; your airline's save is read there but never written. ← Back to your airline goes straight on with it.

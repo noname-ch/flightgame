@@ -92,7 +92,7 @@
   // The menu's page. o.tab: the mode picked. Clicks: data-st (ui.js onStartClick); 'tab' picks a mode (pick below).
   function menuHtml(o) {
     const got = stars();
-    const line = { fly: `${AIRCRAFT} aircraft`, tycoon: o.game ? o.game.name : 'Start your first airline', missions: got ? `${got.stars} of ${3 * MISSIONS} stars` : `${3 * MISSIONS} stars to win`,
+    const line = { fly: 'A320 and A350', tycoon: o.game ? o.game.name : 'Start your first airline', missions: got ? `${got.stars} of ${3 * MISSIONS} stars` : `${3 * MISSIONS} stars to win`,
       career: career() ? `${career().planes} of ${AIRCRAFT} aircraft` : 'From a DC-3 to an A380' };
     return `<div class="md-wrap">
         <header class="md-head"><h1 class="md-title">Flightgame</h1>

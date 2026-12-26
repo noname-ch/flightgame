@@ -1,6 +1,6 @@
 # Fly it yourself
 
-One of Flightgame's three modes (`?play=fly`, js/modes.js): twenty-two aircraft flown by hand, with an A320-style
+One of Flightgame's three modes (`?play=fly`, js/modes.js): the A320, A350-900 and A350-1000 (the rest show locked, "WIP") flown by hand, with an A320-style
 autopilot: the glareshield FCU, flight directors, autothrust, an MCDU with a flight plan, the FMA and a navigation
 display. The world is the game's: the same airports, runways, towns and cities, 3D ground, aircraft models and liveries.
 The missions (`?play=missions`, src/missions.js) and the career (`?play=career`, src/career.js) use the same flying.
@@ -60,7 +60,7 @@ On a touch screen the flight gets touch controls by themselves (src/touch.js); t
 
 ## Flying by hand
 
-Twenty-two aircraft, each flying in its own way:
+Twenty-two aircraft, each flying in its own way (the start screen opens only the A320 and the A350s so far, `OPEN` in src/select.js; missions and the career fly their own):
 - **F-15C Eagle**: a fighter, in its own US Air Force paint (not a livery). Conventional controls, but very quick:
   it rolls about 150° in the first second and pulls 9 g (past 1.3 × that a wing tip tears off). More thrust than
   weight on the afterburner (the top detent, MAX AB, flames out of both nozzles): 140 kt in about ten seconds, a climb of

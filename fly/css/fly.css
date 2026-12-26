@@ -170,9 +170,13 @@ body.piloting .view3d-controls { display: none; }
 .fs-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 .fs-plane {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px 8px 8px; text-align: left;
-  border: 1px solid var(--border); border-radius: var(--round); background: transparent; color: var(--text); cursor: pointer;
+  border: 1px solid var(--border); border-radius: var(--round); background: transparent; color: var(--text); cursor: pointer; position: relative;
 }
-.fs-plane:hover { background: var(--panel-2); }
+.fs-plane:not(:disabled):hover { background: var(--panel-2); }
+.fs-plane.locked { cursor: not-allowed; }
+.fs-plane.locked img, .fs-plane.locked b, .fs-plane.locked span, .fs-plane.locked i { opacity: 0.35; }
+.fs-plane.locked img { filter: grayscale(1); }
+.fs-plane u { position: absolute; top: 10px; right: 10px; text-decoration: none; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 4px; background: var(--panel-2); color: var(--gold); }
 .fs-plane.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); }
 .fs-plane img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; border-radius: calc(var(--round) * 0.6); background: rgba(0, 0, 0, 0.25); }
 .fs-plane b { font-size: 13px; margin-top: 2px; }
