@@ -2186,18 +2186,10 @@
       <h4>Performance</h4>
       <label class="check"><input type="checkbox" data-set="lite" ${set.lite ? 'checked' : ''}> Light mode: for slower devices. No shadows or blur, planes move 30 times a second, 3D at lower resolution</label>
       <label class="check"><input type="checkbox" data-set="fps" ${set.fps ? 'checked' : ''}> Show the frame rate</label>
-      ${FG.sound ? `<h4>Sound</h4><label class="check"><input type="checkbox" data-set="sound" ${FG.sound.on ? 'checked' : ''}> Aircraft sounds <span class="muted">M</span></label>
-      <label class="set-volume">Volume <input type="range" data-set="volume" min="0" max="100" value="${Math.round(FG.sound.volume * 100)}"></label>
-      <div class="chips">${FG.sound.styles.map((x) =>
-        `<button class="${x.id === FG.sound.style ? 'on' : ''}" data-set="soundStyle" data-v="${x.id}" title="${x.about}">${x.name}</button>`).join('')}</div>
-      <p class="muted set-sound-about">${(FG.sound.styles.find((x) => x.id === FG.sound.style) || {}).about || ''}</p>
-      <div class="row set-preview"><button class="${FG.sound.previewing ? 'on' : ''}" data-set="preview" title="A whole flight in about 40 s, as from a chase camera">${FG.sound.previewing ? '■ Stop' : '▶ Preview'}</button>
-        <div class="chips">${[['jet', 'Jet'], ['turboprop', 'Turboprop'], ['piston', 'Piston']].map(([k, n]) =>
-          `<button class="${k === FG.sound.previewKind ? 'on' : ''}" data-set="previewKind" data-v="${k}">${n}</button>`).join('')}</div>
-        <span class="muted" data-preview-status>${FG.sound.previewPhase}</span></div>
-      ${FG.soundMix ? '<div class="row"><button data-set="soundMix" title="How loud each part is (bass, roar, screech, air, …), for all planes, a kind or one type">🎚 Sound mixer <span class="muted">F6</span></button></div>' : ''}` : ''}
+      ${FG.sound && FG.modes && FG.modes.flying ? `<h4>Sound</h4><label class="check"><input type="checkbox" data-set="sound" ${FG.sound.on ? 'checked' : ''}> Cockpit sounds <span class="muted">M</span></label>
+      <label class="set-volume">Volume <input type="range" data-set="volume" min="0" max="100" value="${Math.round(FG.sound.volume * 100)}"></label>` : ''}
       <h4>3D view</h4><p class="muted">Made for strong devices: a gaming PC, or a recent laptop or Mac.</p><div class="row"><button data-set="3d">${FG.view3d && FG.view3d.on ? 'Back to 2D' : 'Open 3D view'} <span class="muted">V</span></button></div>
-      <h4 class="keys-help">Keys</h4><div class="muted keys-help">Space pause · ← → speed · V 3D · M sound · F2 developer tools · F3 airport editor · F6 sound mixer · F7 liveries · F8 airport checklist · F9 photo mode · Esc menu</div></div>`;
+      <h4 class="keys-help">Keys</h4><div class="muted keys-help">Space pause · ← → speed · V 3D · M sound · F2 developer tools · F3 airport editor · F7 liveries · F8 airport checklist · F9 photo mode · Esc menu</div></div>`;
     if (FG.win) FG.win.movable(el.querySelector('.set-card'), '.side-head', 'settings'); // (dragged by its title)
   }
   function onSettings(e) {
@@ -2214,10 +2206,6 @@
     if (k === 'lite' || k === 'fps') { set[k] = t.checked; applySettings(); }
     if (k === 'sound') FG.sound.set({ on: t.checked });
     if (k === 'volume') FG.sound.set({ volume: t.value / 100, on: true }); // (while dragged: the input listener)
-    if (k === 'soundStyle') FG.sound.set({ style: t.dataset.v }); // (a preview playing changes at once: compare them)
-    if (k === 'previewKind') FG.sound.set({ preview: t.dataset.v });
-    if (k === 'preview') FG.sound.preview(); // (a second click stops it)
-    if (k === 'soundMix') FG.soundMix.open();
     if (k === 'liveries') { if (FG.liveryWin) FG.liveryWin.open('choose'); $('settings').hidden = true; return; } // (js/liverywin.js)
     if (k === '3d') { $('view3d-toggle').click(); }
     saveSettings();

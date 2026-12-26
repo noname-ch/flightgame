@@ -85,7 +85,7 @@ realistic flight tracks in 2D and 3D, AI rival airlines, random events and a dev
 - [ ] **Cockpit and tower cameras in 3D** (S/M). Next to the 🎥 follow camera: a view from the cockpit and
   one from the control tower of the airport. The hand-flown A350 (P) has a cockpit camera with a HUD already
   (view3d.js `cockpitTick`); still to do: the same for any followed plane, and the tower.
-- [ ] **More sound** (S). The engines are in (js/sound.js). Still to do: a quiet airport ambience (vehicles,
+- [ ] **More sound** (S). Still to do (real recordings): engines outside, a quiet airport ambience (vehicles,
   announcements), a radio call on take-off, rain and thunder from the weather.
 
 ## Polish, tech and infrastructure
@@ -151,8 +151,7 @@ Recent milestones, newest first (see `git log` for the rest):
   with lit runways, taxiways and windows and the planes' position lights, beacons, strobes and landing lights
 - Airport lights in 3D: approach lights where airports have them (by size and runway length), runway edge,
   threshold, centre-line, touchdown zone lights and PAPIs, tower beacons, seen from tens of km away
-- Aircraft sounds (off until turned on, M): engine start, idle, take-off power, climb, cruise, approach, reverse
-  thrust and run-down for jets, turboprops and piston radials, heard from where you look (Web Audio)
+- Flight deck sounds from real recordings (off until turned on, M)
 - Weather: clouds in 2D and 3D, rain, snow, fog and lightning up close, a grey sky under cloud, storms from the
   newspaper drawn as storms, and planes crabbing into crosswinds (straightened before touchdown)
 - Real-world weather: made up from the real climate (seasons, monsoons, deserts, fog, lows and fronts from where they

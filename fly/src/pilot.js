@@ -360,14 +360,7 @@
   }
   function speak(text) {
     if (FG.replay) FG.replay.spoke(text);
-    if (FG.cocksnd && FG.cocksnd.say(text)) return; // (in this aircraft's own recorded voice, or a sound: src/cocksnd.js)
-    if (!FG.sound || !FG.sound.on || !window.speechSynthesis) return;
-    try {
-      speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.rate = 1.25; u.lang = 'en-US'; u.volume = Math.min(1, (FG.sound.volume ?? 0.8) + 0.2);
-      speechSynthesis.speak(u);
-    } catch (e) { /* no speech */ }
+    if (FG.cocksnd) FG.cocksnd.say(text); // (heard where there is a real recording of it: src/cocksnd.js)
   }
 
   // ---------- runways ----------
@@ -578,7 +571,6 @@
     s.active = false;
     bindKeys(false);
     showHud(false);
-    if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) { /* */ }
     if (FG.view3d) FG.view3d.pilotCam(null);
     if (FG.fmgc) FG.fmgc.end();
     window.dispatchEvent(new Event('fg-pilot-stop'));
@@ -604,7 +596,6 @@
   }
   function replayLeave(was) {
     s.rp = null;
-    if (window.speechSynthesis) try { speechSynthesis.cancel(); } catch (e) { /* */ }
     if (!was) { // (from the list of flights: nothing was being flown)
       s.active = false; s.quiet = false; s.msgs = []; s.pieces = [];
       showHud(false);

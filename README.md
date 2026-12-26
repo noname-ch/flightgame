@@ -122,20 +122,9 @@ for the climb through Mach 1: a flame with shock diamonds out of each nozzle (re
 the computer (one half-resolution canvas in 2D, one batch of sprites in 3D, CSS for rain and snow);
 Settings → On the map → *Clouds and weather* turns it all off.
 
-**Sound**: the aircraft are heard, made up as they play: jets whine up on the starter during the
-pushback, the igniters tick, the engines light and settle to idle; a burst of thrust gets them rolling on the
-taxiway, take-off power roars (deep, rumbling from behind, buzzing ahead of a big fan), then climb and cruise power
-with the air rushing past, a whoosh on the descent, power again on the approach, reverse thrust after the tyres chirp (as much as the type
-really has: none on a BAe 146, half the engines on an A380, flat-pitch propellers on the old Dart turboprops), and the whine running
-down at the gate. Turboprops buzz (two propellers a little out of tune), old ones whistle; piston radials crank,
-cough, catch and run rough until warm. APUs hum at the gates. You hear what you look at: zoomed in on an airport its
-planes, zoomed out nothing; the plane you follow (2D or 3D, or the plane window's camera) from close behind, the
-wing camera right by the engines with the wind, and the fly-by camera hears it pass with the Doppler drop. Engines
-follow the game clock, so fast-forwarded it all goes quicker; above 300× it fades out, paused it is quiet. It is off
-until you turn it on: the 🔇 button in the top bar, **M**, or Settings → Sound (with the volume). Settings → Sound
-also has four styles of the same engines (Standard; Deep: darker and heavier; Open: brighter with more rushing air;
-Soft: muffled, for long sessions) and **▶ Preview**, a whole jet, turboprop or piston flight in about 40 s heard from
-a chase camera, also while paused, so you can compare them (a style picked during the preview changes it at once).
+**Sound**: only real recordings, in the flight deck while you fly (see [fly/README.md](fly/README.md)). The planes
+you watch from outside in the airline game are silent. Off until you turn it on: **M**, the 🔇 button or
+Settings → Sound (with the volume).
 
 **Main menu**: the very first start asks for a style. The main menu has the four modes along the bottom; the one picked
 fills the screen with a film from the game and says what there is to do in it: a flight to choose, the missions, or for
@@ -493,7 +482,7 @@ script errors) go with it unless you untick them. Signed in to GitHub (airport e
 the repo; from `./play.sh` it is written into `BUGS.md`; otherwise GitHub's new-issue page opens filled in (you
 need a GitHub account), or Copy puts it on the clipboard.
 
-Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F4 = weather, F9 = photo mode, F10 = watch the flight again (while flying). M = sound on/off, F7 = liveries, F6 = sound mixer (or 🎚 in the ⋯ menu, or Settings → Sound): how loud each part is (bass, roar, screech, whine, air, APU) and the screech's pitch, for all planes, jets, turboprops, pistons or one aircraft type, with ▶ to hear that type. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
+Controls: Space = pause, 1/2/3 = speed, V = 2D/3D (and the chase camera), B = fly-by camera, N = wing camera, P = fly a plane yourself (L = limiter off), F4 = weather, F9 = photo mode, F10 = watch the flight again (while flying). M = sound on/off, F7 = liveries. The game keeps running in a background tab. It autosaves to the browser (localStorage; the airport layouts read off the map are kept apart, in IndexedDB).
 
 ## Replays
 

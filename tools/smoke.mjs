@@ -554,124 +554,16 @@ try {
   if (!dn.on || !dn.alpha || dn.alpha[0] > 20 || dn.alpha[1] < 120) errors.push(`2D night: no day and night side on the world map (${JSON.stringify(dn)})`);
   else step(`local time: JFK UTC${dn.jfk / 60} (summer ${dn.jfkJul / 60}), Sydney +${dn.syd / 60}, Kathmandu +${dn.ktm / 60}; sunrise at Bern ${dn.rise}`);
 
-  step('sound: the engines through a flight (started in the pushback, take-off power, reverse thrust), heard following a plane on the 2D map; M off and on');
-  const snd = await evaluate(async () => {
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    FG.sound.set({ on: true }); // (off until turned on)
-    document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); // (sound starts with the first click)
-    // (one with half an hour of its flight still to go: one about to land parks for the night at a curfew, quiet)
-    const flying = () => G.state.planes.find((q) => q.status === 'flying' && q.flight.kind === 'scheduled' && q.flight.arr - G.state.time > 30);
-    // (at 10× first: still at full speed, the plane landed in the first wait (0.4 s were 4 game hours); in the day: at
-    // night a flight can be parked for the night at a curfew, quiet; then on until one leaves)
-    document.querySelector('#speed-pop [data-speed="10"]').click();
-    for (let i = 0; i < 1440 && (G.state.time % 1440 < 480 || G.state.time % 1440 > 1080); i++) G.advance(1);
-    for (let i = 0; i < 1440 && !flying(); i++) G.advance(1);
-    const p = flying();
-    if (!p) return { none: true };
-    const f = p.flight;
-    const pr = FG.sound.profile(p.type);
-    const seen = { starter: false, lit: false, apu: !pr.apu, takeoff: 0, cruise: 0, rev: !pr.rev, bad: [] }; // (a type without reversers: js/data/reversers.js)
-    for (let t = f.dep; t < f.arr; t += 0.1) {
-      const e = FG.sound.engines(p, t);
-      for (const k of ['run', 'pw', 'np', 'n2']) if (!Number.isFinite(e[k] || 0) || (e[k] || 0) < 0 || (e[k] || 0) > 1.01) seen.bad.push(`${k} ${e[k]} at ${e.phase}`);
-      if (e.phase === 'boarding' && e.apu) seen.apu = true;
-      if (e.start != null && !e.run && e.n2 > 0.05) seen.starter = true;
-      if (e.start != null && e.lit) seen.lit = true;
-      if (e.phase === 'takeoff') seen.takeoff = Math.max(seen.takeoff, e.pw);
-      if (e.phase === 'cruise' || e.phase === 'climb') seen.cruise = Math.max(seen.cruise, e.pw);
-      if (e.phase === 'landing' && e.rev) seen.rev = true;
-    }
-    // heard: follow it on the 2D map, close in, at 10×
-    const heard = () => FG.ui.speed > 0 && FG.sound.playing.some((v) => v.id === p.id);
-    // (a newspaper pauses the game: read them all first; until the followed plane itself plays)
-    for (let k = 0; k < 8 && !heard(); k++) {
-      FG.ui.follow(p.id);
-      FG.ui.map.setZoom(16, { animate: false });
-      document.querySelector('#speed-pop [data-speed="10"]').click();
-      await sleep(400);
-      for (let i = 0; i < 50 && !document.getElementById('newspaper').hidden; i++) document.querySelector('[data-action=newsNext]').click();
-      document.querySelector('#speed-pop [data-speed="10"]').click();
-      await sleep(1100);
-    }
-    const out = { kind: pr.kind, state: FG.sound.state, playing: heard(), db: FG.sound.meter(), sp: await FG.sound.spectrumOver(8), ...seen, bad: seen.bad.slice(0, 3) };
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
-    out.mOff = !FG.sound.on && document.getElementById('sound-toggle').classList.contains('off');
-    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
-    out.mOn = FG.sound.on;
-    const stop = document.querySelector('#follow-badge button');
-    if (stop) stop.click();
-    if (FG.ui.speed > 0) document.getElementById('pause').click();
-    return out;
+  step('sound switch: M turns it on and off; its button only shows while flying');
+  const snd = await evaluate(() => {
+    const m = () => document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'm', bubbles: true }));
+    const was = FG.sound.on;
+    m();
+    const turned = FG.sound.on !== was;
+    m();
+    return { turned, back: FG.sound.on === was, hidden: document.getElementById('sound-toggle').hidden };
   });
-  if (snd.none) warnings.push('sound: no plane in the air to listen to');
-  else {
-    const sp = snd.sp;
-    if (sp && sp.hf > 0.3) errors.push(`sound: hiss (static): ${JSON.stringify(sp)}`);
-    if (!snd.starter || !snd.lit || !snd.apu || snd.takeoff < 0.9 || snd.cruise < 0.6 || !snd.rev || snd.bad.length) errors.push(`sound: engines through a flight: ${JSON.stringify(snd)}`);
-    if (!snd.mOff || !snd.mOn) errors.push(`sound: M did not turn the sound off and on again: ${JSON.stringify(snd)}`);
-    if (snd.state !== 'running') warnings.push(`sound: no audio in this browser (${snd.state}): not heard`);
-    else if (!snd.playing || !(snd.db > -120) || !Number.isFinite(snd.db)) errors.push(`sound: the followed plane was not heard: ${JSON.stringify(snd)}`);
-    step(`sound: ${snd.kind} engines; take-off power ${snd.takeoff.toFixed(2)}, climb/cruise ${snd.cruise.toFixed(2)}; heard at ${snd.db == null ? '-∞' : snd.db.toFixed(1)} dB (${snd.state})`);
-  }
-
-  step('sound styles: Settings → Sound → ▶ Preview plays paused, every style and kind heard at take-off power, Stop');
-  const pv = await evaluate(async () => {
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const q = (sel) => document.querySelector(`#settings ${sel}`);
-    if (document.getElementById('settings').hidden) document.getElementById('settings-btn').click();
-    const out = { state: FG.sound.state, styles: FG.sound.styles.map((x) => x.id), heard: {}, bad: [] };
-    if (!q('[data-set="preview"]') || out.styles.some((id) => !q(`[data-set="soundStyle"][data-v="${id}"]`))) return { ...out, noButtons: true };
-    q('[data-set="preview"]').click();
-    out.playing = FG.sound.previewing && q('[data-set="preview"]').textContent.includes('Stop');
-    await sleep(2500);
-    out.label = FG.sound.previewPhase; // (on to the engine start by now)
-    for (const kind of ['jet', 'turboprop', 'piston']) {
-      for (const id of out.styles) {
-        q(`[data-set="soundStyle"][data-v="${id}"]`).click();
-        FG.sound.preview({ kind, from: 'takeoff', hold: 'takeoff' });
-        await sleep(800);
-        const sp = await FG.sound.spectrumOver(8);
-        const db = FG.sound.meter();
-        out.heard[`${kind} ${id}`] = { db: Math.round(db), c: sp && sp.centroid, hf: sp && sp.hf };
-        if (out.state === 'running' && (!(db > -120) || !sp || sp.hf > 0.3)) out.bad.push(`${kind} ${id}: ${Math.round(db)} dB ${JSON.stringify(sp)}`);
-      }
-    }
-    q('[data-set="soundStyle"][data-v="standard"]').click();
-    q('[data-set="previewKind"][data-v="jet"]').click();
-    q('[data-set="preview"]').click();
-    out.stopped = !FG.sound.previewing && q('[data-set="preview"]').textContent.includes('Preview');
-    out.style = FG.sound.style;
-    document.getElementById('settings').hidden = true;
-    return out;
-  });
-  if (pv.noButtons) errors.push(`sound styles: Settings has no style or preview buttons: ${JSON.stringify(pv)}`);
-  else {
-    const h = pv.heard;
-    if (!pv.playing || !pv.stopped || pv.style !== 'standard' || !pv.label || pv.bad.length) errors.push(`sound styles: ${JSON.stringify(pv)}`);
-    if (pv.state !== 'running') warnings.push(`sound styles: no audio in this browser (${pv.state}): not heard`);
-    // (Standard lies between them, but one reading varies by more than that: only the two ends are compared)
-    else if (!(h['jet deep'].c < h['jet open'].c)) errors.push(`sound styles: Deep should be darker than Open: ${JSON.stringify(h)}`);
-    step(`sound styles: ${Object.entries(h).filter(([k]) => k.startsWith('jet')).map(([k, x]) => `${k.slice(4)} ${x.db} dB ~${x.c} Hz`).join(', ')}`);
-  }
-
-  step('sound mixer: F6 offers no recorded takes; a higher screech is still heard');
-  const tk = await evaluate(async () => {
-    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-    const out = { state: FG.sound.state };
-    FG.soundMix.open();
-    FG.soundMix.target = 'all';
-    out.picks = document.querySelectorAll('[data-pick]').length;
-    FG.sound.setMix('all', 'screechPitch', 1.5);
-    FG.sound.preview({ kind: 'jet', type: 'A320neo', from: 'takeoff', hold: 'takeoff' });
-    await sleep(1500);
-    out.db = Math.round(FG.sound.meter());
-    FG.sound.setMix('all', 'screechPitch', null);
-    FG.sound.preview(false);
-    FG.soundMix.toggle(false);
-    return out;
-  });
-  if (tk.picks || (tk.state === 'running' && !(tk.db > -60))) errors.push(`sound mixer: ${JSON.stringify(tk)}`);
-  step(`sound mixer: high screech ${tk.db} dB`);
+  if (!snd.turned || !snd.back || !snd.hidden) errors.push(`sound switch: ${JSON.stringify(snd)}`);
 
   step('parking: at Zurich an A320neo and a 777 (where it fits) stop short of the buildings (before: 31 of 42 noses of 777s were in one)');
   await evaluate(() => { FG.layouts.get('ZRH'); });

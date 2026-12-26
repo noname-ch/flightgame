@@ -187,36 +187,9 @@ Play online: https://noname-ch.github.io/flightgame/ (GitHub Pages, deployed fro
   are `navLights(type, model)` (points read off the model, `navSpotsOf`), switched by phase in `setNavLights`. Each
   aircraft and cloud is dimmed for the light where it is (livery.js OWN_UNIFORM `livLight`, set in `placeModel`; the
   clouds' `lit` attribute): never light the whole view from its centre (zoomed out that lit New York at night).
-- Sound (js/sound.js, `FG.sound`, off until turned on; prefs in localStorage `flightgame.sound`): Web Audio voices
-  made up as they play. No recordings now (the ElevenLabs ones were removed): `RECORDINGS`, `BANKS` and `BED` are
-  empty; new ones go in `sounds/` (16 kHz mono WAV: an MP3's lead-in silence would stutter in a loop). The jets' rumble, roar and screech come from `BANKS` (several takes each,
-  loaded when a voice first wants one: `takeBuf`; `takeOf(pr, M, bank)` is the mixer's pick, parts `PICKS`
-  bassSound/roarSound/screechSound, or 'auto' by the type's name hash, old jets from the `for: 'old'` screeches; a
-  new pick rebuilds the voices playing, `remix`/`again`; a screech take's `hz` is its pitch). The screech plays through
-  the grain player `js/grains.js` (AudioWorklet 'fg-grains', loaded in `build` from `GRAINS_URL`; `screechPlayer`/
-  `screechRate`, params pitch and speed, `GRAIN` options; `FG.sound.grains` says it loaded), so the mixer's
-  screechPitch and screechSpeed act apart and at once; without a worklet the take loops at one rate (both together).
-  Don't stretch takes by WSOLA again: slowed down it locked onto the steadiest tone and droned. Keep screech takes
-  broadband (spectral flatness well above a steady tone's 0.03): the user hears tonal takes as drones. `far` (a distant
-  airliner's wash) takes over from the made-up voice between `FAR` metres (`FAR_LEVEL`), `start` (not a loop) plays
-  once over a jet's made-up start (`oneShot`, `START_LEVEL` × the style's whine). `load` brings each in after the
-  first click and rebuilds the voices; made up until then or if it fails (`FG.sound.recorded` lists what loaded).
-  ▶ Preview has a 'far' part (heard from 6 km, made louder); `preview({ d })` hears it all from d metres. `engines(p, t)` says
-  what a plane's engines do from its `G.flightState` phase and the game clock (start over `START` game minutes from the pushback, the levers by phase, run-down after `land`
-  from `p.readyAt - G.turnaroundMin`), smoothed in game time (`SPOOL`). `listener()` is where it is heard from: the
-  3D camera (`cameraAt`: back from the centre by the tilt, up from `map.getCenterElevation()`; MapLibre 6 has no
-  getFreeCameraOptions), the fly-by spot, or above the 2D map's centre (`mpp * 60`); the followed plane
-  (`v3.follow`, `FG.ui.following`, `FG.planeWin.id`) is heard as from close by. `pick` gives the `VOICES` loudest
-  planes a voice (4×/s), `play` sets them (20×/s). Roar and air are pink noise, rumble the recording (white noise filtered
-  sounded like static to the user); whines stay within about an octave (high pitches while throttling bothered
-  them); a low shelf adds bass. `FG.sound.spectrum()` measures centroid, flatness, hiss (hf) and bass (one reading of
-  noise jumps about: compare `await FG.sound.spectrumOver(n)`, the median of n). The smoke test runs Chrome with
-  `--autoplay-policy=no-user-gesture-required` and `--mute-audio` (measured, never heard on the speakers: test
-  silently), reads `FG.sound.meter()` and fails on hiss.
-  Styles (`STYLES`: standard, deep, open, soft; `FG.sound.set({ style })`) are the same voices with other numbers,
-  read when a voice is made (`v.S`; a new style rebuilds the playing voices, `restyle`). ▶ Preview (`FG.sound.preview()`,
-  `DEMO` segments, `demoTick`) plays a made-up flight on its own voice through the same `sound()` as the game's planes,
-  paused or not; `FG.sound.preview({ kind, from, hold })` holds a segment to measure it (the smoke test does).
+- Sound: js/sound.js (`FG.sound`) is only the switch (on, volume; localStorage `flightgame.sound`). The sounds are the
+  flight deck's (fly/src/cocksnd.js): real recordings in fly/sounds/real, and the warning tones. The user had all
+  artificial plane sounds and computer voices removed: don't make any up again. The airline game is silent.
 - 3D cameras (view3d.js): following, `v.cam` is 'chase' (`chaseTick`; a drag turns it round the plane through
   `v.orbit`, MapLibre's own dragging is off while following), 'flyby' (`flybyTick`, spot in `v.flyby`) or 'wing'
   (`wingTick`, spot in `WING_CAM`). Keys V/B/N and `camera(mode)`. Fly-by and wing place the camera with

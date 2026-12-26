@@ -187,7 +187,7 @@
   }
 
   // ---------- on the air ----------
-  let speaking = false, box = null, boxT = 0, loud = 0.8;
+  let box = null, boxT = 0;
   function show(text, who) {
     if (!box) {
       box = document.createElement('div');
@@ -204,12 +204,6 @@
     if (key && R.said[key]) return;
     if (key) R.said[key] = true;
     show(text, who);
-    if (FG.sound && FG.sound.on && window.speechSynthesis && !speaking) {
-      const u = new SpeechSynthesisUtterance(text.replace(/\b(\d{3})\.(\d+)\b/g, (m, a, b) => `${a.split('').join(' ')} decimal ${b.split('').join(' ')}`));
-      u.rate = voice === 'atis' ? 1.05 : 1.15; u.pitch = voice === 'atis' ? 0.9 : 1.05; u.volume = loud;
-      speaking = true; u.onend = u.onerror = () => { speaking = false; };
-      speechSynthesis.speak(u);
-    }
   }
   const callsign = () => { const M = FG.fmgc && FG.fmgc.F; return (M && M.fltNbr) || 'Flightgame one two three'; };
   // the weather at an airport, as an ATIS reads it

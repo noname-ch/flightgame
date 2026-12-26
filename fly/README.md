@@ -153,7 +153,7 @@ angle of attack is protected (the wing never stalls; near it A.FLOOR gives TOGA 
 30° up / 15° down. The instruments show a PFD (speed tape with the max speed and the alpha-protection band, altitude,
 vertical speed, heading, radio height, ILS diamonds for the runway ahead) and the engines, flaps, gear, spoilers and
 brakes. Warnings: CONFIG at take-off, OVERSPEED, FLAP/GEAR SPEED, SINK RATE, PULL UP, TOO LOW GEAR/FLAPS, TAIL
-STRIKE, OFF THE RUNWAY; with sound on, the radio height callouts and RETARD. Touchdowns are rated by their sink
+STRIKE, OFF THE RUNWAY; Touchdowns are rated by their sink
 rate; over 1,100 ft/min, gear up, a wing down or nose first is a crash (Enter tries again).
 
 ## Replays
@@ -421,7 +421,7 @@ CONFIG tests the take-off configuration.
 - **RMP 1 and 2:** VHF 1, 2 or 3; the knob tunes the standby frequency (the wheel 25 kHz, Shift 1 MHz), ⇄ swaps it
   in. On an airport's real ATIS frequency (OurAirports) the ATIS is read out with the game's weather there: runway in
   use, wind, visibility, cloud, temperature, QNH, the letter changing each hour. On its TOWER you're cleared for
-  take-off and to land; on APPROACH or DEPARTURE you get your climb or the ILS. Spoken with the sound on (M), always
+  take-off and to land; on APPROACH or DEPARTURE you get your climb or the ILS. Always
   written at the top. Each flight starts on the tower and the ATIS.
 - **ATC / TCAS:** the squawk (click a digit, or the wheel on it; 7500, 7600, 7700), STBY / AUTO / ON, IDENT, ALT;
   TCAS STBY / TA / TA/RA and the traffic shown (THRT, ALL, ABV, BLW). TCAS sees the game's own aircraft in the air
@@ -526,9 +526,6 @@ With the game's sound on (M), the flight deck sounds as each aircraft's does (`s
   35°, the terrain ahead (TERRAIN AHEAD, PULL UP). PULL UP, TERRAIN, BANK ANGLE, SINK RATE, TOO LOW GEAR / FLAPS /
   TERRAIN and STALL are **real recordings** of warning computers (a Twin Otter's from its intercom, and others); a
   Boeing, a turboprop and Concorde whoop twice before PULL UP. The DC-3 and the Ju 52 have no warning computer.
-- **Each family's own callouts:** the radio heights, V1 / rotate, minimum(s), retard, in its own voice and words
-  (Airbus "twenty five hundred", "retard, retard"; Boeing "two thousand five hundred", "minimums"; the turboprops and
-  the Global; Concorde through an older speaker): `sounds/voice/<family>/` from `tools/build_voices.py`.
 - **The warning tones:** Airbus: the continuous repetitive chime, the stall cricket, the cavalry charge, its real cabin
   chime. Boeing, turboprops, Concorde: the fire bell, the overspeed clacker, the stick shaker, the autopilot wailer,
   the take-off config horn, the master warning beeper (Concorde a gong).
@@ -537,8 +534,8 @@ With the game's sound on (M), the flight deck sounds as each aircraft's does (`s
   power and the speed; the A350's flaps running and gear coming down, a small aircraft's flaps and gear, a 737's
   touchdown, the APU on the ground.
 - **Damage:** real metal creaking when overstressed, girders and aluminium tearing as a wing, a tip, the elevators or
-  the rudder come off, metal scraping along the ground, the fire burning; the impact and the fireball (made up for now).
-- Made up as it plays: the air rushing past outside, the flaps' and gear's air, buffet, the runway under the wheels.
+  the rudder come off, metal scraping along the ground, the fire burning.
+- There are no radio height, V1, minimums or retard callouts, and no computer voices: there is no recording of them.
 
 The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut by `tools/build_real_sounds.py` into
 `sounds/real/` where nobody talks; `sounds/real/CREDITS.md` names every one.
@@ -549,7 +546,7 @@ The real recordings are CC0 or CC BY from Freesound and Wikimedia Commons, cut b
 |---|---|
 | `../js/modes.js` | The main menu's modes; writes the flying's scripts into the game's page. |
 | `src/pilot.js` | The flying: physics (with the wind), PFD, ECAM, the A350's screens, checkpoints. |
-| `src/cocksnd.js` | The flight deck's sounds (`FG.cocksnd`): the GPWS and each family's callouts and tones, the recorded insides, motors, breaking parts, crashes. |
+| `src/cocksnd.js` | The flight deck's sounds (`FG.cocksnd`): the recorded GPWS words, the warning tones, the recorded insides and breaking parts. |
 | `src/select.js` | The start screen (`FG.flySelect`): gallery, airport search and map, start, livery, time, wind. |
 | `src/cockpit3d.js` | The 3D flight decks: the A350's built here, FlightGear's for the A320 family (`FG.cockpit3d`, drawn by the game's view3d.js in the cockpit camera); their controls are clicked in 3D. |
 | `tools/export_a350_panels.mjs` | Writes those panels as a file for the Rust app (its `cockpits/A350-panels.bin`): run it after changing them. |
