@@ -230,6 +230,39 @@ async function look(yaw, pitch) {
 const S = () => evaluate(() => JSON.parse(JSON.stringify(FG.systems.S)));
 
 try {
+  // a cold start: everything off, each step asked for in turn until it is ready for take-off
+  await cmd('Page.navigate', { url: `${ORIGIN}/?play=fly&type=${process.env.COLD || 'A320'}&from=ZRH&rw=16&mode=cold&go=1` });
+  await waitFor(() => FG.pilot && FG.pilot.active && FG.systems && FG.systems.S && FG.systems.S.cold && !FG.pilot.state.loading, 90000, 'the cold start');
+  const cold = await evaluate(() => {
+    const Y = FG.systems, s = FG.pilot.state, said = [], bad = [];
+    const now = () => (s.msgs.find((m) => m.text.startsWith('Cold start')) || {}).text || '';
+    // (the seconds run here, faster than the screen's)
+    const run = (secs) => { for (let t = 0; t < secs; t += 0.25) { s.n1.forEach((n, i) => { const x = Y.engine(i, n, 0.25); if (x != null) s.n1[i] = x; }); Y.step(0.25); if (now() && said[said.length - 1] !== now()) said.push(now()); } };
+    if (s.n1.some((n) => n > 5) || !s.parking || s.conf !== 0) bad.push(`not cold: N1 ${s.n1}, parking ${s.parking}, flaps ${s.conf}`);
+    run(2);
+    if (Y.S.elec.level !== 'dark' || Y.currentCautions().length) bad.push(`not dark: ${Y.S.elec.level}, ${Y.currentCautions()}`);
+    Y.set('apuMaster', 1); Y.set('apuStart'); run(3);
+    if (Y.S.apu.n > 0) bad.push('the APU starts without power');
+    Y.set('bat', 1, 0); Y.set('bat', 1, 1); run(1);
+    if (Y.S.elec.level !== 'bat') bad.push(`batteries on: ${Y.S.elec.level}`);
+    for (const k of [0, 1, 2]) Y.set('irMode', 'NAV', k);
+    run(1);
+    for (const k of Object.keys(Y.S.fuel.pump)) Y.set('fuelPump', 1, k);
+    run(1); Y.set('apuStart'); run(70);
+    if (Y.S.elec.level !== 'normal') bad.push(`APU running: ${Y.S.elec.level}`);
+    Y.set('apuBleed', 1); run(1); Y.set('engMode', 'IGN'); run(1);
+    s.n1.forEach((n, i) => Y.set('master', 1, i)); run(80);
+    if (!Y.S.eng.every((e) => e.run)) bad.push(`engines: ${s.n1}`);
+    s.conf = s.spec.toConf; run(1); s.parking = false; run(1);
+    if (Y.S.cold || !s.msgs.some((m) => m.text === 'Ready for take-off')) bad.push(`not ready: ${now()}`);
+    if (Y.currentCautions().length) bad.push(`cautions left: ${Y.currentCautions()}`);
+    if (s.altLaw) bad.push('still in alternate law');
+    return { bad, said };
+  });
+  for (const b of cold.bad) errors.push(`cold start: ${b}`);
+  step(`a cold start, ${cold.said.length} steps shown${process.env.COLD ? `:\n    ${cold.said.join('\n    ')}` : ''}`);
+  await evaluate(() => { FG.pilot.stop(); });
+
   step(`loading ${ORIGIN}/?play=fly&from=ZRH`);
   await cmd('Page.navigate', { url: `${ORIGIN}/?play=fly&from=ZRH` });
   await waitFor(() => window.FG && FG.pilot && FG.view3d && FG.view3d.map && FG.game.state && FG.systems, 90000, 'the fly page with its 3D view and the systems');

@@ -454,7 +454,8 @@
       air: opts.air || null, airT: 0, warp: 1, beta: 0, slip: 0, hwPrev: null, gustKt: 0, bump: [0, 0], cks: 0,
     };
   }
-  // opts: { type, mode: 'runway' | 'final' | 'takeover', end (a runwayEnds() entry), plane (takeover) }
+  // opts: { type, mode: 'runway' | 'final' | 'takeover', end (a runwayEnds() entry), plane (takeover),
+  //   cold (on the runway with everything off: src/systems.js coldDark), finalNm (how far out the final starts) }
   function start(opts) {
     const v = FG.view3d;
     if (!v) { toast('The 3D view is not available here.'); return; }
@@ -504,6 +505,7 @@
       s.mode = 'runway';
       const [lat, lon] = offset(e.lat, e.lon, e.course, 60);
       Object.assign(s, { lat, lon, psi: e.course });
+      if (opts.cold) Object.assign(s, { n1: n1At(0), conf: 0, flapPos: 0, armed: false, parking: true, brake: 1 });
       pts = [[lat, lon]];
     }
     s.alpha = s.onGround ? 0 : 3;
@@ -530,7 +532,8 @@
     if (!v.on) v.setOn(true);
     go();
     const flapsTxt = CONF.length > 1 ? `Flaps ${CONF[sp.toConf].name}. ` : '';
-    say(s.mode === 'runway' ? `${sp.name}, lined up on runway ${e.name} at ${e.code}. ${flapsTxt}Throttle up (4 = ${DETENTS[3].name}), pull ↓ at ${sp.vr} kt.`
+    say(opts.cold ? `${sp.name}, cold and dark on runway ${e.name} at ${e.code}. Everything is off: the steps are shown one by one.`
+      : s.mode === 'runway' ? `${sp.name}, lined up on runway ${e.name} at ${e.code}. ${flapsTxt}Throttle up (4 = ${DETENTS[3].name}), pull ↓ at ${sp.vr} kt.`
       : s.mode === 'final' ? `${s.finalNm} NM final for runway ${e.code} ${e.name}, ${sp.name}. ${sp.gear === 'fixed' ? '' : 'Gear (G), '}${CONF.length > 1 ? 'flaps (F), ' : ''}about ${sp.finalKt} kt, follow the ILS.` : 'You have control.', 'info', 7000);
     if (s.mode === 'air') speak('You have control');
     if (FG.fmgc) FG.fmgc.begin(opts);

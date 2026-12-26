@@ -713,7 +713,7 @@
       F.latArm = F.plan ? 'NAV' : null; F.vertArm = F.plan ? 'CLB' : 'OP CLB';
       F.fcu.hdg = Math.round(e.course); F.hdgMgd = !!F.plan; F.altMgd = !!F.plan;
       F.fcu.alt = F.plan ? crz * 100 : Math.ceil((s.h / FT + 5000) / 1000) * 1000;
-      F.abrk = 'MAX';
+      F.abrk = opts.cold ? null : 'MAX';
     } else if (opts.mode === 'final') {
       F.fcu.hdg = Math.round(e.course); F.fcu.alt = Math.round((s.h / FT + 3000) / 1000) * 1000;
       setLat('HDG'); setVert('V/S', { vs: -700 });

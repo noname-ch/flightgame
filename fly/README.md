@@ -9,7 +9,7 @@ It starts from the main menu, or from the airline game with the ✈ Fly button (
 and, when a plane of yours is flying, that plane to take over. Your airline's save is read here (liveries, the plane
 you take over) but never written (`src/guard.js`).
 
-The page takes `?play=fly&type=A320&from=ZRH&rw=16&to=GVA&crz=200&mode=runway|final|takeover&plane=<id>&go=1`
+The page takes `?play=fly&type=A320&from=ZRH&rw=16&to=GVA&crz=200&mode=runway|cold|final|takeover&plane=<id>&go=1`
 (`go=1` skips the start dialog).
 
 Before a push: `node fly/test/smoke.mjs` (headless Chrome: the page loads, an A350 flies, every type starts),
@@ -28,7 +28,8 @@ It opens by itself, and again when you leave a flight. Pick:
 - **Airport**: type a code, city or name (suggestions as you type), or click one on the small map. Its runways are
   listed with their length and the wind on them (headwind, tailwind, crosswind); the one into the wind is picked,
   and those too short for the aircraft are marked.
-- **Start**: lined up on the runway; on final on the ILS (3 to 20 NM out); or taking over one of your planes in the
+- **Start**: lined up on the runway; a cold start (on the runway with everything off, see [below](#a-cold-start)); on final
+  on the ILS (3 to 20 NM out); or taking over one of your planes in the
   air (it carries on with its timetable when you leave). With a destination and a cruise level, the MCDU has a flight
   plan for the autopilot.
 - **Livery**: your airline's, or any built-in or saved one.
@@ -39,6 +40,14 @@ It opens by itself, and again when you leave a flight. Pick:
   headwind slows it over the ground. The wind comes in over the first 100 ft, and the ND shows GS, TAS and the wind.
 The last choices are kept for next time (localStorage `flightgame.fly.pick`). The link from the game
 (`?type=&from=&rw=&mode=&plane=`) presets them.
+
+### A cold start
+
+The aircraft stands on the runway with everything off and the parking brake set. The next step is always shown on the
+screen: the batteries, the IRs to NAV (2 minutes to align, standing still), the fuel pumps, the APU (a minute), its bleed,
+ENG MODE to IGN/START and the engine masters, then flaps, lights and the parking brake. It takes about 4 minutes; the APU
+and the IRs work at the same time. The switches are on the overhead panel (0) and the pedestal (9), or in the 3D cockpit.
+Aircraft with propellers start on their batteries: no APU, no bleed.
 
 ## On a phone or tablet
 

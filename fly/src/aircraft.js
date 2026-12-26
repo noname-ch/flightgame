@@ -200,7 +200,7 @@
     const direct = !!(x5 && x5.direct()), alt = isAirbus && (hydLost.length >= 2 || irLost >= 2 || adrLost >= 2 || !ac || direct);
     if (alt !== !!s.altLaw || direct !== !!s.dirLaw) {
       s.altLaw = alt; s.dirLaw = direct;
-      if (alt) { A.say(`${direct ? 'DIRECT' : 'ALTN'} LAW: protections lost`, 'amber', 4000); if (FG.fmgc && FG.fmgc.disconnect) FG.fmgc.disconnect('altn'); }
+      if (alt) { if (air || s.V > 1 * KT) A.say(`${direct ? 'DIRECT' : 'ALTN'} LAW: protections lost`, 'amber', 4000); if (FG.fmgc && FG.fmgc.disconnect) FG.fmgc.disconnect('altn'); }
     }
 
     // FUEL

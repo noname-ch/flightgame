@@ -89,7 +89,7 @@
       type: ready(opts0.type) ? opts0.type : ready(saved.type) ? saved.type : 'A320',
       code: opts0.from && G.airportByCode[opts0.from] ? opts0.from : saved.code && G.airportByCode[saved.code] && !opts0.plane ? saved.code : P.defaultAirport(),
       end: null,
-      mode: opts0.mode === 'final' ? 'final' : opts0.mode === 'takeover' && flying.length ? 'takeover' : 'runway',
+      mode: opts0.mode === 'final' ? 'final' : opts0.mode === 'takeover' && flying.length ? 'takeover' : opts0.mode === 'cold' ? 'cold' : 'runway',
       finalNm: saved.finalNm || 0,
       plane: (flying.find(({ p }) => String(p.id) === String(want)) || flying[0] || {}).p || null,
       to: opts0.to || '', crz: opts0.crz || saved.crz || 340,
@@ -131,6 +131,7 @@
           <h3>Start</h3>
           <div class="fs-modes">
             <label class="fs-mode"><input type="radio" name="ps-mode" value="runway"> <b>On the runway</b><span>Lined up, ready for take-off</span></label>
+            <label class="fs-mode"><input type="radio" name="ps-mode" value="cold"> <b>Cold start</b><span>On the runway with everything off: power, APU and engines are yours to start</span></label>
             <label class="fs-mode"><input type="radio" name="ps-mode" value="final"> <b>On final</b><span>On the ILS, gear up, <select id="fs-final"></select></span></label>
             <label class="fs-mode${flying.length ? '' : ' off'}"><input type="radio" name="ps-mode" value="takeover"${flying.length ? '' : ' disabled'}> <b>Take over</b><span>${flying.length ? `<select id="fs-plane">${flying.map(({ p, st }) => `<option value="${esc(p.id)}">${esc(p.reg || p.name || p.type)} · ${esc(p.type)} · ${esc(p.flight ? `${p.flight.from}→${p.flight.to}` : '')} · ${Math.round(st.altFt / 100) * 100} ft</option>`).join('')}</select>` : 'none of your planes is in the air'}</span></label>
           </div>
@@ -394,7 +395,7 @@
       applyTime();
       applyWind();
       close();
-      P.start({ type, mode: pick.mode, end: pick.end, finalNm: pick.mode === 'final' ? Number(finalSel.value) : 0, to: dest || null, crz });
+      P.start({ type, mode: pick.mode === 'cold' ? 'runway' : pick.mode, cold: pick.mode === 'cold', end: pick.end, finalNm: pick.mode === 'final' ? Number(finalSel.value) : 0, to: dest || null, crz });
     }
     el.addEventListener('click', (e) => {
       const t = e.target;

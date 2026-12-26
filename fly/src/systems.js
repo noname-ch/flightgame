@@ -74,7 +74,63 @@
     const G = FG.game, t = FG.ui && FG.ui.time != null ? FG.ui.time : G && G.state && G.state.time;
     if (G && G.daylight && t != null && s.lat != null && G.daylight(s.lat, s.lon, t) < 0.4) Object.assign(L, { integ: 1, flood: 0.4 });
     for (const p of plugins) if (p.begin) p.begin(S);
+    if (s.mode === 'runway' && s.startOpts && s.startOpts.cold) coldDark();
     refreshAll();
+  }
+  // ---------- a cold start ----------
+  // Everything off, as the last crew left it. The propeller aircraft start on their batteries: no APU, no air, no IRs.
+  const byBattery = () => s.spec.engine === 'piston' || s.spec.engine === 'prop';
+  function coldDark() {
+    S.cold = true;
+    Object.assign(S.lt, { beacon: 0, strobe: 'OFF', nav: 0, wing: 0, rwy: 0, land: 'RETRACT', nose: 'OFF' });
+    S.signs.belts = 0; S.signs.smoke = 0;
+    for (const e of S.eng) Object.assign(e, { master: 0, run: 0, start: 0, n1: 0 });
+    s.n1 = s.n1.map(() => 0); // (a slow first frame may have spun them up already)
+    if (S.elec) {
+      Object.assign(S.elec, { bat: [0, 0], ac: [false, false], level: 'dark' });
+      if (S.elec.emerBat) S.elec.emerBat = [0, 0];
+      S.hyd.p = { G: 0, B: 0, Y: 0 };
+      if (!byBattery()) {
+        for (const k of Object.keys(S.fuel.pump)) S.fuel.pump[k] = 0;
+        for (const r of S.adirs.ir) Object.assign(r, { mode: 'OFF', ok: false, align: 0, offT: 9 });
+      }
+    }
+    if (S.radio && S.radio.xpdr) S.radio.xpdr.mode = 'STBY';
+  }
+  // The next step of a cold start, null when it is done. (The Rust app's src/systems.rs cold_next: the same steps.)
+  function coldNext() {
+    const E = S.elec, ap = S.apu, n = S.eng.length, bat = byBattery();
+    const say = (k, t) => `Cold start ${k}/${bat ? 3 : 7}: ${t}`;
+    const all = S.eng.every((e) => e.run), masters = n > 1 ? `ENG MASTER 1 ${n > 2 ? 'to' : 'and'} ${n}` : 'ENG MASTER';
+    if (!all && (E.level === 'dark' || (E.level === 'bat' && !(E.bat[0] && E.bat[1])))) return say(1, 'BAT 1 and BAT 2 on (0: overhead panel)');
+    if (!bat) {
+      if (S.adirs.ir.some((r) => r.mode !== 'NAV')) return say(2, 'IR 1, 2 and 3 to NAV on the overhead panel. They align in 2 minutes, standing still');
+      if (!Object.values(S.fuel.pump).every((v) => v)) return say(3, 'all the fuel pumps on');
+      if (!all && !ap.avail) return say(4, ap.master && ap.start ? 'the APU is starting, it takes about a minute' : ap.master ? 'APU START' : 'APU MASTER SW on, then APU START');
+      if (!all && !ap.bleed) return say(5, 'APU BLEED on: air for the starters');
+    }
+    if (!all) {
+      const k = bat ? 2 : 6;
+      if (S.engMode !== 'IGN') return say(k, `ENG MODE to IGN/START (9: pedestal), then ${masters} on`);
+      return say(k, S.eng.every((e) => e.master) ? 'the engines are starting, up to a minute' : `${masters} on (9: pedestal)`);
+    }
+    const last = bat ? 3 : 7;
+    if (s.spec.conf.length > 1 && s.spec.toConf > 0 && s.conf === 0) return say(last, `flaps to ${s.spec.conf[s.spec.toConf].name} (F), lights, transponder and signs on${s.spec.groundSpoilers ? ', spoilers armed (Shift+X)' : ''}`);
+    if (!bat && S.adirs.ir.some((r) => !r.ok)) return say(last, S.adirs.ir.some((r) => r.align < 0) ? 'the IRs cannot align while it moves: stop' : 'wait until the IRs are aligned');
+    if (s.parking) return say(last, 'parking brake off (K)');
+    return null;
+  }
+  let coldSaid = null;
+  function coldStep() {
+    const drop = (t) => { if (t) s.msgs = s.msgs.filter((m) => m.text !== t); };
+    if (!S.cold) { drop(coldSaid); coldSaid = null; return; }
+    const next = s.onGround ? coldNext() : null;
+    if (next !== coldSaid || (next && !s.msgs.some((m) => m.text === next))) {
+      drop(coldSaid);
+      if (next) A.say(next, 'info', 600000);
+      coldSaid = next;
+    }
+    if (!next) { S.cold = false; if (s.onGround) A.say('Ready for take-off', 'info', 5000); }
   }
   function prefs() { try { return JSON.parse(localStorage.getItem('flightgame.fly.systems') || '{}'); } catch (e) { return {}; } }
   function savePrefs(p) { try { localStorage.setItem('flightgame.fly.systems', JSON.stringify({ ...prefs(), ...p })); } catch (e) { /* */ } }
@@ -118,7 +174,7 @@
   // (another engine's air only with its bleed valve open: src/aircraft.js S.air)
   const engBleed = (j) => !S.air || !!S.air.engBleed[j];
   const crossBleed = () => { const h = FG.a350sys && FG.a350sys.hooks(); return !h || h.startAir(); }; // (the A350's X BLEED shut: no air from the other side)
-  const startAir = (i) => (S.apu.avail && S.apu.bleed) || (S.eng.some((e, j) => j !== i && e.run === 1 && engBleed(j)) && crossBleed()) || (!s.onGround && A.ias() > 220);
+  const startAir = (i) => (s.onGround && byBattery() && S.elec && S.elec.level !== 'dark') || (S.apu.avail && S.apu.bleed) || (S.eng.some((e, j) => j !== i && e.run === 1 && engBleed(j)) && crossBleed()) || (!s.onGround && A.ias() > 220);
   // The fuel to engine i is cut: master off, or its FIRE pushbutton pushed.
   const fuelCut = (e) => !e.master || e.firePb;
 
@@ -241,6 +297,7 @@
     const air = !s.onGround;
     // the APU: 60 s to AVAIL, then running
     const ap = S.apu;
+    if (ap.start && !ap.avail && S.elec && S.elec.level === 'dark') { ap.start = 0; A.say('No power to start the APU: BAT 1 and 2 on first', 'amber', 3500); }
     if (ap.master && ap.start && !ap.firePb) {
       ap.n = Math.min(100, ap.n + dt * (ap.n < 95 ? 1.8 : 0.8));
       if (ap.n >= 95 && !ap.avail) { ap.avail = true; ap.start = 0; note('APU AVAIL'); refreshAll(); }
@@ -282,6 +339,7 @@
     S.cautSeen = cauts;
     if (!cauts) { S.mc = false; S.cautAck = ''; }
     for (const p of plugins) if (p.step) p.step(dt);
+    coldStep();
   }
 
   // Red warnings (each with its procedure) and amber cautions, for the E/WD and the HUD.
@@ -301,7 +359,7 @@
       if (e.failed) c.push(`${engName(i)} FAIL`);
       else if (!e.run && !e.start && !s.onGround) c.push(`${engName(i)} SHUT DOWN`);
     });
-    for (const p of plugins) if (p.cautions) c.push(...p.cautions());
+    if (!S.cold) for (const p of plugins) if (p.cautions) c.push(...p.cautions()); // (a cold aircraft is no fault)
     return c;
   }
   // The E/WD's lower half: [text, colour] lines. Red warnings with cyan actions still to do, then cautions, then

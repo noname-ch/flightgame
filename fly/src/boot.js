@@ -1,7 +1,7 @@
 // Starts the game's world without its interface (src/guard.js keeps your save untouched), opens the 3D view and the
 // mode's own screen:
 //   ?play=fly       the "Fly it yourself" start screen (src/select.js), filled from the link:
-//                   &type=A320&from=ZRH&rw=14&to=GVA&crz=340&mode=runway|final|takeover&plane=<id>&back=tycoon&go=1
+//                   &type=A320&from=ZRH&rw=14&to=GVA&crz=340&mode=runway|cold|final|takeover&plane=<id>&back=tycoon&go=1
 //                   &flights=1 your recorded flights (src/flights.js)
 //   ?play=missions  the missions (src/missions.js): &m=<mission> picks one
 //   ?play=career    the career (src/career.js)
